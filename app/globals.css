@@ -252,6 +252,93 @@ a[download]:active {
   }
 }
 
+/* Global Fixed Breathing Ambient Glow Layer (renders behind ALL 7 tabs) */
+.global-glow-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.global-glow-orb {
+  position: absolute;
+  border-radius: 999px;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: glowPulse 8s ease-in-out infinite;
+}
+
+.global-glow-orb-primary {
+  left: 50%;
+  top: 40%;
+  width: min(920px, 110vw);
+  height: min(740px, 90svh);
+  background: radial-gradient(
+    ellipse at center,
+    rgba(205, 58, 104, 0.28) 0%,
+    rgba(199, 125, 145, 0.22) 38%,
+    rgba(244, 213, 220, 0.16) 60%,
+    transparent 78%
+  );
+}
+
+.global-glow-orb-secondary {
+  left: 82%;
+  top: 78%;
+  width: min(640px, 85vw);
+  height: min(520px, 70svh);
+  animation-delay: -4s;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(176, 48, 86, 0.2) 0%,
+    rgba(244, 213, 220, 0.18) 46%,
+    transparent 75%
+  );
+}
+
+[data-theme='dark'] .global-glow-orb-primary {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(214, 185, 140, 0.2) 0%,
+    rgba(73, 48, 39, 0.62) 44%,
+    transparent 76%
+  );
+}
+
+[data-theme='dark'] .global-glow-orb-secondary {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(214, 185, 140, 0.12) 0%,
+    rgba(73, 48, 39, 0.42) 48%,
+    transparent 75%
+  );
+}
+
+/* Soft aesthetic text & card glow polish across all pages */
+.anniversary-section h2,
+.anniversary-section h3.font-caveat,
+main h1.font-caveat,
+main h2.font-caveat {
+  text-shadow: 0 0 28px rgba(199, 64, 108, 0.18);
+}
+
+[data-theme='dark'] .anniversary-section h2,
+[data-theme='dark'] .anniversary-section h3.font-caveat,
+[data-theme='dark'] main h1.font-caveat,
+[data-theme='dark'] main h2.font-caveat {
+  text-shadow: 0 0 32px rgba(214, 185, 140, 0.24);
+}
+
+.anniversary-body {
+  position: relative;
+}
+
+.anniversary-body > * {
+  position: relative;
+  z-index: 1;
+}
+
 .ambient-halo {
   position: absolute;
   left: 50%;

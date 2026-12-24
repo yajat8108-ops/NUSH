@@ -114,6 +114,12 @@ export default function Home() {
       <CamcorderViewfinder />
       {activeTab !== 'story' && <FloatingBottomDock />}
 
+      {/* Global Fixed Breathing Glow Behind Every Page */}
+      <div aria-hidden="true" className="global-glow-layer">
+        <div className="global-glow-orb global-glow-orb-primary" />
+        <div className="global-glow-orb global-glow-orb-secondary" />
+      </div>
+
       <main className="anniversary-body min-h-screen">
         {/* 2. STICKY TOP BAR & TABS NAVIGATION (ALWAYS VISIBLE AT TOP) */}
         <UniverseTabsNav />
