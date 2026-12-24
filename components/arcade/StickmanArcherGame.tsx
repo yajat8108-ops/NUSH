@@ -62,7 +62,7 @@ const CONFIG = {
   playerKnockbackScale: 1.0,
   enemyKnockbackScale: 1.15,
 
-  // Spells
+  // Spells (with authentic Ragdoll-Archers weight & stamina profiles!)
   spells: {
     ember: {
       name: 'Ember',
@@ -70,10 +70,12 @@ const CONFIG = {
       desc: 'Long burn DoT',
       cooldown: 5.5,
       dmgMult: 1.15,
+      weight: 1.08,
+      staminaCost: 24,
       burnTicks: 10,      // ~6.5 seconds of fiery burn!
       burnInterval: 0.65,
       burnDmg: 9,
-      knockback: 220,
+      knockback: 235,
       color: '#F97316',
     },
     frost: {
@@ -82,9 +84,11 @@ const CONFIG = {
       desc: 'Slows enemies',
       cooldown: 6.5,
       dmgMult: 0.95,
+      weight: 0.96,
+      staminaCost: 20,
       slowSec: 5.0,
       slowFactor: 0.4,
-      knockback: 180,
+      knockback: 190,
       color: '#38BDF8',
     },
     storm: {
@@ -93,9 +97,11 @@ const CONFIG = {
       desc: 'Chains lightning',
       cooldown: 8.0,
       dmgMult: 1.1,
+      weight: 0.92,
+      staminaCost: 26,
       chainRange: 280,
       chainMult: 0.7,
-      knockback: 250,
+      knockback: 265,
       color: '#FACC15',
     },
     chainsaw: {
@@ -104,7 +110,9 @@ const CONFIG = {
       desc: 'Heavy shred + bleed',
       cooldown: 9.0,
       dmgMult: 1.4,
-      knockback: 310,
+      weight: 1.32,
+      staminaCost: 32,
+      knockback: 340,
       color: '#F43F5E',
     },
     hook: {
@@ -113,7 +121,9 @@ const CONFIG = {
       desc: 'Yanks off ledge!',
       cooldown: 7.5,
       dmgMult: 0.9,
-      pullVx: -340,
+      weight: 1.24,
+      staminaCost: 26,
+      pullVx: -380,
       color: '#A78BFA',
     },
   },
@@ -1335,7 +1345,8 @@ export default function StickmanArcherGame() {
         for (let i = sim.arrows.length - 1; i >= 0; i--) {
           const a = sim.arrows[i];
           a.life += dt;
-          a.vy += CONFIG.gravity * dt;
+          const arrowWeight = a.spell === 'none' ? 1.0 : CONFIG.spells[a.spell].weight;
+          a.vy += CONFIG.gravity * arrowWeight * dt;
           a.x += a.vx * dt;
           a.y += a.vy * dt;
           a.trail.push({ x: a.x, y: a.y });
@@ -1754,12 +1765,17 @@ export default function StickmanArcherGame() {
         slowed: boolean,
         fallRot: number,
         stuck: StuckArrow[],
-        isPlayer = false
+        isPlayer = false,
+        vxTilt = 0
       ) => {
-        ctx.save();
-        ctx.translate(x, y);
-        if (fallRot !== 0) ctx.rotate(fallRot);
-        ctx.scale(scale, scale);
+          // Spring-based ragdoll body whip recoil on hit!
+          const hitRecoil = flash ? Math.sin(sim.time * 42) * 0.22 : 0;
+          const tiltAngle = fallRot !== 0 ? fallRot : Math.max(-0.34, Math.min(0.34, vxTilt * 0.0012)) + hitRecoil;
+
+          ctx.save();
+          ctx.translate(x, y);
+          if (tiltAngle !== 0) ctx.rotate(tiltAngle);
+          ctx.scale(scale, scale);
 
         if (isBat) {
           const wing = Math.sin(sim.time * 16) * 14;
@@ -1824,14 +1840,44 @@ export default function StickmanArcherGame() {
           ctx.fill();
 
           if (isPlayer) {
-            // Knight visor + red eye glint (like Ragdoll Archers screenshot!)
-            ctx.fillStyle = '#18181B';
-            ctx.fillRect(1, -64, 9, 5);
-            ctx.fillStyle = '#EF4444';
-            ctx.fillRect(4, -62.5, 3, 2);
-            // Helm crest
-            ctx.fillStyle = hatColor;
-            ctx.fillRect(-2, -74, 5, 6);
+            // Ragdoll Archers progressive piece-by-piece armor (exact wiki order!)
+            const armorLv = Math.min(5, saveRef.current.levels.armor);
+            // Lv 0: Bare | Lv 1: Helmet | Lv 2: +Right Shoulder | Lv 3: +Left Shoulder | Lv 4: +Leggings | Lv 5: +Chestplate
+            if (armorLv >= 1) {
+              ctx.fillStyle = '#18181B';
+              ctx.fillRect(1, -64, 9, 5);
+              ctx.fillStyle = '#EF4444';
+              ctx.fillRect(4, -62.5, 3, 2);
+              ctx.fillStyle = hatColor;
+              ctx.fillRect(-2, -74, 5, 6);
+            }
+            if (armorLv >= 2) {
+              // Right shoulder pad
+              ctx.fillStyle = '#71717A';
+              ctx.beginPath(); ctx.arc(8, -46, 5.5, 0, Math.PI * 2); ctx.fill();
+            }
+            if (armorLv >= 3) {
+              // Left shoulder pad
+              ctx.fillStyle = '#71717A';
+              ctx.beginPath(); ctx.arc(-8, -46, 5.5, 0, Math.PI * 2); ctx.fill();
+            }
+            if (armorLv >= 4) {
+              // Leggings / greaves
+              ctx.strokeStyle = '#71717A';
+              ctx.lineWidth = 8;
+              ctx.beginPath();
+              ctx.moveTo(-4, -14); ctx.lineTo(-10, 0);
+              ctx.moveTo(4, -14); ctx.lineTo(10, 0);
+              ctx.stroke();
+            }
+            if (armorLv >= 5) {
+              // Heavy chestplate + gold trim
+              ctx.fillStyle = '#52525B';
+              ctx.beginPath(); ctx.roundRect(-9, -51, 18, 25, 4); ctx.fill();
+              ctx.strokeStyle = '#D6B98C';
+              ctx.lineWidth = 1.6;
+              ctx.strokeRect(-7, -48, 14, 19);
+            }
           } else {
             // Colored Hat for enemies
             ctx.fillStyle = hatColor;
@@ -1924,7 +1970,8 @@ export default function StickmanArcherGame() {
         false,
         sim.playerFallRot,
         sim.playerStuck,
-        true
+        true,
+        sim.playerVx
       );
 
       // Enemies
@@ -1944,7 +1991,9 @@ export default function StickmanArcherGame() {
           e.burnTicks > 0,
           e.slowTimer > 0,
           e.fallRot,
-          e.stuckArrows
+          e.stuckArrows,
+          false,
+          e.vx
         );
       });
 
