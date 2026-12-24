@@ -56,7 +56,13 @@ export default function TheKissMilestone() {
 
       <div className="max-w-4xl mx-auto px-4 space-y-8">
         {/* MILESTONE 1: 23 — First Smooch */}
-        <div className="bg-gradient-to-r from-[#1c182b] to-[#251b38] rounded-3xl border border-[var(--pink)]/30 p-6 shadow-xl relative overflow-hidden">
+        <div
+          className="rounded-3xl p-6 shadow-xl relative overflow-hidden"
+          style={{
+            background: 'var(--surface)',
+            border: '1px solid var(--accent-strong)',
+          }}
+        >
           <div className="flex items-center justify-between border-b border-white/10 pb-3 mb-4">
             <div className="flex items-center gap-3">
               <span className="text-3xl">🫦✨</span>
@@ -95,7 +101,13 @@ export default function TheKissMilestone() {
         </div>
 
         {/* MILESTONE 2: 22 August — First Actual Kiss */}
-        <div className="bg-gradient-to-b from-[#251733] via-[#331c42] to-[#1a1226] rounded-3xl border-2 border-[var(--pink-deep)] p-6 md:p-8 shadow-2xl relative overflow-hidden">
+        <div
+          className="rounded-3xl p-6 md:p-8 shadow-2xl relative overflow-hidden"
+          style={{
+            background: 'var(--surface)',
+            border: '1.5px solid var(--accent-strong)',
+          }}
+        >
           <div className="text-center mb-6">
             <span className="text-xs font-mono text-[var(--butter)] uppercase font-bold tracking-widest block mb-1">
               Major Relationship Milestone
