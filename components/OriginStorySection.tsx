@@ -119,22 +119,43 @@ export default function OriginStorySection() {
       </div>
 
       {/* Active Chapter Card */}
-      <div className="bg-gradient-to-br from-[#1c1428] via-[#28183c] to-[#140f20] p-6 md:p-10 rounded-3xl border-2 border-[var(--pink)] shadow-2xl text-white relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-48 h-48 bg-gradient-to-bl from-[var(--pink-deep)]/20 to-transparent rounded-bl-full pointer-events-none" />
+      <div
+        className="p-6 md:p-10 rounded-3xl shadow-2xl relative overflow-hidden"
+        style={{
+          background: 'var(--surface)',
+          border: '2px solid var(--accent-strong)',
+          color: 'var(--text-main)',
+        }}
+      >
+        <div
+          aria-hidden="true"
+          className="absolute top-0 left-0 right-0 h-1.5"
+          style={{ background: 'var(--accent-strong)' }}
+        />
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4 mb-6">
+        <div
+          className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-6 border-b"
+          style={{ borderColor: 'var(--border-subtle)' }}
+        >
           <div className="flex items-center gap-3">
             <span className="text-4xl md:text-5xl">{chapter.icon}</span>
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-[10px] font-mono uppercase tracking-widest text-[var(--butter)] font-bold px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15">
+                <span
+                  className="text-[10px] font-mono uppercase tracking-widest font-bold px-2.5 py-0.5 rounded-full"
+                  style={{
+                    background: 'var(--bg-main)',
+                    color: 'var(--accent-strong)',
+                    border: '1px solid var(--border-subtle)',
+                  }}
+                >
                   {chapter.chapter} &middot; {chapter.badge}
                 </span>
-                <span className="text-xs text-gray-400 font-mono hidden sm:inline">
+                <span className="text-xs font-mono hidden sm:inline" style={{ color: 'var(--text-muted)' }}>
                   {chapter.tagline}
                 </span>
               </div>
-              <h3 className="font-bold text-2xl md:text-3xl text-white font-mono mt-1">
+              <h3 className="font-bold text-2xl md:text-3xl font-mono mt-1" style={{ color: 'var(--text-main)' }}>
                 {chapter.title}
               </h3>
             </div>
@@ -144,14 +165,23 @@ export default function OriginStorySection() {
             <button
               onClick={() => handleSelectChapter(Math.max(1, activeChapter - 1))}
               disabled={activeChapter === 1}
-              className="px-3.5 py-1.5 rounded-full border border-white/20 bg-white/5 hover:bg-white/15 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+              className="px-3.5 py-1.5 rounded-full disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer font-bold"
+              style={{
+                background: 'var(--bg-main)',
+                color: 'var(--text-main)',
+                border: '1px solid var(--border-subtle)',
+              }}
             >
               &larr; Prev Act
             </button>
             <button
               onClick={() => handleSelectChapter(Math.min(STORY_CHAPTERS.length, activeChapter + 1))}
               disabled={activeChapter === STORY_CHAPTERS.length}
-              className="px-3.5 py-1.5 rounded-full border border-[var(--pink)] bg-[var(--pink-deep)] text-white hover:opacity-90 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer font-bold"
+              className="px-3.5 py-1.5 rounded-full disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer font-bold"
+              style={{
+                background: 'var(--accent-strong)',
+                color: 'var(--bg-main)',
+              }}
             >
               Next Act &rarr;
             </button>
@@ -159,20 +189,29 @@ export default function OriginStorySection() {
         </div>
 
         {/* Featured Quote */}
-        <div className="p-4 md:p-5 bg-black/40 rounded-2xl border border-[var(--butter)]/30 mb-6">
-          <p className="font-caveat text-2xl md:text-3xl text-[var(--butter)] leading-snug">
+        <div
+          className="p-4 md:p-5 rounded-2xl mb-6"
+          style={{
+            background: 'var(--bg-main)',
+            border: '1.5px solid var(--border-subtle)',
+          }}
+        >
+          <p className="font-caveat text-2xl md:text-3xl leading-snug font-bold" style={{ color: 'var(--accent-strong)' }}>
             {chapter.quote}
           </p>
         </div>
 
         {/* Narrative Prose */}
-        <p className="text-sm md:text-base text-gray-200 font-nunito leading-relaxed mb-6">
+        <p className="text-sm md:text-base font-nunito leading-relaxed mb-6" style={{ color: 'var(--text-main)' }}>
           {chapter.content}
         </p>
 
         {/* Footer Subtext */}
-        <div className="flex items-center justify-between border-t border-white/10 pt-4 text-xs font-mono text-gray-400">
-          <span className="text-[var(--pink)] font-bold">{chapter.subtext}</span>
+        <div
+          className="flex items-center justify-between pt-4 border-t text-xs font-mono"
+          style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}
+        >
+          <span className="font-bold" style={{ color: 'var(--accent-strong)' }}>{chapter.subtext}</span>
           <span>Chapter {chapter.id} of 4</span>
         </div>
       </div>

@@ -135,7 +135,7 @@ body {
   --pink: #C77D91;
   --pink-deep: #C77D91;
   --lav: #F4D5DC;
-  --butter: #E8C7A8;
+  --butter: #A64F68;
   --mocha: #6E3F4F;
   --mocha-light: #F4D5DC;
   --plum: #3E1A26;
@@ -504,59 +504,56 @@ main h2.font-caveat {
   border-top: 2px solid #F4D5DC !important;
 }
 
-/* Smooth theme-harmonized surfaces for cards that used legacy hardcoded dark purple/blue hexes */
-[data-theme='dark'] main [class*='from-[#1c182b]'],
-[data-theme='dark'] main [class*='from-[#251733]'],
-[data-theme='dark'] main [class*='from-[#2e1d05]'],
-[data-theme='dark'] main [class*='from-[#082f49]'],
-[data-theme='dark'] main [class*='from-[#3b0764]'],
-[data-theme='dark'] main [class*='from-[#064e3b]'],
-[data-theme='dark'] main [class*='bg-[#1c182b]'],
-[data-theme='dark'] main [class*='bg-[#181524]'],
-[data-theme='dark'] main [class*='bg-[#1b122c]'],
-[data-theme='dark'] main [class*='bg-[#0d0d12]'] {
+/* Broad catch-all: convert ALL legacy hardcoded dark purple/navy/black cards inside main to active 60/30/10 theme! */
+[data-theme='dark'] main [class*='from-[#0'],
+[data-theme='dark'] main [class*='from-[#1'],
+[data-theme='dark'] main [class*='from-[#2'],
+[data-theme='dark'] main [class*='from-[#3'],
+[data-theme='dark'] main [class*='bg-[#0'],
+[data-theme='dark'] main [class*='bg-[#1'],
+[data-theme='dark'] main [class*='bg-[#2'] {
   background: linear-gradient(145deg, #211713, #493027) !important;
   border-color: rgba(214, 185, 140, 0.36) !important;
   color: #F4ECE4 !important;
 }
 
-[data-theme='light'] main [class*='from-[#1c182b]'],
-[data-theme='light'] main [class*='from-[#251733]'],
-[data-theme='light'] main [class*='from-[#2e1d05]'],
-[data-theme='light'] main [class*='from-[#082f49]'],
-[data-theme='light'] main [class*='from-[#3b0764]'],
-[data-theme='light'] main [class*='from-[#064e3b]'],
-[data-theme='light'] main [class*='bg-[#1c182b]'],
-[data-theme='light'] main [class*='bg-[#181524]'],
-[data-theme='light'] main [class*='bg-[#1b122c]'],
-[data-theme='light'] main [class*='bg-[#0d0d12]'] {
+[data-theme='light'] main [class*='from-[#0'],
+[data-theme='light'] main [class*='from-[#1'],
+[data-theme='light'] main [class*='from-[#2'],
+[data-theme='light'] main [class*='from-[#3'],
+[data-theme='light'] main [class*='bg-[#0'],
+[data-theme='light'] main [class*='bg-[#1'],
+[data-theme='light'] main [class*='bg-[#2'] {
   background: linear-gradient(145deg, #FFF5F5, #F4D5DC) !important;
-  border-color: rgba(199, 125, 145, 0.42) !important;
-  color: #4A2430 !important;
+  border-color: rgba(199, 125, 145, 0.58) !important;
+  color: #3E1A26 !important;
 }
 
-/* Ensure light-mode text inside overridden legacy dark cards is readable */
-[data-theme='light'] main [class*='from-[#1c182b]'] .text-white,
-[data-theme='light'] main [class*='from-[#251733]'] .text-white,
-[data-theme='light'] main [class*='from-[#2e1d05]'] .text-white,
-[data-theme='light'] main [class*='from-[#082f49]'] .text-white,
-[data-theme='light'] main [class*='from-[#3b0764]'] .text-white,
-[data-theme='light'] main [class*='from-[#064e3b]'] .text-white {
-  color: #4A2430 !important;
+/* Force ALL legacy white/pale/butter text inside re-themed cards in Light Mode to crisp theme ink */
+[data-theme='light'] main [class*='from-[#0'] .text-white,
+[data-theme='light'] main [class*='from-[#1'] .text-white,
+[data-theme='light'] main [class*='from-[#2'] .text-white,
+[data-theme='light'] main [class*='from-[#3'] .text-white,
+[data-theme='light'] main [class*='bg-[#0'] .text-white,
+[data-theme='light'] main [class*='bg-[#1'] .text-white,
+[data-theme='light'] main [class*='bg-[#2'] .text-white,
+[data-theme='light'] main [class*='from-[#0'] .text-gray-200,
+[data-theme='light'] main [class*='from-[#1'] .text-gray-200,
+[data-theme='light'] main [class*='from-[#2'] .text-gray-200,
+[data-theme='light'] main [class*='from-[#1'] .text-zinc-200,
+[data-theme='light'] main [class*='from-[#2'] .text-zinc-200,
+[data-theme='light'] main [class*='bg-[#1'] .text-gray-200,
+[data-theme='light'] main [class*='bg-[#2'] .text-gray-200 {
+  color: #3E1A26 !important;
 }
 
-[data-theme='light'] main [class*='from-[#1c182b]'] .text-gray-300,
-[data-theme='light'] main [class*='from-[#1c182b]'] .text-gray-400,
-[data-theme='light'] main [class*='from-[#1c182b]'] .text-zinc-200,
-[data-theme='light'] main [class*='from-[#1c182b]'] .text-zinc-300,
-[data-theme='light'] main [class*='from-[#1c182b]'] .text-zinc-400,
-[data-theme='light'] main [class*='from-[#251733]'] .text-gray-300,
-[data-theme='light'] main [class*='from-[#251733]'] .text-gray-400,
-[data-theme='light'] main [class*='from-[#2e1d05]'] .text-zinc-200,
-[data-theme='light'] main [class*='from-[#082f49]'] .text-zinc-200,
-[data-theme='light'] main [class*='from-[#3b0764]'] .text-zinc-200,
-[data-theme='light'] main [class*='from-[#064e3b]'] .text-zinc-200 {
-  color: #7C4B5A !important;
+[data-theme='light'] main [class*='text-gray-300'],
+[data-theme='light'] main [class*='text-gray-400'],
+[data-theme='light'] main [class*='text-zinc-300'],
+[data-theme='light'] main [class*='text-zinc-400'],
+[data-theme='light'] main [class*='text-pink-200'],
+[data-theme='light'] main [class*='text-pink-300'] {
+  color: #6E3F4F !important;
 }
 
 /* ===== Glowing Letter & Accent Highlight System (Both Themes) ===== */
