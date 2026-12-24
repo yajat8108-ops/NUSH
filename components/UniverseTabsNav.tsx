@@ -22,7 +22,14 @@ export const TABS: TabItem[] = [
     label: 'Story',
     icon: '💖',
     badge: 'Our Love',
-    description: 'Hero, Origin Story, The Kiss & 4-Month Love Letter',
+    description: 'Hero, Origin Story, The Kiss & Love Letter',
+  },
+  {
+    id: 'recap',
+    label: '2026 Recap',
+    icon: '✨',
+    badge: 'Wrapped',
+    description: '2026 Highlights, Edited 9:16 Photos & Downloadable Insta Recap Video',
   },
   {
     id: 'timeline',
@@ -94,7 +101,7 @@ export default function UniverseTabsNav() {
       const queryTab = searchParams.get('tab') as UniverseTab | null;
       const hashTab = window.location.hash.replace('#', '') as UniverseTab | null;
 
-      const validTabs: UniverseTab[] = ['story', 'timeline', 'gallery', 'games', 'vault', 'sorry'];
+      const validTabs: UniverseTab[] = ['story', 'recap', 'timeline', 'gallery', 'games', 'vault', 'sorry'];
       const target = (queryTab && validTabs.includes(queryTab)) ? queryTab :
                      (hashTab && validTabs.includes(hashTab)) ? hashTab : null;
 

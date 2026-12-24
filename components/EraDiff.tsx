@@ -37,8 +37,8 @@ export default function EraDiff() {
     <section id="era-diff" className="anniversary-section py-16 px-4 max-w-5xl mx-auto font-nunito select-none">
       <SectionHead
         eyebrow="evolution &amp; growth diff"
-        title="4 Months Ago vs. Right Now ⏳⚡"
-        subtitle="drag the split slider to compare where we started vs our entire universe today"
+        title="June 2026 vs. Dec 2026 ⏳⚡"
+        subtitle="drag the split slider to compare where we started vs our entire 2026 universe today"
       />
 
       {/* Main Diff Slider Container */}
@@ -49,20 +49,20 @@ export default function EraDiff() {
         onPointerMove={handlePointerMove}
         className="relative mt-10 rounded-3xl overflow-hidden border-3 border-[var(--pink-deep)] shadow-2xl h-[520px] md:h-[460px] cursor-ew-resize touch-none bg-black"
       >
-        {/* RIGHT LAYER (Month 3 Universe - Base Layer) */}
+        {/* RIGHT LAYER (Dec 2026 Universe - Base Layer) */}
         <div className="absolute inset-0 bg-gradient-to-br from-[#1b122c] via-[#2a1740] to-[#120a1f] p-6 md:p-10 flex flex-col justify-between text-white">
           <div className="flex items-center justify-end">
             <span className="bg-gradient-to-r from-[var(--pink-deep)] to-[var(--butter)] text-black px-4 py-1.5 rounded-full font-mono text-xs font-bold shadow-lg">
-              👑 Month 4 (Today): Relationship Universe
+              👑 Dec 2026: 6 Months &amp; Year in Review
             </span>
           </div>
 
           <div className="max-w-md ml-auto text-right space-y-3">
             <h3 className="font-caveat text-4xl md:text-5xl text-[var(--butter)] font-bold">
-              Our Whole Multiverse 🌌
+              Our Whole 2026 🌌
             </h3>
             <p className="text-xs md:text-sm text-gray-200 leading-relaxed font-nunito">
-              11-Game Master Arcade, 18 Relationship Badges, Sacred 22 August Kiss Past AB-2, Central Library Folded Notes, All-Night 4 AM Call, Radio Nushi FM, and 90 Reasons.
+              First Hackathon Win in Indore, Food Fest in traditional fits, Samvitya under fairy lights, surviving the Nov 2–3 accident together, and our first solo outing — Avengers: Doomsday.
             </p>
             <div className="grid grid-cols-2 gap-2 text-left pt-2 font-mono text-xs">
               <div className="bg-white/10 p-2.5 rounded-xl border border-white/20">

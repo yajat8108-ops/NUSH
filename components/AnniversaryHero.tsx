@@ -97,21 +97,23 @@ export default function AnniversaryHero() {
 
       
       <p className="eyebrow fade-in slide-in-from-bottom-4 zoom-in-95 animate-in" style={{ animationDuration: '1s' }}>
-        a very official 4-month anniversary website &middot; four months of pure magic together 👑💖
+        our official 2026 recap &middot; six months of pure magic together 👑💖
       </p>
 
-      {/* Live Midnight Countdown / Road to Sep 22nd Anniversary Status */}
-      <div className="flex justify-center mb-3">
+      {/* Live Midnight Countdown / 2026 Recap Status */}
+      <div className="flex flex-wrap items-center justify-center gap-2 mb-3">
         <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-black/40 backdrop-blur border border-[var(--pink)]/30 font-mono text-[11px] text-[var(--butter)] shadow-lg">
-          <span className="animate-pulse">💍</span>
-          <span>
-            {new Date().getTime() >= new Date('2026-09-22T00:00:00+05:30').getTime()
-              ? 'HAPPY ANNIVERSARY, MERI NUSHI! 💍👑💖'
-              : new Date().getTime() >= new Date('2026-09-09T00:00:00+05:30').getTime()
-              ? 'Road to Sep 22nd Anniversary &middot; Daily Chapter Unlocked! 💖'
-              : 'Day 1 Starts Tomorrow at Midnight &middot; Road to Sep 22nd Anniversary ⏳'}
-          </span>
+          <span className="animate-pulse">✨</span>
+          <span>2026 YEAR IN REVIEW &middot; JUNE – DEC 2026 👑</span>
         </div>
+        <a
+          href="/videos/yajat-nush-2026-recap.mp4"
+          download="Yajat-and-Nush-2026-Recap.mp4"
+          className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[var(--pink-deep)] hover:bg-pink-600 text-white font-mono text-[11px] font-bold shadow-lg transition-transform hover:scale-105"
+        >
+          <span>🎬</span>
+          <span>Download 2026 Recap Video</span>
+        </a>
       </div>
 
       {/* Floating Interactive Speech Bubbles */}

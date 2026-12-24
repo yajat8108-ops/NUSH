@@ -58,6 +58,7 @@ const CelestialAurora      = dynamic(() => import('@/components/presence/Celesti
 const StargazingSky        = dynamic(() => import('@/components/stargazing/StargazingSky'),        { ssr: false });
 const OpenWhenVault        = dynamic(() => import('@/components/comfort/OpenWhenVault'),        { ssr: false });
 const YearOneWrapped       = dynamic(() => import('@/components/anniversary/YearOneWrapped'),   { ssr: false });
+const Recap2026Section     = dynamic(() => import('@/components/recap/Recap2026Section'),         { ssr: false });
 const FourSeasonsOdyssey   = dynamic(() => import('@/components/anniversary/FourSeasonsOdyssey'), { ssr: false });
 const Reasons365Jar        = dynamic(() => import('@/components/anniversary/Reasons365Jar'),     { ssr: false });
 const DualKeyVault         = dynamic(() => import('@/components/anniversary/DualKeyVault'),     { ssr: false });
@@ -141,6 +142,15 @@ export default function Home() {
 
             {/* 6.5 FOREVER VOWS SCROLL */}
             <ForeverVowsScroll />
+          </section>
+        )}
+
+        {/* ─────────────────────────────────────────────────────────────
+            TAB 1.5: 2026 RECAP (Dedicated Year-in-Review & Insta Video)
+            ───────────────────────────────────────────────────────────── */}
+        {activeTab === 'recap' && (
+          <section id="tab-recap" className="animate-in fade-in duration-300">
+            <Recap2026Section />
           </section>
         )}
 
@@ -421,7 +431,7 @@ export default function Home() {
 
         <footer className="anniversary-footer">
           <div className="heart-row">🩷🐻👑</div>
-          four months of us &middot; four months of pure magic &middot; forever to go ❤️🎶😭
+          2026 recap &middot; six months of pure magic &middot; forever to go ❤️🎶😭
         </footer>
       </main>
     </>
