@@ -243,8 +243,7 @@ export default function FullScreenStory() {
       <section
         className="relative w-full min-h-[calc(100svh-88px)] flex flex-col justify-between overflow-hidden select-none"
         style={{
-          background:
-            'radial-gradient(ellipse 78% 62% at 50% 44%, var(--surface) 0%, var(--bg-main) 80%)',
+          background: 'transparent',
           color: 'var(--text-main)',
         }}
       >

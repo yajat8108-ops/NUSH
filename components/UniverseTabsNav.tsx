@@ -333,17 +333,17 @@ export default function UniverseTabsNav() {
                     {isActive && (
                       <motion.div
                         layoutId="activeUniverseHeaderPill"
-                        className="absolute inset-0 rounded-xl -z-10"
+                        className="absolute inset-0 rounded-xl z-0"
                         style={{
                           background: 'var(--accent-strong)',
-                          boxShadow: '0 4px 14px rgba(0,0,0,0.22)',
+                          boxShadow: '0 4px 16px rgba(0,0,0,0.22)',
                         }}
                         transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                       />
                     )}
 
-                    <span className="text-xs leading-none">{tab.icon}</span>
-                    <span className="leading-none">{tab.label}</span>
+                    <span className="relative z-10 text-xs leading-none">{tab.icon}</span>
+                    <span className="relative z-10 leading-none">{tab.label}</span>
                   </button>
                 );
               })}
@@ -445,13 +445,13 @@ export default function UniverseTabsNav() {
                   {isActive && (
                     <motion.div
                       layoutId="activeUniverseMobileTabPill"
-                      className="absolute inset-0 rounded-lg -z-10"
+                      className="absolute inset-0 rounded-lg z-0"
                       style={{ background: 'var(--accent-strong)' }}
                       transition={{ type: 'spring', stiffness: 450, damping: 32 }}
                     />
                   )}
-                  <span className="text-xs leading-none">{tab.icon}</span>
-                  <span className="tracking-wide uppercase leading-none">{tab.label}</span>
+                  <span className="relative z-10 text-xs leading-none">{tab.icon}</span>
+                  <span className="relative z-10 tracking-wide uppercase leading-none">{tab.label}</span>
                 </button>
               );
             })}

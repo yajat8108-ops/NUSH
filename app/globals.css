@@ -180,7 +180,12 @@ body {
 }
 
 .anniversary-body {
-  background: var(--bg-main);
+  background:
+    radial-gradient(ellipse 72% 55% at 50% 18%, rgba(220, 82, 122, 0.22) 0%, rgba(244, 213, 220, 0.55) 40%, transparent 74%),
+    radial-gradient(ellipse 58% 48% at 15% 78%, rgba(190, 62, 98, 0.16) 0%, transparent 65%),
+    radial-gradient(ellipse 58% 48% at 88% 68%, rgba(166, 56, 92, 0.15) 0%, transparent 65%),
+    var(--bg-main);
+  background-attachment: fixed;
   color: var(--text-main);
   font-family: var(--font-quicksand), sans-serif;
   overflow-x: hidden;
@@ -189,6 +194,15 @@ body {
   min-height: 100vh;
   display: block; /* override generic app-main body styles */
   transition: background-color 0.45s var(--ease-out), color 0.35s var(--ease-out);
+}
+
+[data-theme='dark'] .anniversary-body {
+  background:
+    radial-gradient(ellipse 72% 55% at 50% 18%, rgba(214, 185, 140, 0.14) 0%, rgba(73, 48, 39, 0.62) 44%, transparent 76%),
+    radial-gradient(ellipse 58% 48% at 15% 78%, rgba(73, 48, 39, 0.45) 0%, transparent 68%),
+    radial-gradient(ellipse 58% 48% at 88% 68%, rgba(214, 185, 140, 0.08) 0%, transparent 65%),
+    var(--bg-main);
+  background-attachment: fixed;
 }
 
 /* Tactile press feedback for interactive controls */
@@ -242,30 +256,50 @@ a[download]:active {
   position: absolute;
   left: 50%;
   top: 46%;
-  width: min(760px, 95vw);
-  height: min(620px, 80svh);
+  width: min(820px, 98vw);
+  height: min(680px, 84svh);
   border-radius: 999px;
   background: radial-gradient(
     ellipse at center,
-    color-mix(in srgb, var(--accent-strong) 22%, transparent) 0%,
-    color-mix(in srgb, var(--surface) 65%, transparent) 42%,
-    transparent 74%
+    rgba(199, 64, 108, 0.28) 0%,
+    rgba(199, 125, 145, 0.22) 38%,
+    rgba(244, 213, 220, 0.18) 58%,
+    transparent 76%
   );
   pointer-events: none;
   will-change: transform, opacity;
   animation: glowPulse 6.5s ease-in-out infinite;
 }
 
+[data-theme='dark'] .ambient-halo {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(214, 185, 140, 0.22) 0%,
+    rgba(73, 48, 39, 0.65) 42%,
+    transparent 74%
+  );
+}
+
 .photo-glow-frame {
-  box-shadow: 0 26px 64px rgba(0, 0, 0, 0.45),
-              0 0 42px color-mix(in srgb, var(--accent-strong) 22%, transparent);
+  box-shadow: 0 24px 58px rgba(138, 42, 74, 0.26),
+              0 0 44px rgba(199, 64, 108, 0.28);
   transition: transform 0.38s var(--ease-out), box-shadow 0.38s var(--ease-out);
 }
 
 .photo-glow-frame:hover {
   transform: translate3d(0, -4px, 0) scale(1.015);
+  box-shadow: 0 30px 72px rgba(138, 42, 74, 0.34),
+              0 0 60px rgba(199, 64, 108, 0.42);
+}
+
+[data-theme='dark'] .photo-glow-frame {
+  box-shadow: 0 26px 64px rgba(0, 0, 0, 0.45),
+              0 0 42px rgba(214, 185, 140, 0.22);
+}
+
+[data-theme='dark'] .photo-glow-frame:hover {
   box-shadow: 0 32px 76px rgba(0, 0, 0, 0.5),
-              0 0 56px color-mix(in srgb, var(--accent-strong) 36%, transparent);
+              0 0 56px rgba(214, 185, 140, 0.36);
 }
 
 /* ===== Global Theme Cohesion: Midnight Romance & Blush of Eternity ===== */
