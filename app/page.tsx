@@ -121,7 +121,7 @@ export default function Home() {
             TAB 1: OUR STORY (Hero, Origin, The Kiss, Love Letter, Vows)
             ───────────────────────────────────────────────────────────── */}
         {activeTab === 'story' && (
-          <section id="tab-story" className="space-y-4 animate-in fade-in duration-300">
+          <section id="tab-story" className="space-y-4 tab-reveal">
             {/* 3. HERO — 3D Hearts + Dynamic Countdown */}
             <AnniversaryHero />
 
@@ -149,7 +149,7 @@ export default function Home() {
             TAB 1.5: 2026 RECAP (Dedicated Year-in-Review & Insta Video)
             ───────────────────────────────────────────────────────────── */}
         {activeTab === 'recap' && (
-          <section id="tab-recap" className="animate-in fade-in duration-300">
+          <section id="tab-recap" className="tab-reveal">
             <Recap2026Section />
           </section>
         )}
@@ -158,7 +158,7 @@ export default function Home() {
             TAB 2: TIMELINE (Constellations, Escape Route, Era Diff, Stargazing)
             ───────────────────────────────────────────────────────────── */}
         {activeTab === 'timeline' && (
-          <section id="tab-timeline" className="space-y-4 animate-in fade-in duration-300">
+          <section id="tab-timeline" className="space-y-4 tab-reveal">
             {/* 7. RELATIONSHIP CONSTELLATION TIMELINE & PAST ARCHIVES */}
             <UniverseTimeline />
 
@@ -209,7 +209,7 @@ export default function Home() {
             TAB 3: GALLERY (Filmstrip, Photos, Corkboard, 3D Room, Mixtape, Audio)
             ───────────────────────────────────────────────────────────── */}
         {activeTab === 'gallery' && (
-          <section id="tab-gallery" className="space-y-4 animate-in fade-in duration-300">
+          <section id="tab-gallery" className="space-y-4 tab-reveal">
             {/* 14. GF DAY 35MM FILMSTRIP HORIZONTAL SCRUBBER */}
             <FilmstripScroller />
 
@@ -262,7 +262,7 @@ export default function Home() {
             TAB 4: GAMES (11 Love Arcade Mini-Games, Trivia, Quiz, AI Oracle)
             ───────────────────────────────────────────────────────────── */}
         {activeTab === 'games' && (
-          <section id="tab-games" className="space-y-4 animate-in fade-in duration-300">
+          <section id="tab-games" className="space-y-4 tab-reveal">
             {/* 20. 11-GAME MASTER LOVE ARCADE */}
             <LoveArcadeHub />
 
@@ -306,7 +306,7 @@ export default function Home() {
             TAB 5: SANCTUARY & VAULT (Reasons, Vaults, Journal, Vows, Certificate)
             ───────────────────────────────────────────────────────────── */}
         {activeTab === 'vault' && (
-          <section id="tab-vault" className="space-y-4 animate-in fade-in duration-300">
+          <section id="tab-vault" className="space-y-4 tab-reveal">
             {/* 25. 60 REASONS SCRATCH GRID */}
             <ReasonsSection />
 
@@ -420,7 +420,7 @@ export default function Home() {
             TAB 6: I'M SORRY (Dedicated Apology & Amends Sanctuary — Kept at Last)
             ───────────────────────────────────────────────────────────── */}
         {activeTab === 'sorry' && (
-          <section id="tab-sorry" className="space-y-6 animate-in fade-in duration-300">
+          <section id="tab-sorry" className="space-y-6 tab-reveal">
             <SorrySection />
           </section>
         )}

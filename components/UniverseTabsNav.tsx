@@ -211,146 +211,158 @@ export default function UniverseTabsNav() {
       <header
         ref={navRef}
         aria-label="Universe Header & Navigation"
-        className="fixed top-0 left-0 right-0 z-50 w-full select-none backdrop-blur-2xl shadow-[0_8px_30px_rgba(0,0,0,0.35)] border-b border-pink-500/20 print:hidden"
+        className="fixed top-0 left-0 right-0 z-50 w-full select-none border-b print:hidden"
+        style={{
+          background: 'var(--bg-main)',
+          borderColor: 'var(--border-subtle)',
+          boxShadow: '0 8px 28px rgba(0,0,0,0.18)',
+        }}
       >
-      {/* ─────────────────────────────────────────────────────────────
-          TIER 1: TOP UTILITY STRIP (Like Reference's Blue Bar)
-          Translucent theme: Mocha Brown in light mode, Pink in dark mode
-          ───────────────────────────────────────────────────────────── */}
-      <div className="w-full backdrop-blur-xl bg-[#FFF4ED]/75 dark:bg-[#090412]/50 border-b border-[#8A5A34]/15 dark:border-white/10 text-[#8A5A34]/85 dark:text-pink-200/85 text-[10px] sm:text-xs font-mono py-0.5 sm:py-1 px-2.5 sm:px-6 transition-colors duration-300">
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-1 sm:gap-2">
-          {/* Left: Romantic Greeting (Brown in light mode, Pink in dark mode) */}
-          <div className="flex items-center gap-1.5 sm:gap-2 truncate">
-            <span className="inline-block w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-500 animate-pulse flex-shrink-0" />
-            <span className="sm:hidden font-extrabold tracking-wide text-[#8A5A34] dark:text-[#FF9EC9] truncate">
-              Nush &amp; Yajat ✨
+      {/* TIER 1: TOP UTILITY STRIP */}
+      <div
+        className="w-full border-b text-[10px] sm:text-xs font-mono py-1.5 px-3 sm:px-6"
+        style={{
+          background: 'var(--surface)',
+          borderColor: 'var(--border-subtle)',
+          color: 'var(--text-muted)',
+        }}
+      >
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-2">
+          {/* Left: Romantic Greeting */}
+          <div className="flex items-center gap-2 truncate">
+            <span
+              className="inline-block w-2 h-2 rounded-full flex-shrink-0"
+              style={{ background: 'var(--accent-strong)' }}
+            />
+            <span className="sm:hidden font-bold tracking-wide truncate" style={{ color: 'var(--text-main)' }}>
+              Nush &amp; Yajat
             </span>
-            <span className="hidden sm:inline font-extrabold tracking-wide text-[#8A5A34] dark:text-[#FF9EC9] truncate transition-colors duration-300">
-              Welcome to Yajat &amp; Nush&apos;s Infinite Universe ✨
+            <span className="hidden sm:inline font-bold tracking-wide truncate" style={{ color: 'var(--text-main)' }}>
+              Welcome to Yajat &amp; Nush&apos;s Infinite Universe
             </span>
           </div>
 
-          {/* Right: Quick Stats & Anniversary Milestone */}
-          <div className="flex items-center gap-2 sm:gap-5 flex-shrink-0">
-            {/* Days Together */}
-            <div className="flex items-center gap-1 text-[#8A5A34] dark:text-pink-300">
+          {/* Right: Quick Stats & Milestone */}
+          <div className="flex items-center gap-3 sm:gap-5 flex-shrink-0">
+            <div className="flex items-center gap-1">
               <span>📅</span>
-              <span className="hidden sm:inline text-[#8A5A34]/70 dark:text-white/70">Milestone:</span>
-              <span className="text-[#8A5A34] dark:text-[var(--butter)] font-bold">Aug 22<span className="hidden sm:inline">, 2024</span></span>
+              <span className="hidden sm:inline">Since:</span>
+              <span className="font-bold" style={{ color: 'var(--text-main)' }}>
+                June 22<span className="hidden sm:inline">, 2026</span>
+              </span>
             </div>
 
-            {/* Streak Counter */}
-            <div className="flex items-center gap-1 text-[#8A5A34] dark:text-pink-200">
+            <div className="flex items-center gap-1">
               <span>🔥</span>
-              <span className="text-[#8A5A34] dark:text-[var(--butter)] font-bold">{streakCount}d</span>
-              <span className="hidden sm:inline text-[#8A5A34]/70 dark:text-white/60">streak</span>
+              <span className="font-bold" style={{ color: 'var(--text-main)' }}>{streakCount}d</span>
+              <span className="hidden sm:inline">streak</span>
             </div>
 
-            {/* Explored Percentage */}
-            <div className="hidden md:flex items-center gap-1.5 text-[#8A5A34] dark:text-purple-300">
+            <div className="hidden md:flex items-center gap-1">
               <span>🌌</span>
-              <span className="text-[#8A5A34]/70 dark:text-white/70">Explored:</span>
-              <span className="text-[#8A5A34] dark:text-[var(--butter)] font-bold">{percent}%</span>
+              <span>Explored:</span>
+              <span className="font-bold" style={{ color: 'var(--accent-strong)' }}>{percent}%</span>
             </div>
           </div>
         </div>
       </div>
 
-      {/* ─────────────────────────────────────────────────────────────
-          TIER 2: MAIN NAVIGATION BAR (Like Reference's Main Header)
-          Translucent frosted glass with Logo, Tabs, and Action Icons
-          ───────────────────────────────────────────────────────────── */}
-      <div className="w-full backdrop-blur-2xl bg-white/65 dark:bg-[#0c0a14]/55 transition-colors duration-300">
-        <div className="max-w-7xl mx-auto px-2.5 sm:px-6">
-          <div className="flex items-center justify-between h-11 sm:h-16 gap-1.5 sm:gap-4">
+      {/* TIER 2: MAIN NAVIGATION BAR */}
+      <div className="w-full" style={{ background: 'var(--bg-main)' }}>
+        <div className="max-w-7xl mx-auto px-3 sm:px-6">
+          <div className="flex items-center justify-between h-14 sm:h-16 gap-3">
             
             {/* 1. LEFT: Sleek Brand Logo */}
             <div
               onClick={() => handleSelectTab('story')}
-              className="flex items-center gap-1.5 sm:gap-2.5 cursor-pointer group flex-shrink-0"
+              className="flex items-center gap-2 cursor-pointer group flex-shrink-0"
               title="Go to Our Story"
             >
-              {/* Geometric Heart Emblem */}
-              <div className="relative w-7 h-7 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-gradient-to-br from-pink-500/20 via-purple-500/20 to-pink-500/10 border border-pink-400/40 flex items-center justify-center shadow-[0_0_15px_rgba(244,63,94,0.35)] group-hover:scale-105 group-hover:border-pink-300 transition-all duration-300">
-                <span className="text-sm sm:text-xl transform group-hover:scale-110 transition-transform">
-                  💖
-                </span>
-                <span className="hidden sm:block absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-pink-500 animate-ping opacity-75" />
+              <div
+                className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center transition-transform duration-200 group-hover:scale-105"
+                style={{
+                  background: 'var(--surface)',
+                  border: '1px solid var(--border-subtle)',
+                }}
+              >
+                <span className="text-sm sm:text-base">💖</span>
               </div>
 
-              {/* Brand Title */}
               <div className="flex flex-col leading-none">
-                <div className="flex items-center gap-1 sm:gap-1.5">
-                  <span className="font-extrabold text-sm sm:text-xl tracking-wider bg-gradient-to-r from-pink-400 via-rose-300 to-purple-300 bg-clip-text text-transparent group-hover:brightness-110 transition-all font-sans">
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className="font-extrabold text-sm sm:text-lg tracking-wider font-sans"
+                    style={{ color: 'var(--accent-strong)' }}
+                  >
                     NUSH
                   </span>
-                  <span className="text-[8px] sm:text-[9px] font-mono px-1 sm:px-1.5 py-0.2 rounded bg-pink-500/20 text-pink-500 dark:text-pink-300 border border-pink-400/30 uppercase tracking-wider font-semibold">
+                  <span
+                    className="text-[9px] font-mono px-1.5 py-0.5 rounded uppercase tracking-wider font-bold"
+                    style={{
+                      background: 'var(--surface)',
+                      color: 'var(--text-main)',
+                      border: '1px solid var(--border-subtle)',
+                    }}
+                  >
                     &amp; Yajat
                   </span>
                 </div>
-                <span className="hidden sm:block text-[9px] sm:text-[10px] text-pink-400/70 dark:text-pink-300/60 font-mono tracking-widest uppercase mt-0.5">
-                  Our Universe
+                <span
+                  className="hidden sm:block text-[9px] font-mono tracking-[0.2em] uppercase mt-0.5"
+                  style={{ color: 'var(--text-muted)' }}
+                >
+                  2026 Universe
                 </span>
               </div>
             </div>
 
-            {/* 2. CENTER: Tabs Navigation (Desktop) */}
-            <div className="hidden lg:flex items-center justify-center gap-1 xl:gap-2">
+            {/* 2. CENTER: Single-Line Tabs Navigation (Desktop) */}
+            <nav className="hidden lg:flex items-center justify-center gap-1 flex-nowrap">
               {TABS.map((tab) => {
                 const isActive = activeTab === tab.id;
                 return (
                   <button
                     key={tab.id}
                     onClick={() => handleSelectTab(tab.id)}
-                    className={`relative px-3.5 py-2 rounded-xl font-mono text-xs xl:text-sm font-bold tracking-wider uppercase transition-all duration-200 cursor-pointer flex items-center gap-2 ${
-                      isActive
-                        ? 'text-white'
-                        : 'text-[#8A5A34]/80 dark:text-zinc-400 hover:text-[#8A5A34] dark:hover:text-pink-200 hover:bg-black/5 dark:hover:bg-white/5'
-                    }`}
+                    className="relative px-3 py-2 rounded-xl font-mono text-xs font-bold tracking-wide uppercase whitespace-nowrap transition-colors duration-200 cursor-pointer flex items-center gap-1.5"
+                    style={{
+                      color: isActive ? 'var(--bg-main)' : 'var(--text-muted)',
+                    }}
                     title={tab.description}
                   >
-                    {/* Active Glowing Background Pill */}
                     {isActive && (
                       <motion.div
                         layoutId="activeUniverseHeaderPill"
-                        className="absolute inset-0 rounded-xl bg-gradient-to-r from-pink-600/85 via-rose-500/85 to-purple-600/85 shadow-[0_0_18px_rgba(244,63,94,0.5)] border border-pink-300/40 -z-10"
-                        transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+                        className="absolute inset-0 rounded-xl -z-10"
+                        style={{
+                          background: 'var(--accent-strong)',
+                          boxShadow: '0 4px 14px rgba(0,0,0,0.22)',
+                        }}
+                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                       />
                     )}
 
-                    <span className="text-sm">{tab.icon}</span>
-                    <span>{tab.label}</span>
-
-                    {tab.badge && (
-                      <span
-                        className={`text-[9px] uppercase px-1.5 py-0.5 rounded-full font-mono tracking-widest ${
-                          isActive
-                            ? 'bg-white/20 text-white'
-                            : 'bg-black/5 dark:bg-white/5 text-[#8A5A34]/70 dark:text-pink-300/60'
-                        }`}
-                      >
-                        {tab.badge}
-                      </span>
-                    )}
+                    <span className="text-xs leading-none">{tab.icon}</span>
+                    <span className="leading-none">{tab.label}</span>
                   </button>
                 );
               })}
-            </div>
+            </nav>
 
-            {/* 3. RIGHT: Quick Control Icons + "Send Love 💓" CTA */}
-            <div className="flex items-center gap-1 sm:gap-2.5 flex-shrink-0">
-              
+            {/* 3. RIGHT: Quick Control Icons + "Love" CTA */}
+            <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
               {/* Soundtrack Toggle */}
               <button
                 onClick={() => {
                   SoundEngine.click();
                   toggleSoundtrack();
                 }}
-                className={`w-7 h-7 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl flex items-center justify-center border shadow-sm backdrop-blur text-xs sm:text-sm transition-all hover:scale-105 active:scale-95 cursor-pointer ${
-                  soundtrackPlaying
-                    ? 'bg-pink-600/80 border-pink-400 text-white shadow-[0_0_12px_rgba(244,63,94,0.6)]'
-                    : 'bg-black/5 dark:bg-white/5 border-black/10 dark:border-white/15 text-zinc-600 dark:text-zinc-400 hover:text-black dark:hover:text-white'
-                }`}
+                className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center text-xs sm:text-sm transition-transform hover:scale-105 active:scale-95 cursor-pointer"
+                style={{
+                  background: soundtrackPlaying ? 'var(--accent-strong)' : 'var(--surface)',
+                  color: soundtrackPlaying ? 'var(--bg-main)' : 'var(--text-main)',
+                  border: '1px solid var(--border-subtle)',
+                }}
                 title={soundtrackPlaying ? 'Pause Soundtrack' : 'Play Soundtrack'}
                 aria-label="Toggle Soundtrack"
               >
@@ -363,8 +375,13 @@ export default function UniverseTabsNav() {
                   SoundEngine.pop();
                   toggleTheme();
                 }}
-                className="w-7 h-7 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl flex items-center justify-center border border-black/10 dark:border-white/15 bg-black/5 dark:bg-white/5 shadow-sm backdrop-blur text-xs sm:text-sm hover:scale-105 active:scale-95 transition-all cursor-pointer text-zinc-700 dark:text-zinc-300"
-                title={theme === 'dark' ? 'Switch to Light Mode 🌸' : 'Switch to Dark Mode ✨'}
+                className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center text-xs sm:text-sm hover:scale-105 active:scale-95 transition-transform cursor-pointer"
+                style={{
+                  background: 'var(--surface)',
+                  color: 'var(--accent-strong)',
+                  border: '1px solid var(--border-subtle)',
+                }}
+                title={theme === 'dark' ? 'Switch to Blush of Eternity (Light)' : 'Switch to Midnight Romance (Dark)'}
                 aria-label="Toggle Theme"
               >
                 {theme === 'dark' ? '✨' : '🌸'}
@@ -376,45 +393,43 @@ export default function UniverseTabsNav() {
                   SoundEngine.click();
                   setCamcorderOn(!isCamcorderOn);
                 }}
-                className={`hidden sm:flex w-8 h-8 sm:w-9 sm:h-9 rounded-xl items-center justify-center border shadow-md backdrop-blur text-xs sm:text-sm transition-all hover:scale-105 active:scale-95 cursor-pointer ${
-                  isCamcorderOn
-                    ? 'bg-red-600 border-red-300 text-white animate-pulse shadow-[0_0_12px_rgba(220,38,38,0.7)]'
-                    : 'bg-white/5 border-white/15 text-zinc-400 hover:text-white hover:bg-white/10'
-                }`}
-                title={isCamcorderOn ? 'Exit Camcorder' : 'Vintage Camcorder Mode 🎥'}
+                className="hidden sm:flex w-9 h-9 rounded-xl items-center justify-center text-sm transition-transform hover:scale-105 active:scale-95 cursor-pointer"
+                style={{
+                  background: isCamcorderOn ? '#A65F73' : 'var(--surface)',
+                  color: isCamcorderOn ? '#FFF5F5' : 'var(--text-main)',
+                  border: '1px solid var(--border-subtle)',
+                }}
+                title={isCamcorderOn ? 'Exit Camcorder' : 'Vintage Camcorder Mode'}
                 aria-label="Toggle Camcorder Mode"
               >
                 🎥
               </button>
 
-              {/* "Send Love 💓" CTA Button */}
+              {/* "Love" CTA Button */}
               <button
                 onClick={handleSendLoveCTA}
                 disabled={heartSending}
-                className="relative group overflow-hidden flex items-center gap-1 px-2 sm:px-4 py-1.5 sm:py-2.5 rounded-lg sm:rounded-xl bg-gradient-to-r from-pink-500 via-rose-500 to-purple-600 hover:from-pink-400 hover:to-purple-500 text-white font-mono font-bold text-xs sm:text-sm tracking-wider uppercase shadow-[0_0_12px_rgba(244,63,94,0.4)] border border-pink-300/40 active:scale-95 transition-all duration-200 cursor-pointer"
+                className="flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl font-mono font-bold text-xs tracking-wider uppercase active:scale-95 transition-transform cursor-pointer whitespace-nowrap"
+                style={{
+                  background: 'var(--accent-strong)',
+                  color: 'var(--bg-main)',
+                  boxShadow: '0 4px 14px rgba(0,0,0,0.22)',
+                }}
                 title="Send an instant heartbeat to partner!"
               >
-                <span className={`text-xs sm:text-sm ${heartSending ? 'animate-ping' : ''}`}>
-                  💓
-                </span>
-                <span className="font-semibold text-[11px] sm:text-xs">
-                  {heartSending ? 'Sent!' : 'Love'}
-                </span>
+                <span className={heartSending ? 'animate-ping' : ''}>💓</span>
+                <span>{heartSending ? 'Sent!' : 'Love'}</span>
               </button>
             </div>
           </div>
         </div>
 
-        {/* ─────────────────────────────────────────────────────────────
-            MOBILE TAB STRIP (Visible on mobile/tablet screens < lg)
-            Scrollable, swipeable, with auto-centering active tab
-            ───────────────────────────────────────────────────────────── */}
-        <div className="lg:hidden relative w-full border-t border-black/5 dark:border-white/10 bg-white/60 dark:bg-[#0c0a14]/45 backdrop-blur-xl">
-          {/* Subtle scroll hints on left and right */}
-          <div className="absolute left-0 top-0 bottom-0 w-3 bg-gradient-to-r from-white/40 dark:from-black/40 to-transparent pointer-events-none z-10" />
-          <div className="absolute right-0 top-0 bottom-0 w-3 bg-gradient-to-l from-white/40 dark:from-black/40 to-transparent pointer-events-none z-10" />
-
-          <div className="flex items-center gap-1 px-2 py-1 overflow-x-auto no-scrollbar scroll-smooth">
+        {/* MOBILE TAB STRIP (< lg) */}
+        <div
+          className="lg:hidden relative w-full border-t"
+          style={{ borderColor: 'var(--border-subtle)', background: 'var(--bg-main)' }}
+        >
+          <div className="flex items-center gap-1 px-2 py-1.5 overflow-x-auto no-scrollbar scroll-smooth">
             {TABS.map((tab) => {
               const isActive = activeTab === tab.id;
               return (
@@ -422,16 +437,16 @@ export default function UniverseTabsNav() {
                   key={tab.id}
                   ref={isActive ? activeBtnRef : null}
                   onClick={() => handleSelectTab(tab.id)}
-                  className={`relative flex items-center gap-1 px-2.5 py-1 rounded-lg font-mono text-[11px] font-bold whitespace-nowrap transition-all duration-150 cursor-pointer flex-shrink-0 ${
-                    isActive
-                      ? 'text-white'
-                      : 'text-[#8A5A34]/80 dark:text-zinc-400 hover:text-[#8A5A34] dark:hover:text-pink-200 hover:bg-black/5 dark:hover:bg-white/5'
-                  }`}
+                  className="relative flex items-center gap-1 px-3 py-1.5 rounded-lg font-mono text-[11px] font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer flex-shrink-0"
+                  style={{
+                    color: isActive ? 'var(--bg-main)' : 'var(--text-muted)',
+                  }}
                 >
                   {isActive && (
                     <motion.div
                       layoutId="activeUniverseMobileTabPill"
-                      className="absolute inset-0 rounded-lg bg-gradient-to-r from-pink-600/90 via-rose-500/90 to-purple-600/90 shadow-[0_0_12px_rgba(244,63,94,0.5)] border border-pink-300/40 -z-10"
+                      className="absolute inset-0 rounded-lg -z-10"
+                      style={{ background: 'var(--accent-strong)' }}
                       transition={{ type: 'spring', stiffness: 450, damping: 32 }}
                     />
                   )}

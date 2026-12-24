@@ -36,6 +36,8 @@ export default function AmbientEffects() {
     if (!ctx) return;
 
     const isMobile = window.innerWidth < 768;
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) return;
 
     // Theme detection
     const updateTheme = () => {
@@ -45,17 +47,18 @@ export default function AmbientEffects() {
     const observer = new MutationObserver(updateTheme);
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
-    // Hi-DPI resize
+    // Use 1x backing resolution for ambient emoji canvas (massive GPU/CPU savings vs 2x HiDPI)
     const handleResize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width  = window.innerWidth  * dpr;
-      canvas.height = window.innerHeight * dpr;
-      canvas.style.width  = `${window.innerWidth}px`;
-      canvas.style.height = `${window.innerHeight}px`;
-      ctx.scale(dpr, dpr);
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      canvas.width  = w;
+      canvas.height = h;
+      canvas.style.width  = `${w}px`;
+      canvas.style.height = `${h}px`;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
     };
     handleResize();
-    window.addEventListener('resize', handleResize);
+    window.addEventListener('resize', handleResize, { passive: true });
 
     // Fewer particles: 8 desktop / 4 mobile
     const ambientCount = isMobile ? 4 : 8;
@@ -108,12 +111,26 @@ export default function AmbientEffects() {
 
     let animationFrameId: number;
     let lastTime = performance.now();
+    let paused = document.hidden;
+
+    const handleVisibility = () => {
+      paused = document.hidden;
+      if (!paused) lastTime = performance.now();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    // Cap ambient loop to ~30fps so it never steals frame budget from scrolling/UI
+    const FRAME_INTERVAL = 33;
 
     const render = (time: number) => {
-      const dt = Math.min((time - lastTime) / 16.67, 2.5);
+      animationFrameId = requestAnimationFrame(render);
+      if (paused) return;
+      const elapsed = time - lastTime;
+      if (elapsed < FRAME_INTERVAL) return;
+      const dt = Math.min(elapsed / 16.67, 2.5);
       lastTime = time;
-      const width  = window.innerWidth;
-      const height = window.innerHeight;
+      const width  = canvas.width;
+      const height = canvas.height;
 
       ctx.clearRect(0, 0, width, height);
       ctx.textAlign    = 'center';
@@ -181,14 +198,13 @@ export default function AmbientEffects() {
         ctx.fillText(cp.emoji, 0, 0);
         ctx.restore();
       }
-
-      animationFrameId = requestAnimationFrame(render);
     };
 
     animationFrameId = requestAnimationFrame(render);
 
     return () => {
       cancelAnimationFrame(animationFrameId);
+      document.removeEventListener('visibilitychange', handleVisibility);
       observer.disconnect();
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('mousemove', handleMouseMove);

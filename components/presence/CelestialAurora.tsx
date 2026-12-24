@@ -60,9 +60,15 @@ export default function CelestialAurora() {
     <div className="w-full max-w-4xl mx-auto px-4 pt-4 pb-2 font-nunito select-none">
       {/* Radiant Glowing Presence Banner */}
       <motion.div
-        initial={{ opacity: 0, y: -10 }}
+        initial={{ opacity: 0, y: -8 }}
         animate={{ opacity: 1, y: 0 }}
-        className="flex flex-wrap items-center justify-between gap-3 p-3 sm:p-4 rounded-3xl bg-gradient-to-r from-[#1b1029]/90 via-[#271233]/90 to-[#1b1029]/90 backdrop-blur-2xl border-2 border-pink-500/50 shadow-[0_0_30px_rgba(255,92,142,0.3)] text-xs text-white"
+        transition={{ duration: 0.35, ease: [0.23, 1, 0.32, 1] }}
+        className="flex flex-wrap items-center justify-between gap-3 p-3 sm:p-4 rounded-3xl text-xs shadow-lg"
+        style={{
+          background: 'var(--surface-elevated)',
+          border: '1px solid var(--border-subtle)',
+          color: 'var(--text-main)',
+        }}
       >
         {/* Left: Active Role Indicator & Switch */}
         <div className="flex items-center gap-2 flex-wrap">

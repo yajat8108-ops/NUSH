@@ -39,10 +39,64 @@ body {
   .gift-card,
   .day-chip,
   .calc-frame-shell {
-    transition: background-color 0.4s cubic-bezier(0.16, 1, 0.3, 1),
-                color 0.35s cubic-bezier(0.16, 1, 0.3, 1),
-                border-color 0.35s cubic-bezier(0.16, 1, 0.3, 1),
-                box-shadow 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+    transition: background-color 0.38s var(--ease-out),
+                color 0.32s var(--ease-out),
+                border-color 0.32s var(--ease-out),
+                box-shadow 0.32s var(--ease-out);
+  }
+}
+
+/* ===== Tab Switch Reveal (GPU-composited only) ===== */
+@keyframes tabReveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.tab-reveal {
+  animation: tabReveal 0.36s var(--ease-out) both;
+  will-change: transform, opacity;
+}
+
+/* ===== Refined Theme-Aware Scrollbar ===== */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-main);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--accent-soft);
+  border-radius: 999px;
+  border: 2px solid var(--bg-main);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent-strong);
+}
+
+/* Subtle selection tint matching active palette */
+::selection {
+  background: var(--accent-strong);
+  color: var(--bg-main);
+}
+
+/* Respect reduced motion globally */
+@media (prefers-reduced-motion: reduce) {
+  .tab-reveal,
+  .floating-heart {
+    animation: none !important;
+  }
+  * {
+    scroll-behavior: auto !important;
   }
 }
 
@@ -153,6 +207,72 @@ a[download]:active {
 
 .editorial-card:hover {
   border-color: var(--accent-soft);
+}
+
+/* ===== Global Theme Cohesion: Midnight Romance & Blush of Eternity ===== */
+/* Ensure sections and footer seamlessly inherit the active 60/20/10/10 palette */
+.anniversary-section {
+  color: var(--text-main);
+}
+
+.anniversary-footer {
+  background: var(--surface) !important;
+  color: var(--text-main) !important;
+  border-top: 1px solid var(--border-subtle) !important;
+}
+
+/* Smooth theme-harmonized surfaces for cards that used legacy hardcoded dark purple hexes */
+[data-theme='dark'] main [class*='from-[#1c182b]'],
+[data-theme='dark'] main [class*='bg-[#1c182b]'],
+[data-theme='dark'] main [class*='bg-[#181524]'],
+[data-theme='dark'] main [class*='bg-[#1b122c]'],
+[data-theme='dark'] main [class*='bg-[#0d0d12]'] {
+  background: linear-gradient(145deg, #2D1F1A, #493027) !important;
+  border-color: rgba(214, 185, 140, 0.24) !important;
+  color: #F4ECE4 !important;
+}
+
+[data-theme='light'] main [class*='from-[#1c182b]'],
+[data-theme='light'] main [class*='bg-[#1c182b]'],
+[data-theme='light'] main [class*='bg-[#181524]'],
+[data-theme='light'] main [class*='bg-[#1b122c]'],
+[data-theme='light'] main [class*='bg-[#0d0d12]'] {
+  background: linear-gradient(145deg, #FFF9FA, #F4D5DC) !important;
+  border-color: rgba(166, 95, 115, 0.24) !important;
+  color: #4A2631 !important;
+}
+
+[data-theme='light'] main [class*='from-[#1c182b]'] .text-gray-300,
+[data-theme='light'] main [class*='from-[#1c182b]'] .text-gray-400,
+[data-theme='light'] main [class*='from-[#1c182b]'] .text-zinc-300,
+[data-theme='light'] main [class*='from-[#1c182b]'] .text-zinc-400 {
+  color: #7B4D5B !important;
+}
+
+/* Secret animation helpers (GPU-composited only) */
+@keyframes orbitSlow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes orbitReverse {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+@keyframes dashFlow {
+  from { stroke-dashoffset: 480; }
+  to { stroke-dashoffset: 0; }
+}
+.animate-orbit-slow {
+  animation: orbitSlow 18s linear infinite;
+  will-change: transform;
+}
+.animate-orbit-reverse {
+  animation: orbitReverse 24s linear infinite;
+  will-change: transform;
+}
+.animate-dash-flow {
+  stroke-dasharray: 90 390;
+  animation: dashFlow 3.6s linear infinite;
 }
 
 .script {

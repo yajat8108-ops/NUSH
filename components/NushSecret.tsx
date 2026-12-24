@@ -13,6 +13,7 @@ import MorseDecoderSecret from '@/components/secrets/MorseDecoderSecret';
 import KonamiSecret from '@/components/secrets/KonamiSecret';
 import PhotoBoothSecret from '@/components/secrets/PhotoBoothSecret';
 import JigsawSecret from '@/components/secrets/JigsawSecret';
+import { DoomsdaySecret, FoodFestSecret, EternitySecret } from '@/components/secrets/RecapSecrets';
 
 type Stage = 'idle' | 'heart' | 'text' | 'explode' | 'message';
 
@@ -351,6 +352,30 @@ export default function NushSecret() {
       SoundEngine.click();
     } else if (secretName === 'puzzle' || secretName === 'jigsaw') {
       SoundEngine.pop();
+    } else if (secretName === 'doomsday') {
+      SoundEngine.diamondGlow();
+      confetti({
+        particleCount: 140,
+        spread: 115,
+        origin: { x: 0.5, y: 0.5 },
+        colors: ['#D6B98C', '#4ADE80', '#F4D5DC', '#FFFFFF'],
+      });
+    } else if (secretName === 'foodfest') {
+      SoundEngine.chime();
+      confetti({
+        particleCount: 120,
+        spread: 110,
+        origin: { x: 0.5, y: 0.45 },
+        colors: ['#D6B98C', '#F59E0B', '#F4D5DC', '#A65F73'],
+      });
+    } else if (secretName === 'eternity') {
+      SoundEngine.diamondGlow();
+      confetti({
+        particleCount: 100,
+        spread: 120,
+        origin: { x: 0.5, y: 0.5 },
+        colors: ['#D6B98C', '#F4D5DC', '#D995A8', '#FFFFFF'],
+      });
     }
   };
 
@@ -367,7 +392,10 @@ export default function NushSecret() {
         bufferRef.current = (bufferRef.current + e.key.toLowerCase()).slice(-30);
         const b = bufferRef.current;
 
-        if (b.includes('fakedate') || b.includes('guitar') || b.includes('hackathon')) triggerSecret('fakedate');
+        if (b.includes('doomsday') || b.includes('avengers')) triggerSecret('doomsday');
+        else if (b.includes('foodfest') || b.includes('traditional') || b.includes('camel')) triggerSecret('foodfest');
+        else if (b.includes('eternity') || b.includes('forever')) triggerSecret('eternity');
+        else if (b.includes('fakedate') || b.includes('guitar') || b.includes('hackathon')) triggerSecret('fakedate');
         else if (b.includes('nush')) triggerSecret('nush');
         else if (b.includes('yajat')) triggerSecret('yajat');
         else if (b.includes('teddy')) triggerSecret('teddy');
@@ -714,7 +742,7 @@ export default function NushSecret() {
             >
               Close ✕
             </button>
-            {Array.from({ length: 110 }).map((_, i) => (
+            {Array.from({ length: 42 }).map((_, i) => (
               <motion.div
                 key={`teddy-${i}`}
                 className="absolute text-5xl md:text-7xl filter drop-shadow-xl pointer-events-auto cursor-pointer"
@@ -1685,6 +1713,15 @@ export default function NushSecret() {
         {(activeSecret === 'puzzle' || activeSecret === 'jigsaw') && (
           <JigsawSecret onClose={dismissSecret} />
         )}
+
+        {/* 29. DOOMSDAY — AVENGERS: DOOMSDAY FIRST SOLO OUTING (DEC 25, 2026) */}
+        {activeSecret === 'doomsday' && <DoomsdaySecret onClose={dismissSecret} />}
+
+        {/* 30. FOOD FEST — TRADITIONAL FITS & GOLDEN HOUR (NOV 26–27, 2026) */}
+        {activeSecret === 'foodfest' && <FoodFestSecret onClose={dismissSecret} />}
+
+        {/* 31. ETERNITY WITH YOU — SIGNATURE INFINITY VOW */}
+        {activeSecret === 'eternity' && <EternitySecret onClose={dismissSecret} />}
       </AnimatePresence>
 
       {/* Quick Easter Egg Trigger Drawer */}
@@ -1698,22 +1735,34 @@ export default function NushSecret() {
             onClick={() => setSecretsPickerOpen(false)}
           >
             <motion.div
-              initial={{ scale: 0.9, y: 20 }}
+              initial={{ scale: 0.92, y: 18 }}
               animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.9 }}
+              exit={{ scale: 0.92 }}
+              transition={{ duration: 0.28, ease: [0.23, 1, 0.32, 1] }}
               onClick={(e) => e.stopPropagation()}
-              className="bg-[#1c182b] border-2 border-[var(--pink)] rounded-3xl p-6 max-w-lg w-full shadow-2xl text-white max-h-[85vh] overflow-y-auto"
+              className="rounded-3xl p-6 max-w-lg w-full shadow-2xl max-h-[85vh] overflow-y-auto"
+              style={{
+                background: 'var(--surface-elevated)',
+                border: '2px solid var(--accent-strong)',
+                color: 'var(--text-main)',
+              }}
             >
-              <div className="flex items-center justify-between border-b border-white/10 pb-3 mb-4">
+              <div
+                className="flex items-center justify-between pb-3 mb-4 border-b"
+                style={{ borderColor: 'var(--border-subtle)' }}
+              >
                 <div>
-                  <h3 className="font-bold text-lg text-[var(--butter)] font-mono flex items-center gap-2">
+                  <h3 className="font-bold text-lg font-mono flex items-center gap-2" style={{ color: 'var(--accent-strong)' }}>
                     <span>✨🪄</span> RELATIONSHIP EASTER EGGS
                   </h3>
-                  <p className="text-xs text-[var(--pink)]">Type these keywords anywhere on keyboard or tap below!</p>
+                  <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                    Type these keywords anywhere on keyboard or tap below!
+                  </p>
                 </div>
                 <button
                   onClick={() => setSecretsPickerOpen(false)}
-                  className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-sm cursor-pointer"
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-sm cursor-pointer"
+                  style={{ background: 'var(--surface)', color: 'var(--text-main)' }}
                 >
                   ✕
                 </button>
@@ -1721,6 +1770,9 @@ export default function NushSecret() {
 
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
                 {[
+                  { label: 'doomsday', name: '🎬 Avengers: Doomsday', id: 'doomsday' },
+                  { label: 'foodfest', name: '🪔 Food Fest Golden Hr', id: 'foodfest' },
+                  { label: 'eternity', name: '∞ Eternity With You', id: 'eternity' },
                   { label: 'fakedate', name: '🎸 Fake Dating Pact', id: 'fakedate' },
                   { label: 'nush', name: '💖 Supernova Heart', id: 'nush' },
                   { label: 'yajat', name: '🧺 Arcade Catcher', id: 'yajat' },
@@ -1755,10 +1807,17 @@ export default function NushSecret() {
                       setSecretsPickerOpen(false);
                       triggerSecret(item.id);
                     }}
-                    className="p-3 bg-white/5 hover:bg-[var(--pink-deep)]/40 active:bg-[var(--pink-deep)] border border-white/10 rounded-2xl text-left transition-all hover:scale-105 active:scale-95 cursor-pointer flex flex-col justify-between"
+                    className="p-3 rounded-2xl text-left transition-transform hover:scale-[1.03] active:scale-95 cursor-pointer flex flex-col justify-between"
+                    style={{
+                      background: 'var(--surface)',
+                      border: '1px solid var(--border-subtle)',
+                      color: 'var(--text-main)',
+                    }}
                   >
-                    <span className="font-bold text-gray-100">{item.name}</span>
-                    <span className="font-mono text-[10px] text-[var(--butter)] mt-1">type: &quot;{item.label}&quot;</span>
+                    <span className="font-bold">{item.name}</span>
+                    <span className="font-mono text-[10px] mt-1" style={{ color: 'var(--accent-strong)' }}>
+                      type: &quot;{item.label}&quot;
+                    </span>
                   </button>
                 ))}
               </div>

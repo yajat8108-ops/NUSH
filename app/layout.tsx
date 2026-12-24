@@ -46,9 +46,9 @@ const nunito = Nunito({
 });
 
 export const metadata: Metadata = {
-  title: 'Yajat & Nush — Four Months of Us (Our Infinite Universe) 👑💖',
-  description: 'Happy 4th month anniversary, Nushi! Four months of pure magic, library study dates, your velvety voice, and our whole relationship universe ❤️',
-  keywords: ['anniversary', 'love', 'vit bhopal', 'yajat and nush', 'month 4', 'four months'],
+  title: 'Yajat & Nush — 2026 Recap & Our Infinite Universe',
+  description: 'Our 2026 year in review — from the Indore Hackathon win and Food Fest to Samvitya fairy lights and our first solo outing on Dec 25, 2026.',
+  keywords: ['anniversary', 'love', 'vit bhopal', 'yajat and nush', '2026 recap', 'midnight romance'],
   authors: [{ name: 'Yajat Kataria' }],
   manifest: '/manifest.json',
   icons: {
@@ -61,8 +61,8 @@ export const metadata: Metadata = {
     title: 'Yajat & Nush',
   },
   openGraph: {
-    title: 'Yajat & Nush — Four Months of Us (Our Infinite Universe) 👑💖',
-    description: 'Happy 4th month anniversary, Nushi! Four months of pure magic, library study dates, your velvety voice, and our whole relationship universe ❤️',
+    title: 'Yajat & Nush — 2026 Recap & Our Infinite Universe',
+    description: 'Our 2026 year in review — six unforgettable months wrapped into one quiet keepsake.',
     type: 'website',
   },
 };
@@ -72,8 +72,10 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   userScalable: false,
-  themeColor: '#1C1B1F',
+  themeColor: '#211713',
 };
+
+const THEME_INIT_SCRIPT = `(function(){try{var s=localStorage.getItem('scicalc-storage');var t='dark';if(s){var p=JSON.parse(s);if(p&&p.state&&p.state.theme){t=p.state.theme;}}var r=document.documentElement;r.setAttribute('data-theme',t);if(t==='dark'){r.classList.add('dark');}else{r.classList.remove('dark');}}catch(e){}})();`;
 
 export default function RootLayout({
   children,
@@ -81,7 +83,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable} ${caveat.variable} ${quicksand.variable} ${nunito.variable}`}>
+    <html
+      lang="en"
+      data-theme="dark"
+      suppressHydrationWarning
+      className={`dark ${inter.variable} ${jetbrainsMono.variable} ${caveat.variable} ${quicksand.variable} ${nunito.variable}`}
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body>
         <PWARegistration />
         {children}
