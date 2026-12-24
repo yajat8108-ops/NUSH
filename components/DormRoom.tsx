@@ -523,35 +523,53 @@ export default function DormRoom() {
     scene.add(tSpot);
     scene.add(tSpot.target);
 
-    // ── Room Shell (Deep Espresso Floor & Cozy Walls) ───────────────────────
-    const floorMat = new THREE.MeshStandardMaterial({ color: 0x211713, roughness: 0.88, metalness: 0.04 });
+    // ── Room Shell (Midnight Romance Palette: Espresso, Cocoa, Gold) ────────
+    const floorMat = new THREE.MeshStandardMaterial({ color: 0x211713, roughness: 0.86, metalness: 0.05 });
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), floorMat);
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     scene.add(floor);
 
-    // Rug under bed area
-    const rug = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 2.2),
-      new THREE.MeshStandardMaterial({ color: 0x3b1d5e, roughness: 0.95 }));
+    // Subtle hardwood plank lines on floor
+    const plankMat = new THREE.MeshStandardMaterial({ color: 0x19100d, roughness: 0.9 });
+    for (let i = -4; i <= 4; i++) {
+      const strip = new THREE.Mesh(new THREE.PlaneGeometry(10, 0.014), plankMat);
+      strip.rotation.x = -Math.PI / 2;
+      strip.position.set(0, 0.001, i * 0.65);
+      scene.add(strip);
+    }
+
+    // Plush woven rug under bed area (Cocoa Brown + Champagne Gold border)
+    const rugBorder = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.45, 2.45),
+      new THREE.MeshStandardMaterial({ color: 0xd6b98c, roughness: 0.95 })
+    );
+    rugBorder.rotation.x = -Math.PI / 2;
+    rugBorder.position.set(-0.4, 0.003, -1.25);
+    scene.add(rugBorder);
+
+    const rug = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.25, 2.25),
+      new THREE.MeshStandardMaterial({ color: 0x493027, roughness: 0.97 })
+    );
     rug.rotation.x = -Math.PI / 2;
-    rug.position.set(-0.4, 0.003, -1.2);
+    rug.position.set(-0.4, 0.005, -1.25);
+    rug.receiveShadow = true;
     scene.add(rug);
 
-    // Back wall (z = -3.2)
-    const wallMat = new THREE.MeshStandardMaterial({ color: 0x120a1f, roughness: 1.0, side: THREE.FrontSide });
+    // Warm espresso-cocoa walls
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x2a1c17, roughness: 0.98, side: THREE.FrontSide });
     const backWall = new THREE.Mesh(new THREE.PlaneGeometry(10, 6), wallMat);
     backWall.position.set(0, 2.5, -3.2);
     backWall.receiveShadow = true;
     scene.add(backWall);
 
-    // Left wall (x = -3.2)
     const leftWall = new THREE.Mesh(new THREE.PlaneGeometry(10, 6), wallMat);
     leftWall.rotation.y = Math.PI / 2;
     leftWall.position.set(-3.2, 2.5, 0);
     leftWall.receiveShadow = true;
     scene.add(leftWall);
 
-    // Right wall (x = 3.2)
     const rightWall = new THREE.Mesh(new THREE.PlaneGeometry(10, 6), wallMat);
     rightWall.rotation.y = -Math.PI / 2;
     rightWall.position.set(3.2, 2.5, 0);
@@ -559,97 +577,280 @@ export default function DormRoom() {
     scene.add(rightWall);
 
     // Ceiling
-    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(10, 10),
-      new THREE.MeshStandardMaterial({ color: 0x0d0918, roughness: 1, side: THREE.BackSide }));
+    const ceil = new THREE.Mesh(
+      new THREE.PlaneGeometry(10, 10),
+      new THREE.MeshStandardMaterial({ color: 0x1b120e, roughness: 1, side: THREE.BackSide })
+    );
     ceil.rotation.x = Math.PI / 2;
     ceil.position.y = 3.5;
     scene.add(ceil);
 
-    // Skirting stripe on back wall
-    const skirting = new THREE.Mesh(new THREE.PlaneGeometry(10, 0.35),
-      new THREE.MeshStandardMaterial({ color: 0x281640, roughness: 0.9 }));
-    skirting.position.set(0, 1.38, -3.19);
-    scene.add(skirting);
+    // Clean wainscot / dado rail + baseboard trim on all 3 walls
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x493027, roughness: 0.72, metalness: 0.08 });
+    const goldTrimMat = new THREE.MeshStandardMaterial({ color: 0xd6b98c, roughness: 0.45, metalness: 0.55 });
+
+    const backBase = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.16, 0.05), trimMat);
+    backBase.position.set(0, 0.08, -3.175);
+    scene.add(backBase);
+
+    const backRail = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.045, 0.055), goldTrimMat);
+    backRail.position.set(0, 1.32, -3.172);
+    scene.add(backRail);
+
+    const leftBase = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.16, 6.4), trimMat);
+    leftBase.position.set(-3.175, 0.08, 0);
+    scene.add(leftBase);
+
+    const rightBase = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.16, 6.4), trimMat);
+    rightBase.position.set(3.175, 0.08, 0);
+    scene.add(rightBase);
 
     // ── Fairy lights on back wall top ───────────────────────────────────────
     buildFairyLights(scene);
 
-    // ── Photo frames (real couple photos) ───────────────────────────────────
+    // ── Photo frames (2026 couple photos) ───────────────────────────────────
     const photoMeshes = buildPhotoFrames(scene);
 
-    // ── Shelf with plants — left wall ────────────────────────────────────────
-    const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.07, 0.2),
-      new THREE.MeshStandardMaterial({ color: 0x3a2a14, roughness: 0.8 }));
-    shelf.position.set(-3.1, 1.55, -0.4);
-    shelf.rotation.y = Math.PI / 2;
+    // ── Procedural Flush Moonlight Window on Left Wall (straight & zero-tilt) ─
+    const winGroup = new THREE.Group();
+    winGroup.position.set(-3.16, 1.78, -1.25); // flush against x = -3.2 left wall
+    winGroup.rotation.y = Math.PI / 2;         // faces straight into the room (+X)
+
+    const woodFrameMat = new THREE.MeshStandardMaterial({ color: 0x3b261d, roughness: 0.65, metalness: 0.1 });
+    const winW = 1.48;
+    const winH = 1.34;
+    const frameThick = 0.09;
+    const frameDepth = 0.08;
+
+    // Night-sky canvas texture with crescent moon & warm twinkling stars
+    const skyCanvas = document.createElement('canvas');
+    skyCanvas.width = 512;
+    skyCanvas.height = 512;
+    const sctx = skyCanvas.getContext('2d');
+    if (sctx) {
+      const grad = sctx.createLinearGradient(0, 0, 0, 512);
+      grad.addColorStop(0, '#0f0c1f');
+      grad.addColorStop(0.55, '#1d1633');
+      grad.addColorStop(1, '#3b242c');
+      sctx.fillStyle = grad;
+      sctx.fillRect(0, 0, 512, 512);
+
+      // Stars
+      for (let i = 0; i < 65; i++) {
+        const sx = (i * 97) % 490 + 11;
+        const sy = (i * 61) % 390 + 12;
+        const sr = i % 5 === 0 ? 2.5 : 1.3;
+        sctx.fillStyle = i % 3 === 0 ? '#ffe8b8' : '#ffffff';
+        sctx.beginPath();
+        sctx.arc(sx, sy, sr, 0, Math.PI * 2);
+        sctx.fill();
+      }
+
+      // Warm glowing crescent moon
+      sctx.save();
+      sctx.fillStyle = '#fde6b8';
+      sctx.shadowColor = '#d6b98c';
+      sctx.shadowBlur = 24;
+      sctx.beginPath();
+      sctx.arc(365, 118, 42, 0, Math.PI * 2);
+      sctx.fill();
+      sctx.restore();
+      sctx.fillStyle = '#151027';
+      sctx.beginPath();
+      sctx.arc(383, 108, 36, 0, Math.PI * 2);
+      sctx.fill();
+    }
+    const skyTex = new THREE.CanvasTexture(skyCanvas);
+    skyTex.colorSpace = THREE.SRGBColorSpace;
+
+    const glassPane = new THREE.Mesh(
+      new THREE.PlaneGeometry(winW - frameThick, winH - frameThick),
+      new THREE.MeshBasicMaterial({ map: skyTex })
+    );
+    glassPane.position.z = -0.01;
+    winGroup.add(glassPane);
+
+    // Outer frame bars (top, bottom, left, right)
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(winW + frameThick, frameThick, frameDepth), woodFrameMat);
+    topBar.position.set(0, winH / 2, 0.01);
+    const botBar = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.16, 0.07, 0.18), woodFrameMat); // deep sill
+    botBar.position.set(0, -winH / 2 - 0.01, 0.06);
+    const lBar = new THREE.Mesh(new THREE.BoxGeometry(frameThick, winH + frameThick, frameDepth), woodFrameMat);
+    lBar.position.set(-winW / 2, 0, 0.01);
+    const rBar = new THREE.Mesh(new THREE.BoxGeometry(frameThick, winH + frameThick, frameDepth), woodFrameMat);
+    rBar.position.set(winW / 2, 0, 0.01);
+    // Clean cross mullions
+    const vMullion = new THREE.Mesh(new THREE.BoxGeometry(0.04, winH - 0.05, 0.05), woodFrameMat);
+    vMullion.position.z = 0.015;
+    const hMullion = new THREE.Mesh(new THREE.BoxGeometry(winW - 0.05, 0.04, 0.05), woodFrameMat);
+    hMullion.position.z = 0.015;
+    winGroup.add(topBar, botBar, lBar, rBar, vMullion, hMullion);
+
+    // Brass curtain rod & symmetrical dusty-rose sheer curtains
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, winW + 0.56, 12), goldTrimMat);
+    rod.rotation.z = Math.PI / 2;
+    rod.position.set(0, winH / 2 + 0.14, 0.11);
+    winGroup.add(rod);
+    [-1, 1].forEach((side) => {
+      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 10), goldTrimMat);
+      finial.position.set(side * (winW / 2 + 0.28), winH / 2 + 0.14, 0.11);
+      winGroup.add(finial);
+      const curtain = new THREE.Mesh(
+        new THREE.BoxGeometry(0.24, winH + 0.28, 0.05),
+        new THREE.MeshStandardMaterial({ color: 0xc77d91, roughness: 0.92, side: THREE.DoubleSide })
+      );
+      curtain.position.set(side * (winW / 2 + 0.04), -0.02, 0.10);
+      curtain.castShadow = true;
+      winGroup.add(curtain);
+    });
+    scene.add(winGroup);
+
+    // ── Floating Plant Shelf — Right Wall (no collision with window!) ──────
+    const shelf = new THREE.Mesh(
+      new THREE.BoxGeometry(1.1, 0.06, 0.24),
+      new THREE.MeshStandardMaterial({ color: 0x493027, roughness: 0.72 })
+    );
+    shelf.position.set(3.07, 1.62, -0.55);
+    shelf.rotation.y = -Math.PI / 2;
     shelf.castShadow = true;
     scene.add(shelf);
 
-    [0, 0.25, -0.25].forEach((dz, idx) => {
-      const potH = 0.08 + idx * 0.015;
-      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.028, potH, 8),
-        new THREE.MeshStandardMaterial({ color: idx === 1 ? 0xc1440e : 0x7a5c3c, roughness: 0.85 }));
-      pot.position.set(-3.06, 1.595 + potH / 2, -0.4 + dz);
+    [-0.32, 0, 0.32].forEach((dz, idx) => {
+      const potH = 0.09 + idx * 0.012;
+      const pot = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.045, 0.034, potH, 12),
+        new THREE.MeshStandardMaterial({ color: idx === 1 ? 0xc77d91 : 0xd6b98c, roughness: 0.78 })
+      );
+      pot.position.set(3.06, 1.65 + potH / 2, -0.55 + dz);
       scene.add(pot);
-      const plant = new THREE.Mesh(new THREE.SphereGeometry(0.048 + idx * 0.01, 8, 8),
-        new THREE.MeshStandardMaterial({ color: idx === 1 ? 0x1a6b1a : 0x2d8a2d, roughness: 0.9 }));
-      plant.position.set(-3.06, 1.595 + potH + 0.042, -0.4 + dz);
+      const plant = new THREE.Mesh(
+        new THREE.SphereGeometry(0.058 + idx * 0.008, 12, 12),
+        new THREE.MeshStandardMaterial({ color: idx === 1 ? 0x2d6a4f : 0x40916c, roughness: 0.88 })
+      );
+      plant.position.set(3.06, 1.65 + potH + 0.048, -0.55 + dz);
       scene.add(plant);
     });
 
-    // ── Nightstand ───────────────────────────────────────────────────────────
-    const ns = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 0.45),
-      new THREE.MeshStandardMaterial({ color: 0x1e1028, roughness: 0.85 }));
-    ns.position.set(0.85, 0.225, -0.75);
-    ns.castShadow = true;
-    scene.add(ns);
+    // ── Procedural Nightstand (properly aligned + legs + brass knob) ────────
+    const nsX = 0.88;
+    const nsZ = -1.05;
+    const nsGroup = new THREE.Group();
+    nsGroup.position.set(nsX, 0, nsZ);
 
-    // Maggi bowl on nightstand
-    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.09, 0.09, 16),
-      new THREE.MeshStandardMaterial({ color: 0xf0c040, roughness: 0.3, metalness: 0.15 }));
-    bowl.position.set(0.85, 0.472, -0.75);
+    const nsBody = new THREE.Mesh(
+      new THREE.BoxGeometry(0.48, 0.38, 0.44),
+      new THREE.MeshStandardMaterial({ color: 0x3b261d, roughness: 0.72 })
+    );
+    nsBody.position.y = 0.27;
+    nsBody.castShadow = true;
+    nsBody.receiveShadow = true;
+    nsGroup.add(nsBody);
+
+    // Drawer front + Champagne Gold knob
+    const drawer = new THREE.Mesh(
+      new THREE.BoxGeometry(0.39, 0.14, 0.02),
+      new THREE.MeshStandardMaterial({ color: 0x493027, roughness: 0.68 })
+    );
+    drawer.position.set(0, 0.30, 0.225);
+    nsGroup.add(drawer);
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 10), goldTrimMat);
+    knob.position.set(0, 0.30, 0.25);
+    nsGroup.add(knob);
+
+    // 4 tapered legs grounded cleanly at y = 0
+    [[-0.19, -0.17], [0.19, -0.17], [-0.19, 0.17], [0.19, 0.17]].forEach(([lx, lz]) => {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.016, 0.09, 8), goldTrimMat);
+      leg.position.set(lx, 0.045, lz);
+      nsGroup.add(leg);
+    });
+    scene.add(nsGroup);
+
+    // Surface top of nightstand is y = 0.46
+    const nsTopY = 0.46;
+
+    // 2 AM Cheese Maggi bowl (centered right side of nightstand)
+    const bowl = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.105, 0.072, 0.078, 18),
+      new THREE.MeshStandardMaterial({ color: 0xd6b98c, roughness: 0.32, metalness: 0.25 })
+    );
+    bowl.position.set(nsX + 0.10, nsTopY + 0.039, nsZ + 0.04);
     bowl.castShadow = true;
     scene.add(bowl);
     const noodle = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.1, 0.1, 0.03, 16),
-      new THREE.MeshStandardMaterial({ color: 0xf5b041, roughness: 0.9 })
+      new THREE.CylinderGeometry(0.088, 0.088, 0.022, 16),
+      new THREE.MeshStandardMaterial({ color: 0xf4b942, roughness: 0.85 })
     );
-    noodle.position.set(0.85, 0.522, -0.75);
+    noodle.position.set(nsX + 0.10, nsTopY + 0.078, nsZ + 0.04);
     scene.add(noodle);
 
-    // Lamp on nightstand
-    const lampPost = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.025, 0.22, 8),
-      new THREE.MeshStandardMaterial({ color: 0xb8964e, roughness: 0.35, metalness: 0.6 }));
-    lampPost.position.set(0.55, 0.56, -0.78);
+    // Bedside Lamp (properly centered on LEFT side of nightstand — no floating!)
+    const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.076, 0.024, 16), goldTrimMat);
+    lampBase.position.set(nsX - 0.11, nsTopY + 0.012, nsZ - 0.05);
+    scene.add(lampBase);
+    const lampPost = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.020, 0.22, 10), goldTrimMat);
+    lampPost.position.set(nsX - 0.11, nsTopY + 0.125, nsZ - 0.05);
     scene.add(lampPost);
-    const shade = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.15, 12, 1, true),
-      new THREE.MeshStandardMaterial({ color: 0xf8d07a, roughness: 0.6, side: THREE.DoubleSide }));
-    shade.position.set(0.55, 0.67, -0.78);
+    const shade = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.068, 0.115, 0.15, 18, 1, true),
+      new THREE.MeshStandardMaterial({
+        color: 0xfff0d8,
+        emissive: 0xd6b98c,
+        emissiveIntensity: 0.85,
+        roughness: 0.55,
+        side: THREE.DoubleSide,
+      })
+    );
+    shade.position.set(nsX - 0.11, nsTopY + 0.27, nsZ - 0.05);
     scene.add(shade);
 
-    // ── Load GLB models (bed, desk, guitar — NOT teddy) ─────────────────────
+    // ── Procedural Acoustic Guitar leaning cleanly by the left corner ───────
+    const guitarGroup = new THREE.Group();
+    guitarGroup.position.set(-2.55, 0, -2.55);
+    guitarGroup.rotation.y = Math.PI / 4;
+    guitarGroup.rotation.x = -0.14;
+    const gWood = new THREE.MeshStandardMaterial({ color: 0x8b5a34, roughness: 0.52, metalness: 0.08 });
+    const gDark = new THREE.MeshStandardMaterial({ color: 0x2a1a12, roughness: 0.7 });
+    const gBodyLow = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.10, 20), gWood);
+    gBodyLow.rotation.x = Math.PI / 2;
+    gBodyLow.position.y = 0.20;
+    const gBodyTop = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.10, 20), gWood);
+    gBodyTop.rotation.x = Math.PI / 2;
+    gBodyTop.position.y = 0.44;
+    const gHole = new THREE.Mesh(new THREE.CircleGeometry(0.055, 16), gDark);
+    gHole.position.set(0, 0.36, 0.052);
+    const gNeck = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.56, 0.025), gDark);
+    gNeck.position.set(0, 0.78, 0.01);
+    const gHead = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.13, 0.028), gWood);
+    gHead.position.set(0, 1.11, 0.01);
+    guitarGroup.add(gBodyLow, gBodyTop, gHole, gNeck, gHead);
+    guitarGroup.traverse((c) => {
+      if ((c as THREE.Mesh).isMesh) { c.castShadow = true; c.receiveShadow = true; }
+    });
+    scene.add(guitarGroup);
+
+    // ── Load Bed & Desk GLB models (properly grounded & spaced) ─────────────
     const loader = new GLTFLoader();
     const models = [
-      { url: '/models/bed.glb',    pos: [-0.5,  0,  -1.6] as [number,number,number], scale: 0.85, rot: [0, 0, 0]              as [number,number,number] },
-      { url: '/models/desk.glb',   pos: [ 2.0,  0,  -2.2] as [number,number,number], scale: 0.68, rot: [0, -Math.PI/2, 0]    as [number,number,number] },
-      { url: '/models/guitar.glb', pos: [-2.8,  0,  -0.5] as [number,number,number], scale: 0.58, rot: [0, Math.PI/5, 0]     as [number,number,number] },
-      // corkboard on back wall, visible from front
-      { url: '/models/corkboard.glb', pos: [1.5, 1.4, -3.15] as [number,number,number], scale: 0.58, rot: [0, 0, 0]          as [number,number,number] },
-      // window on LEFT WALL (rotated to face right)
-      { url: '/models/window.glb', pos: [-3.15, 1.2, -1.0] as [number,number,number], scale: 0.65, rot: [0, Math.PI/2, 0]   as [number,number,number] },
+      { url: '/models/bed.glb',  pos: [-0.5, 0, -1.6] as [number, number, number], scale: 0.85, rot: [0, 0, 0] as [number, number, number] },
+      { url: '/models/desk.glb', pos: [ 2.1, 0, -2.25] as [number, number, number], scale: 0.68, rot: [0, -Math.PI / 2, 0] as [number, number, number] },
     ];
 
-    models.forEach(m => {
-      loader.load(m.url, (gltf) => {
-        const obj = gltf.scene;
-        obj.position.set(...m.pos);
-        obj.scale.setScalar(m.scale);
-        obj.rotation.set(...m.rot);
-        obj.traverse(c => {
-          if ((c as THREE.Mesh).isMesh) { c.castShadow = true; c.receiveShadow = true; }
-        });
-        scene.add(obj);
-      }, undefined, () => { /* silently skip */ });
+    models.forEach((m) => {
+      loader.load(
+        m.url,
+        (gltf) => {
+          const obj = gltf.scene;
+          obj.position.set(...m.pos);
+          obj.scale.setScalar(m.scale);
+          obj.rotation.set(...m.rot);
+          obj.traverse((c) => {
+            if ((c as THREE.Mesh).isMesh) { c.castShadow = true; c.receiveShadow = true; }
+          });
+          scene.add(obj);
+        },
+        undefined,
+        () => { /* silently skip */ }
+      );
     });
 
     // ── Procedural Teddy Bear (always visible, no GLB) ───────────────────────
@@ -791,17 +992,31 @@ export default function DormRoom() {
     <section id="dorm-room" className="relative w-full font-nunito select-none py-14 px-4 max-w-5xl mx-auto">
       {/* Header */}
       <div className="text-center mb-8">
-        <p className="text-[11px] font-mono text-pink-400 uppercase tracking-widest mb-2 font-bold">✦ our cozy universe ✦</p>
-        <h2 className="text-3xl sm:text-4xl font-bold text-white font-mono flex items-center justify-center gap-2">
-          <span>Nush's Dorm Room</span><span>🏠</span>
+        <p
+          className="text-[11px] font-mono uppercase tracking-[0.22em] mb-2 font-bold"
+          style={{ color: 'var(--accent-strong)' }}
+        >
+          ✦ our cozy 3d sanctuary ✦
+        </p>
+        <h2
+          className="text-4xl sm:text-5xl font-bold font-caveat flex items-center justify-center gap-2"
+          style={{ color: 'var(--text-main)' }}
+        >
+          <span>Nush&apos;s Dorm Room</span><span>🏠</span>
         </h2>
-        <p className="text-zinc-400 text-xs sm:text-sm mt-2 max-w-md mx-auto">
-          Our private 3D sanctuary. Tap Teddy Yajat 🧸 for love notes. Drag to explore.
+        <p className="text-xs sm:text-sm mt-2 max-w-md mx-auto" style={{ color: 'var(--text-muted)' }}>
+          Rebuilt with a flush moonlight window, aligned nightstand lamp &amp; Maggi bowl, acoustic guitar, and our 2026 photos. Drag to explore.
         </p>
       </div>
 
       {/* 3D Canvas */}
-      <div className="relative w-full h-[520px] sm:h-[620px] rounded-3xl overflow-hidden border border-pink-500/20 shadow-[0_0_80px_rgba(236,72,153,0.18),0_0_120px_rgba(155,93,229,0.1)] bg-[#0c0817]">
+      <div
+        className="relative w-full h-[520px] sm:h-[620px] rounded-3xl overflow-hidden photo-glow-frame"
+        style={{
+          background: '#211713',
+          border: '1.5px solid var(--accent-strong)',
+        }}
+      >
         <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
 
         {/* Badges */}
