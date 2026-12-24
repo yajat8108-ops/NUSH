@@ -222,9 +222,9 @@ export default function UniverseTabsNav() {
       <div
         className="w-full border-b text-[10px] sm:text-xs font-mono py-1.5 px-3 sm:px-6"
         style={{
-          background: 'var(--surface)',
+          background: theme === 'dark' ? '#493027' : '#C77D91',
           borderColor: 'var(--border-subtle)',
-          color: 'var(--text-muted)',
+          color: theme === 'dark' ? '#CBB39B' : '#FFF5F5',
         }}
       >
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-2">
@@ -232,12 +232,18 @@ export default function UniverseTabsNav() {
           <div className="flex items-center gap-2 truncate">
             <span
               className="inline-block w-2 h-2 rounded-full flex-shrink-0"
-              style={{ background: 'var(--accent-strong)' }}
+              style={{ background: theme === 'dark' ? '#D6B98C' : '#FFF5F5' }}
             />
-            <span className="sm:hidden font-bold tracking-wide truncate" style={{ color: 'var(--text-main)' }}>
+            <span
+              className="sm:hidden font-bold tracking-wide truncate"
+              style={{ color: theme === 'dark' ? '#F4ECE4' : '#FFF5F5' }}
+            >
               Nush &amp; Yajat
             </span>
-            <span className="hidden sm:inline font-bold tracking-wide truncate" style={{ color: 'var(--text-main)' }}>
+            <span
+              className="hidden sm:inline font-bold tracking-wide truncate"
+              style={{ color: theme === 'dark' ? '#F4ECE4' : '#FFF5F5' }}
+            >
               Welcome to Yajat &amp; Nush&apos;s Infinite Universe
             </span>
           </div>
@@ -247,28 +253,28 @@ export default function UniverseTabsNav() {
             <div className="flex items-center gap-1">
               <span>📅</span>
               <span className="hidden sm:inline">Since:</span>
-              <span className="font-bold" style={{ color: 'var(--text-main)' }}>
+              <span className="font-bold" style={{ color: theme === 'dark' ? '#F4ECE4' : '#FFF5F5' }}>
                 June 22<span className="hidden sm:inline">, 2026</span>
               </span>
             </div>
 
             <div className="flex items-center gap-1">
               <span>🔥</span>
-              <span className="font-bold" style={{ color: 'var(--text-main)' }}>{streakCount}d</span>
+              <span className="font-bold" style={{ color: theme === 'dark' ? '#F4ECE4' : '#FFF5F5' }}>{streakCount}d</span>
               <span className="hidden sm:inline">streak</span>
             </div>
 
             <div className="hidden md:flex items-center gap-1">
               <span>🌌</span>
               <span>Explored:</span>
-              <span className="font-bold" style={{ color: 'var(--accent-strong)' }}>{percent}%</span>
+              <span className="font-bold" style={{ color: theme === 'dark' ? '#D6B98C' : '#F4D5DC' }}>{percent}%</span>
             </div>
           </div>
         </div>
       </div>
 
       {/* TIER 2: MAIN NAVIGATION BAR */}
-      <div className="w-full" style={{ background: 'var(--bg-main)' }}>
+      <div className="w-full" style={{ background: theme === 'dark' ? '#211713' : '#F4D5DC' }}>
         <div className="max-w-7xl mx-auto px-3 sm:px-5">
           <div className="flex items-center justify-between h-14 sm:h-16 gap-2">
             
