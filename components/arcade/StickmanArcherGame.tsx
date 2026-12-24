@@ -228,6 +228,7 @@ interface Platform {
   y: number;
   w: number;
   isPlayerTower?: boolean;
+  ownerId?: number;
 }
 
 interface StuckArrow {
@@ -287,6 +288,7 @@ interface Pickup {
   phase: number;
   life: number;
   maxLife: number;
+  holdDuration: number;
 }
 
 interface Arrow {
@@ -536,21 +538,22 @@ export default function StickmanArcherGame() {
     else if (kind === 'maggi') sim.waveMaggiCount += 1;
     else sim.waveBombCount += 1;
 
-    const fromRight = Math.random() > 0.35;
-    const x = fromRight ? CONFIG.worldW + 30 : 340 + Math.random() * 260;
-    const y = kind === 'bomb' ? 245 + Math.random() * 145 : 145 + Math.random() * 140;
-    const vx = fromRight ? -(46 + Math.random() * 34) : 28 + Math.random() * 24;
+    // Spawn inside frame (rises up gently, hovers 3–4 seconds, then floats back up & out!)
+    const x = 340 + Math.random() * 520;
+    const targetY = kind === 'bomb' ? 245 + Math.random() * 145 : 145 + Math.random() * 140;
+    const holdDuration = 3.2 + Math.random() * 0.9; // 3.2s – 4.1s on screen
 
     sim.pickups.push({
       id: sim.pickupId++,
       kind,
       x,
-      y,
-      baseY: y,
-      vx,
+      y: CONFIG.worldH + 45,
+      baseY: targetY,
+      vx: (Math.random() - 0.5) * 18,
       phase: Math.random() * Math.PI * 2,
       life: 0,
-      maxLife: 18,
+      maxLife: 0.75 + holdDuration + 0.9,
+      holdDuration,
     });
   }, []);
 
@@ -582,10 +585,11 @@ export default function StickmanArcherGame() {
       const px = 815;
       const py = 405;
       const pw = 210;
-      sim.platforms.push({ x: px - pw / 2, y: py, w: pw });
+      const bossId = sim.enemyId++;
+      sim.platforms.push({ x: px - pw / 2, y: py, w: pw, ownerId: bossId });
       const bossHp = 240 + w * 48;
       sim.enemies.push({
-        id: sim.enemyId++,
+        id: bossId,
         kind: 'boss',
         x: px,
         y: py,
@@ -710,7 +714,7 @@ export default function StickmanArcherGame() {
         // First enemy enters immediately; remaining wait in queue!
         if (i === 0) {
           if (enemy.kind !== 'bat') {
-            sim.platforms.push({ x: enemy.platX, y: enemy.y, w: enemy.platW });
+            sim.platforms.push({ x: enemy.platX, y: enemy.y, w: enemy.platW, ownerId: enemy.id });
           }
           sim.enemies.push(enemy);
         } else {
@@ -1276,14 +1280,28 @@ export default function StickmanArcherGame() {
           }
         }
 
-        // Update pickups
+        // Update pickups: rise into frame → hover 3–4 sec → exit upward out of frame!
         for (let i = sim.pickups.length - 1; i >= 0; i--) {
           const pk = sim.pickups[i];
           pk.life += dt;
-          pk.phase += dt * 3.2;
+          pk.phase += dt * 3.4;
+          const enterEnd = 0.75;
+          const holdEnd = enterEnd + pk.holdDuration;
           pk.x += pk.vx * dt;
-          pk.y = pk.baseY + Math.sin(pk.phase) * 14;
-          if (pk.x < -70 || pk.x > CONFIG.worldW + 70 || pk.life > pk.maxLife) {
+
+          if (pk.life < enterEnd) {
+            const t = pk.life / enterEnd;
+            const ease = 1 - Math.pow(1 - t, 3);
+            pk.y = (CONFIG.worldH + 45) + (pk.baseY - (CONFIG.worldH + 45)) * ease;
+          } else if (pk.life < holdEnd) {
+            pk.y = pk.baseY + Math.sin(pk.phase) * 12;
+          } else {
+            const exitT = (pk.life - holdEnd) / 0.9;
+            const easeIn = exitT * exitT;
+            pk.y = pk.baseY - easeIn * (pk.baseY + 95);
+          }
+
+          if (pk.life >= pk.maxLife || pk.y < -80) {
             sim.pickups.splice(i, 1);
           }
         }
@@ -1443,7 +1461,7 @@ export default function StickmanArcherGame() {
 
           let remove = false;
 
-          // Any arrow can trigger floating pickups (apple / maggi / bomb)!
+          // Any arrow can trigger floating pickups — AND PASS RIGHT THROUGH!
           if (a.owner === 'player') {
             for (let k = sim.pickups.length - 1; k >= 0; k--) {
               const pk = sim.pickups[k];
@@ -1464,8 +1482,7 @@ export default function StickmanArcherGame() {
                 } else {
                   explodeBomb(pk.x, pk.y);
                 }
-                remove = true;
-                break;
+                // Arrow keeps flying straight through the power-up!
               }
             }
 
@@ -1536,8 +1553,10 @@ export default function StickmanArcherGame() {
           }
         }
 
-        // Remove dead enemies & staggered spawning from queue!
+        // Remove dead enemies AND their platforms immediately!
         sim.enemies = sim.enemies.filter((e) => e.hp > 0);
+        const aliveEnemyIds = new Set(sim.enemies.map((e) => e.id));
+        sim.platforms = sim.platforms.filter((p) => p.isPlayerTower || (p.ownerId !== undefined && aliveEnemyIds.has(p.ownerId)));
         if (sim.enemyQueue.length > 0 && !sim.playerFalling) {
           // Waves 1–2: strictly one-by-one. Wave 3+: next spawns when an enemy dies OR drops below HP threshold.
           const maxActive = sim.wave <= 2 ? 1 : sim.wave <= 4 ? 2 : 3;
@@ -1549,7 +1568,7 @@ export default function StickmanArcherGame() {
           if (sim.enemies.length === 0 || (sim.enemies.length < maxActive && anyLowHp)) {
             const nextEnemy = sim.enemyQueue.shift()!;
             if (nextEnemy.kind !== 'bat') {
-              sim.platforms.push({ x: nextEnemy.platX, y: nextEnemy.y, w: nextEnemy.platW });
+              sim.platforms.push({ x: nextEnemy.platX, y: nextEnemy.y, w: nextEnemy.platW, ownerId: nextEnemy.id });
             }
             nextEnemy.atkCooldown = 2.0 + Math.random() * 0.8; // fair grace period on spawn
             sim.enemies.push(nextEnemy);
