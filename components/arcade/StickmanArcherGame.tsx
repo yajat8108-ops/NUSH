@@ -16,8 +16,12 @@ import {
   Home,
   Maximize2,
   Minimize2,
+  Users,
+  User,
+  Wifi,
 } from 'lucide-react';
 import { SoundEngine } from '@/lib/audio';
+import { ArcherNetSession, DuelPacket, NetRole, NetStatus } from '@/lib/archerNet';
 
 /* ──────────────────────────────────────────────────────────────────────────
    SINGLE TUNING CONFIG — adjust any balance value here
@@ -358,6 +362,12 @@ export default function StickmanArcherGame() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [save, setSave] = useState<SaveData>(DEFAULT_SAVE);
   const [screen, setScreen] = useState<ScreenState>('home');
+  const [gameMode, setGameMode] = useState<'ai' | 'pvp'>('ai');
+  const [roomCode, setRoomCode] = useState('NUSH');
+  const [netStatus, setNetStatus] = useState<NetStatus>('idle');
+  const [netDetail, setNetDetail] = useState('');
+  const [netRole, setNetRole] = useState<NetRole>('host');
+  const netRef = useRef<ArcherNetSession | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [lastDeathSummary, setLastDeathSummary] = useState<{ wave: number; kills: number; reason: string } | null>(null);
   const [selectedStartSpell, setSelectedStartSpell] = useState<SpellId>('ember');
@@ -506,6 +516,21 @@ export default function StickmanArcherGame() {
     rapidFireTick: 0,
 
     // Input & camera
+    isPvp: false,
+    netRole: 'host' as NetRole,
+    netSyncTimer: 0,
+    remotePlayer: {
+      x: 955,
+      y: CONFIG.playerPlatY,
+      vx: 0,
+      angle: Math.PI - 0.38,
+      hp: CONFIG.playerBaseHp,
+      maxHp: CONFIG.playerBaseHp,
+      stamina: CONFIG.playerBaseStamina,
+      walkPhase: 0,
+      hitFlash: 0,
+      dragging: false,
+    },
     moveLeft: false,
     moveRight: false,
     walkPhase: 0,
@@ -740,6 +765,7 @@ export default function StickmanArcherGame() {
     SoundEngine.pop();
     const st = getStats(saveRef.current);
     const sim = simRef.current;
+    sim.isPvp = false;
     sim.screen = 'playing';
     sim.wave = 1;
     sim.kills = 0;
@@ -776,6 +802,124 @@ export default function StickmanArcherGame() {
     setScreen('playing');
     enterFullscreen();
   }, [buildWave, selectedStartSpell, enterFullscreen]);
+
+  const launchPvpMatch = useCallback((role: NetRole) => {
+    SoundEngine.confettiPop();
+    const st = getStats(saveRef.current);
+    const sim = simRef.current;
+    sim.isPvp = true;
+    sim.netRole = role;
+    sim.screen = 'playing';
+    sim.wave = 1;
+    sim.arrows = [];
+    sim.orbs = [];
+    sim.enemies = [];
+    sim.enemyQueue = [];
+    sim.pickups = [];
+    sim.ragdolls = [];
+    sim.particles = [];
+    sim.texts = [];
+    sim.bolts = [];
+    sim.waves = [];
+    sim.playerStuck = [];
+    sim.playerFalling = false;
+    sim.playerFallRot = 0;
+    sim.playerGrounded = true;
+    sim.playerVx = 0;
+    sim.playerVy = 0;
+    sim.playerHp = st.maxHp;
+    sim.playerMaxHp = st.maxHp;
+    sim.playerStamina = st.maxStamina;
+    sim.playerMaxStamina = st.maxStamina;
+    sim.playerX = role === 'host' ? CONFIG.playerX : CONFIG.worldW - CONFIG.playerX;
+    sim.playerY = CONFIG.playerPlatY;
+    sim.targetAngle = role === 'host' ? -0.38 : Math.PI + 0.38;
+    sim.playerAngle = sim.targetAngle;
+    sim.remotePlayer = {
+      x: role === 'host' ? CONFIG.worldW - CONFIG.playerX : CONFIG.playerX,
+      y: CONFIG.playerPlatY,
+      vx: 0,
+      angle: role === 'host' ? Math.PI + 0.38 : -0.38,
+      hp: st.maxHp,
+      maxHp: st.maxHp,
+      stamina: st.maxStamina,
+      walkPhase: 0,
+      hitFlash: 0,
+      dragging: false,
+    };
+    sim.platforms = [
+      { x: CONFIG.playerX - CONFIG.playerPlatW / 2, y: CONFIG.playerPlatY, w: CONFIG.playerPlatW, isPlayerTower: true },
+      { x: CONFIG.worldW - CONFIG.playerX - CONFIG.playerPlatW / 2, y: CONFIG.playerPlatY, w: CONFIG.playerPlatW, isPlayerTower: true },
+    ];
+    sim.waveBannerText = role === 'host' ? 'ONLINE DUEL · YAJAT (LEFT)' : 'ONLINE DUEL · NUSH (RIGHT)';
+    sim.waveBannerTimer = 2.4;
+    setLastDeathSummary(null);
+    setScreen('playing');
+    enterFullscreen();
+  }, [enterFullscreen]);
+
+  const startOnlineDuel = useCallback((role: NetRole) => {
+    setNetRole(role);
+    netRef.current?.close();
+    const session = new ArcherNetSession(
+      (status, detail) => {
+        setNetStatus(status);
+        setNetDetail(detail || '');
+        if (status === 'connected') {
+          launchPvpMatch(role);
+        }
+      },
+      (pkt: DuelPacket) => {
+        const sim = simRef.current;
+        if (pkt.type === 'state') {
+          sim.remotePlayer.x = pkt.x;
+          sim.remotePlayer.y = pkt.y;
+          sim.remotePlayer.vx = pkt.vx;
+          sim.remotePlayer.angle = pkt.angle;
+          sim.remotePlayer.hp = pkt.hp;
+          sim.remotePlayer.maxHp = pkt.maxHp;
+          sim.remotePlayer.stamina = pkt.stamina;
+          sim.remotePlayer.walkPhase = pkt.walkPhase;
+          sim.remotePlayer.dragging = pkt.dragging;
+        } else if (pkt.type === 'fire') {
+          sim.arrows.push({
+            x: pkt.x,
+            y: pkt.y,
+            vx: pkt.vx,
+            vy: pkt.vy,
+            owner: 'enemy',
+            spell: (pkt.spell || 'none') as SpellId,
+            dmg: pkt.dmg,
+            life: 0,
+            trail: [],
+          });
+        } else if (pkt.type === 'hit') {
+          sim.remotePlayer.hitFlash = 0.18;
+        } else if (pkt.type === 'ko') {
+          const iWon = pkt.winner === role;
+          setLastDeathSummary({
+            wave: 1,
+            kills: iWon ? 1 : 0,
+            reason: iWon ? 'VICTORY! You won the duel!' : pkt.reason,
+          });
+          sim.isPvp = false;
+          sim.screen = 'home';
+          setScreen('home');
+        } else if (pkt.type === 'rematch') {
+          launchPvpMatch(role);
+        }
+      }
+    );
+    netRef.current = session;
+    if (role === 'host') session.host(roomCode);
+    else session.join(roomCode);
+  }, [roomCode, launchPvpMatch]);
+
+  useEffect(() => {
+    return () => {
+      netRef.current?.close();
+    };
+  }, []);
 
   const returnHome = useCallback(() => {
     const sim = simRef.current;
@@ -975,6 +1119,19 @@ export default function StickmanArcherGame() {
     const triggerDeath = (reason: string) => {
       const sim = simRef.current;
       SoundEngine.error();
+      if (sim.isPvp) {
+        const winner: NetRole = sim.netRole === 'host' ? 'guest' : 'host';
+        netRef.current?.send({ type: 'ko', winner, reason: 'Opponent knocked you out!' });
+        setLastDeathSummary({
+          wave: 1,
+          kills: 0,
+          reason: `DEFEAT · ${reason}`,
+        });
+        sim.isPvp = false;
+        sim.screen = 'home';
+        setScreen('home');
+        return;
+      }
       setLastDeathSummary({ wave: sim.wave, kills: sim.kills, reason });
       updateSave((prev) => ({
         ...prev,
@@ -1184,7 +1341,9 @@ export default function StickmanArcherGame() {
         sim.playerAngle += (sim.targetAngle - sim.playerAngle) * (1 - Math.exp(-22 * rawDt));
 
         // Player walking, air control, sliding, gravity & forgiving edge recovery!
-        const pPlat = sim.platforms[0];
+        const pPlat = sim.isPvp
+          ? (sim.netRole === 'host' ? sim.platforms[0] : sim.platforms[1])
+          : sim.platforms[0];
         if (!sim.playerFalling) {
           const moveInput = (sim.moveRight ? 1 : 0) - (sim.moveLeft ? 1 : 0);
           const walkSpeed = 240;
@@ -1557,11 +1716,35 @@ export default function StickmanArcherGame() {
           }
         }
 
+        // In 2P Online PvP mode: sync our state to peer & skip AI wave clearing
+        if (sim.isPvp) {
+          sim.netSyncTimer += rawDt;
+          if (sim.netSyncTimer >= 0.05) {
+            sim.netSyncTimer = 0;
+            netRef.current?.send({
+              type: 'state',
+              x: sim.playerX,
+              y: sim.playerY,
+              vx: sim.playerVx,
+              angle: sim.playerAngle,
+              hp: sim.playerHp,
+              maxHp: sim.playerMaxHp,
+              stamina: sim.playerStamina,
+              walkPhase: sim.walkPhase,
+              dragging: sim.dragging,
+              pullRatio: 0,
+            });
+          }
+          sim.remotePlayer.hitFlash = Math.max(0, sim.remotePlayer.hitFlash - rawDt);
+        }
+
         // Remove dead enemies AND their platforms immediately!
         sim.enemies = sim.enemies.filter((e) => e.hp > 0);
-        const aliveEnemyIds = new Set(sim.enemies.map((e) => e.id));
-        sim.platforms = sim.platforms.filter((p) => p.isPlayerTower || (p.ownerId !== undefined && aliveEnemyIds.has(p.ownerId)));
-        if (sim.enemyQueue.length > 0 && !sim.playerFalling) {
+        if (!sim.isPvp) {
+          const aliveEnemyIds = new Set(sim.enemies.map((e) => e.id));
+          sim.platforms = sim.platforms.filter((p) => p.isPlayerTower || (p.ownerId !== undefined && aliveEnemyIds.has(p.ownerId)));
+        }
+        if (!sim.isPvp && sim.enemyQueue.length > 0 && !sim.playerFalling) {
           // Waves 1–2: strictly one-by-one. Wave 3+: next spawns when an enemy dies OR drops below HP threshold.
           const maxActive = sim.wave <= 2 ? 1 : sim.wave <= 4 ? 2 : 3;
           const hpTriggerRatio = sim.wave <= 2 ? 0 : Math.min(0.6, 0.3 + (sim.wave - 3) * 0.12);
@@ -1582,7 +1765,7 @@ export default function StickmanArcherGame() {
         }
 
         // Seamless wave transition once BOTH active & queued enemies are cleared
-        if (sim.enemies.length === 0 && sim.enemyQueue.length === 0 && !sim.playerFalling) {
+        if (!sim.isPvp && sim.enemies.length === 0 && sim.enemyQueue.length === 0 && !sim.playerFalling) {
           if (sim.waveClearTimer <= 0) {
             sim.waveClearTimer = 1.65;
             sim.waveBannerText = `WAVE ${sim.wave} CLEARED!`;
@@ -2263,6 +2446,30 @@ export default function StickmanArcherGame() {
         sim.playerVx
       );
 
+      // Draw remote online opponent in 2P Online PvP mode!
+      if (sim.isPvp) {
+        const rp = sim.remotePlayer;
+        drawMageFigure(
+          rp.x,
+          rp.y,
+          rp.angle,
+          '#C77D91',
+          '#881337',
+          rp.hp,
+          rp.maxHp,
+          1,
+          rp.hitFlash > 0,
+          false,
+          false,
+          false,
+          false,
+          0,
+          [],
+          true,
+          rp.vx
+        );
+      }
+
       // Enemies
       sim.enemies.forEach((e) => {
         drawMageFigure(
@@ -2502,17 +2709,23 @@ export default function StickmanArcherGame() {
     }
 
     SoundEngine.click();
-    sim.arrows.push({
+    const arrowPkt = {
       x: sim.playerX,
       y: sim.playerY - 46,
       vx: Math.cos(ang) * speed,
       vy: Math.sin(ang) * speed,
-      owner: 'player',
       spell: sp,
       dmg,
+    };
+    sim.arrows.push({
+      ...arrowPkt,
+      owner: 'player',
       life: 0,
       trail: [],
     });
+    if (sim.isPvp) {
+      netRef.current?.send({ type: 'fire', ...arrowPkt });
+    }
   };
 
   const stats = getStats(save);
@@ -2705,27 +2918,77 @@ export default function StickmanArcherGame() {
               exit={{ opacity: 0 }}
               className="absolute inset-0 bg-[#1B171D]/92 text-[#F4ECE4] p-3 sm:p-5 flex flex-col gap-3 overflow-y-auto"
             >
-              {/* Top Mode & Stats Bar */}
+              {/* Top Mode Switcher (1P AI vs 2P ONLINE) & Stats Bar */}
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/15 pb-2">
                 <div className="flex items-center gap-2 font-mono text-xs sm:text-sm font-black">
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/45 border border-[#D6B98C]/40 text-[#FACC15]">
                     <Skull className="w-3.5 h-3.5" /> {save.coins}
                   </span>
-                  <span className="hidden sm:inline text-white/60 text-xs">
-                    BEST WAVE {save.bestWave} · BEST KILLS {save.bestKills}
-                  </span>
+                  <div className="inline-flex rounded-full bg-black/50 p-0.5 border border-white/15 text-[11px]">
+                    <button
+                      onClick={() => setGameMode('ai')}
+                      className={`inline-flex items-center gap-1 px-3 py-1 rounded-full cursor-pointer transition ${
+                        gameMode === 'ai' ? 'bg-[#D6B98C] text-[#211713]' : 'text-white/70 hover:text-white'
+                      }`}
+                    >
+                      <User className="w-3 h-3" /> 1P AI
+                    </button>
+                    <button
+                      onClick={() => setGameMode('pvp')}
+                      className={`inline-flex items-center gap-1 px-3 py-1 rounded-full cursor-pointer transition ${
+                        gameMode === 'pvp' ? 'bg-rose-400 text-[#211713]' : 'text-white/70 hover:text-white'
+                      }`}
+                    >
+                      <Users className="w-3 h-3" /> 2P ONLINE
+                    </button>
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <button
-                    onClick={startNewGame}
-                    className="inline-flex items-center gap-2 px-6 py-2 rounded-full font-mono text-xs sm:text-sm font-black tracking-wider bg-[#D6B98C] text-[#211713] shadow-lg hover:brightness-110 active:scale-95 transition cursor-pointer"
-                  >
-                    <Play className="w-4 h-4 fill-current" />
-                    {lastDeathSummary ? 'PLAY AGAIN' : '1 PLAYER · PLAY'}
-                  </button>
+                  {gameMode === 'ai' && (
+                    <button
+                      onClick={startNewGame}
+                      className="inline-flex items-center gap-2 px-6 py-2 rounded-full font-mono text-xs sm:text-sm font-black tracking-wider bg-[#D6B98C] text-[#211713] shadow-lg hover:brightness-110 active:scale-95 transition cursor-pointer"
+                    >
+                      <Play className="w-4 h-4 fill-current" />
+                      {lastDeathSummary ? 'PLAY AGAIN' : '1 PLAYER · PLAY'}
+                    </button>
+                  )}
                 </div>
               </div>
+
+              {/* Online 2-Player Room Panel (Yajat & Nush Online Duel) */}
+              {gameMode === 'pvp' && (
+                <div className="rounded-2xl bg-black/40 border border-rose-300/35 p-3 flex flex-wrap items-center justify-between gap-3 font-mono text-xs">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Wifi className={`w-4 h-4 ${netStatus === 'connected' ? 'text-emerald-400' : 'text-rose-300'}`} />
+                    <span className="text-white/80">ROOM:</span>
+                    <input
+                      value={roomCode}
+                      onChange={(e) => setRoomCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8))}
+                      placeholder="NUSH"
+                      className="w-24 px-2.5 py-1 rounded-lg bg-black/60 border border-white/25 text-[#FACC15] font-black tracking-widest text-center outline-none"
+                    />
+                    <span className="text-[11px] text-white/65">
+                      {netDetail || 'Share this room code with her & duel live!'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => startOnlineDuel('host')}
+                      className="px-4 py-1.5 rounded-full bg-[#D6B98C] text-[#211713] font-black cursor-pointer hover:brightness-110 active:scale-95"
+                    >
+                      Host (Yajat · Left)
+                    </button>
+                    <button
+                      onClick={() => startOnlineDuel('guest')}
+                      className="px-4 py-1.5 rounded-full bg-rose-400 text-[#211713] font-black cursor-pointer hover:brightness-110 active:scale-95"
+                    >
+                      Join (Nush · Right)
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* Death banner if returning from death */}
               {lastDeathSummary && (
