@@ -49,7 +49,7 @@ export const TABS: TabItem[] = [
     id: 'games',
     label: 'Arcade',
     icon: '🎮',
-    badge: '11 Games',
+    badge: '14 Games',
     description: 'Love Arcade, Quiz, Trivia, Date Simulator & Ask Yajat',
   },
   {

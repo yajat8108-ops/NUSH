@@ -84,7 +84,7 @@ const QUESTIONS: Question[] = [
     id: 7,
     text: 'Song that reminds you of us:',
     options: [
-      { label: '🎵 Agar Tum Saath Ho', value: 'atsh' },
+      { label: '🎵 Haareya', value: 'haareya' },
       { label: '🎵 Perfect by Ed Sheeran', value: 'perfect' },
       { label: '🎵 Tum Hi Ho', value: 'tumhiho' },
       { label: '🎵 All of them honestly', value: 'all' },

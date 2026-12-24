@@ -17,11 +17,11 @@ export interface PlaylistItem {
 
 const DEFAULT_PLAYLIST: PlaylistItem[] = [
   {
-    id: 'sK7riqg2mr4',
-    title: 'Agar Tum Saath Ho',
-    artist: 'Alka Yagnik, Arijit Singh (Tamasha)',
+    id: 'TyMUY2CDrjc',
+    title: 'Haareya',
+    artist: 'Arijit Singh (Meri Pyaari Bindu)',
     category: 'Our Song',
-    dedication: 'bhete bhete bhaagi phiru... khade khade..... 👻 (our all-time inside joke song)',
+    dedication: 'dekho na... main toh haareya ❤️ (our song on loop)',
     addedBy: 'Yajat',
   },
   {
@@ -89,7 +89,7 @@ export default function OurSong() {
   useEffect(() => {
     setMounted(true);
     try {
-      const saved = localStorage.getItem('yajat_nush_playlist_v2');
+      const saved = localStorage.getItem('yajat_nush_playlist_v3');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -105,7 +105,7 @@ export default function OurSong() {
   const savePlaylist = (updated: PlaylistItem[]) => {
     setPlaylist(updated);
     try {
-      localStorage.setItem('yajat_nush_playlist_v2', JSON.stringify(updated));
+      localStorage.setItem('yajat_nush_playlist_v3', JSON.stringify(updated));
     } catch (e) {
       console.error(e);
     }

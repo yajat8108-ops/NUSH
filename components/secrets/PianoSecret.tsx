@@ -69,64 +69,6 @@ interface Song {
 
 const SERENADE_SONGS: Song[] = [
   {
-    id: 'agar-tum-saath-ho',
-    title: 'Agar Tum Saath Ho',
-    movie: 'Tamasha (Our Song)',
-    emoji: '🥹❤️',
-    lyricsQuote: 'Pal bhar thahar jaao, dil ye sambhal jaaye... agar tum saath ho 🥹❤️',
-    // ~68 BPM, 4/4. Quarter = 882ms. Eighth = 441ms. Sixteenth = 220ms.
-    notes: [
-      // Pal  bhar  tha-har  jaa-o  (slow, aching, rubato)
-      // G    F     G  G#    G   D# D  D#
-      { note: 'G4',  duration: 420, pauseAfter: 30,  lyric: 'Pal...' },
-      { note: 'F4',  duration: 350, pauseAfter: 30,  lyric: 'bhar...' },
-      { note: 'G4',  duration: 380, pauseAfter: 30,  lyric: 'tha-...' },
-      { note: 'G#4', duration: 420, pauseAfter: 30,  lyric: '-har...' },
-      { note: 'G4',  duration: 500, pauseAfter: 40,  lyric: 'jaa-...' },
-      { note: 'D#4', duration: 380, pauseAfter: 30,  lyric: '-o...' },
-      { note: 'D4',  duration: 300, pauseAfter: 20,  lyric: 'dil ye...' },
-      { note: 'D#4', duration: 800, pauseAfter: 500, lyric: 'Pal bhar thahar jaao 🥹' },
-
-      // Dil  ye   sam-bhal  jaa-ye  (same phrase, repeat)
-      { note: 'G4',  duration: 420, pauseAfter: 30,  lyric: 'Dil...' },
-      { note: 'F4',  duration: 350, pauseAfter: 30,  lyric: 'ye...' },
-      { note: 'G4',  duration: 380, pauseAfter: 30,  lyric: 'sam-...' },
-      { note: 'G#4', duration: 420, pauseAfter: 30,  lyric: '-bhal...' },
-      { note: 'G4',  duration: 500, pauseAfter: 40,  lyric: 'jaa-...' },
-      { note: 'D#4', duration: 380, pauseAfter: 30,  lyric: '-ye...' },
-      { note: 'D4',  duration: 300, pauseAfter: 20,  lyric: 'agar tum...' },
-      { note: 'D#4', duration: 800, pauseAfter: 500, lyric: 'Dil ye sambhal jaaye ❤️' },
-
-      // Kai-se  tu-mhe  ro-ka  ka-roon (climbs up, slight urgency)
-      // F  A#   A# A#   A# C   G G#  G F
-      { note: 'F4',  duration: 360, pauseAfter: 30,  lyric: 'Kai-...' },
-      { note: 'A#4', duration: 400, pauseAfter: 30,  lyric: '-se...' },
-      { note: 'A#4', duration: 340, pauseAfter: 30,  lyric: 'tu-...' },
-      { note: 'A#4', duration: 340, pauseAfter: 30,  lyric: '-mhe...' },
-      { note: 'A#4', duration: 400, pauseAfter: 30,  lyric: 'ro-...' },
-      { note: 'C5',  duration: 480, pauseAfter: 40,  lyric: '-ka...' },
-      { note: 'G4',  duration: 360, pauseAfter: 30,  lyric: 'ka-...' },
-      { note: 'G#4', duration: 340, pauseAfter: 25,  lyric: '-roo-...' },
-      { note: 'G4',  duration: 320, pauseAfter: 20,  lyric: 'kaise...' },
-      { note: 'F4',  duration: 700, pauseAfter: 380, lyric: 'Kaise tumhe roka karoon 🥹' },
-
-      // A-gar  tum  saath  ho  (the beautiful resolution)
-      // D# D#  F    G#     G# G F G G# G F D#
-      { note: 'D#4', duration: 380, pauseAfter: 25,  lyric: 'A-...' },
-      { note: 'D#4', duration: 380, pauseAfter: 25,  lyric: '-gar...' },
-      { note: 'F4',  duration: 440, pauseAfter: 30,  lyric: 'tum...' },
-      { note: 'G#4', duration: 540, pauseAfter: 40,  lyric: 'saath...' },
-      { note: 'G#4', duration: 320, pauseAfter: 20,  lyric: 'saath ho...' },
-      { note: 'G4',  duration: 360, pauseAfter: 25,  lyric: 'agar tum...' },
-      { note: 'F4',  duration: 360, pauseAfter: 25,  lyric: 'saath...' },
-      { note: 'G4',  duration: 380, pauseAfter: 25,  lyric: 'agar tum...' },
-      { note: 'G#4', duration: 380, pauseAfter: 25,  lyric: 'saath...' },
-      { note: 'G4',  duration: 360, pauseAfter: 25,  lyric: 'saath ho...' },
-      { note: 'F4',  duration: 400, pauseAfter: 30,  lyric: 'Agar tum saath...' },
-      { note: 'D#4', duration: 1100, pauseAfter: 600, lyric: 'Agar tum saath ho 🥹❤️' },
-    ],
-  },
-  {
     id: 'tum-se-hi',
     title: 'Tum Se Hi',
     movie: 'Jab We Met',

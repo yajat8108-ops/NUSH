@@ -71,8 +71,8 @@ const MILESTONES = [
   },
   {
     score: 8000,
-    title: 'Agar Tum Saath Ho 🎶',
-    message: '"Agar Tum Saath Ho" playing on loop. Getting lost in the same songs and feeling the exact same emotions together ❤️🎶',
+    title: 'Haareya 🎶',
+    message: '"Haareya" playing on loop. Getting lost in the same songs and feeling the exact same emotions together ❤️🎶',
     badge: '🎵 Level 8'
   },
   {

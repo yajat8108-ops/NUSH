@@ -95,7 +95,7 @@ export const YEAR_STATS: YearStats = {
   libraryStaringHours: 112,
   virtualHugs: 9840,
   kissesCount: 15420,
-  topSong: 'Agar Tum Saath Ho (Tamasha) & Radio Nushi FM',
+  topSong: 'Haareya (Meri Pyaari Bindu) & Radio Nushi FM',
 };
 
 interface AnniversaryYearStore {

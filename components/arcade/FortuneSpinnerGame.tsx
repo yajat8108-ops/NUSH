@@ -16,7 +16,7 @@ const FORTUNES: Omit<FortuneEntry, 'id' | 'date'>[] = [
   { type: 'roast', text: 'You will take 3 business days to get ready, and he will wait with a big smile.' },
   { type: 'moment', text: 'Your forehead will receive approximately 100 kisses before the clock hits midnight.' },
   { type: 'prediction', text: 'Teddy bear Yajat will be cuddled tightly tonight while falling asleep.' },
-  { type: 'date', text: 'Rooftop stargazing session with Agar Tum Saath Ho on loop.' },
+  { type: 'date', text: 'Rooftop stargazing session with Haareya on loop.' },
 ];
 
 export default function FortuneSpinnerGame() {
