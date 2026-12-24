@@ -1562,55 +1562,94 @@ export default function StickmanArcherGame() {
         sim.shake *= 0.85;
       }
 
-      // Twilight sky
+      // Rich twilight-to-ember sky
       const sky = ctx.createLinearGradient(0, 0, 0, CONFIG.worldH);
-      sky.addColorStop(0, '#120C1F');
-      sky.addColorStop(0.45, '#2A1B36');
-      sky.addColorStop(0.78, '#6B3448');
-      sky.addColorStop(1, '#B46A62');
+      sky.addColorStop(0, '#0B0816');
+      sky.addColorStop(0.32, '#1D142C');
+      sky.addColorStop(0.62, '#4A253B');
+      sky.addColorStop(0.86, '#8E4952');
+      sky.addColorStop(1, '#C47B63');
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, CONFIG.worldW, CONFIG.worldH);
 
-      // Stars
-      ctx.fillStyle = 'rgba(255,244,225,0.75)';
-      for (let i = 0; i < 48; i++) {
+      // Twinkling stars
+      ctx.fillStyle = '#FFF7E8';
+      for (let i = 0; i < 64; i++) {
         const sx = (i * 173 + sim.camX * -0.05) % CONFIG.worldW;
-        const sy = (i * 79) % 240;
-        ctx.globalAlpha = 0.35 + 0.5 * Math.sin(sim.time * 1.8 + i);
-        ctx.fillRect(sx, sy, i % 4 === 0 ? 2.5 : 1.5, i % 4 === 0 ? 2.5 : 1.5);
+        const sy = (i * 79) % 255;
+        ctx.globalAlpha = 0.25 + 0.6 * Math.abs(Math.sin(sim.time * 1.4 + i * 1.3));
+        const r = i % 5 === 0 ? 2.1 : 1.2;
+        ctx.beginPath();
+        ctx.arc(sx, sy, r, 0, Math.PI * 2);
+        ctx.fill();
       }
       ctx.globalAlpha = 1;
 
-      // Glowing Moon
-      const moon = ctx.createRadialGradient(845, 115, 12, 845, 115, 95);
-      moon.addColorStop(0, 'rgba(255,240,210,0.95)');
-      moon.addColorStop(0.35, 'rgba(214,185,140,0.45)');
-      moon.addColorStop(1, 'rgba(214,185,140,0)');
-      ctx.fillStyle = moon;
+      // Drifting layered clouds
+      ctx.fillStyle = 'rgba(214,185,140,0.08)';
+      for (let c = 0; c < 4; c++) {
+        const cx = ((c * 340 + sim.time * (9 + c * 2)) % (CONFIG.worldW + 260)) - 130;
+        const cy = 95 + (c % 2) * 58;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, 120 + c * 15, 22, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Luminous twilight moon + atmospheric halo
+      const moonHalo = ctx.createRadialGradient(845, 118, 20, 845, 118, 165);
+      moonHalo.addColorStop(0, 'rgba(255,244,218,0.42)');
+      moonHalo.addColorStop(0.35, 'rgba(214,185,140,0.18)');
+      moonHalo.addColorStop(1, 'rgba(214,185,140,0)');
+      ctx.fillStyle = moonHalo;
       ctx.beginPath();
-      ctx.arc(845, 115, 95, 0, Math.PI * 2);
+      ctx.arc(845, 118, 165, 0, Math.PI * 2);
       ctx.fill();
 
-      // Parallax Mountains
-      ctx.fillStyle = '#201324';
+      ctx.fillStyle = '#FFF3D6';
+      ctx.beginPath();
+      ctx.arc(845, 118, 34, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Far parallax mountains + misty valley fog
+      ctx.fillStyle = '#25172B';
       ctx.beginPath();
       ctx.moveTo(0, CONFIG.worldH);
-      for (let x = 0; x <= CONFIG.worldW; x += 140) {
-        ctx.lineTo(x, 290 + Math.sin(x * 0.008 + sim.camX * 0.002) * 55);
+      for (let x = 0; x <= CONFIG.worldW; x += 120) {
+        ctx.lineTo(x, 285 + Math.sin(x * 0.0075 + sim.camX * 0.002) * 58);
       }
       ctx.lineTo(CONFIG.worldW, CONFIG.worldH);
       ctx.closePath();
       ctx.fill();
 
-      ctx.fillStyle = '#180E1B';
+      const valleyMist = ctx.createLinearGradient(0, 290, 0, 440);
+      valleyMist.addColorStop(0, 'rgba(214,185,140,0)');
+      valleyMist.addColorStop(0.5, 'rgba(214,185,140,0.09)');
+      valleyMist.addColorStop(1, 'rgba(214,185,140,0)');
+      ctx.fillStyle = valleyMist;
+      ctx.fillRect(0, 290, CONFIG.worldW, 150);
+
+      // Mid parallax mountain ridge with subtle warm rim highlight
+      ctx.fillStyle = '#19101E';
       ctx.beginPath();
       ctx.moveTo(0, CONFIG.worldH);
-      for (let x = 0; x <= CONFIG.worldW; x += 110) {
-        ctx.lineTo(x, 395 + Math.cos(x * 0.011 + sim.camX * 0.004) * 46);
+      for (let x = 0; x <= CONFIG.worldW; x += 95) {
+        ctx.lineTo(x, 392 + Math.cos(x * 0.011 + sim.camX * 0.004) * 48);
       }
       ctx.lineTo(CONFIG.worldW, CONFIG.worldH);
       ctx.closePath();
       ctx.fill();
+
+      // Drifting golden ember dust motes
+      ctx.fillStyle = '#FDE68A';
+      for (let d = 0; d < 22; d++) {
+        const dx = ((d * 97 + sim.time * (12 + (d % 4) * 4)) % CONFIG.worldW);
+        const dy = ((d * 61 - sim.time * (8 + (d % 3) * 3)) % CONFIG.worldH + CONFIG.worldH) % CONFIG.worldH;
+        ctx.globalAlpha = 0.16 + 0.18 * Math.sin(sim.time * 2 + d);
+        ctx.beginPath();
+        ctx.arc(dx, dy, 1.4 + (d % 3) * 0.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
 
       ctx.save();
       ctx.translate(-sim.camX, 0);
@@ -2036,11 +2075,22 @@ export default function StickmanArcherGame() {
         ctx.save();
         ctx.translate(a.x, a.y);
         ctx.rotate(Math.atan2(a.vy, a.vx));
+        // Feathered fletching
+        ctx.fillStyle = a.owner === 'player' ? col : '#F43F5E';
+        ctx.beginPath();
+        ctx.moveTo(-16, 0); ctx.lineTo(-22, -4.5); ctx.lineTo(-13, -1); ctx.closePath();
+        ctx.moveTo(-16, 0); ctx.lineTo(-22, 4.5); ctx.lineTo(-13, 1); ctx.closePath();
+        ctx.fill();
+        // Crisp wooden/steel shaft
         ctx.strokeStyle = '#F4ECE4';
         ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.moveTo(-16, 0); ctx.lineTo(14, 0); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-17, 0); ctx.lineTo(14, 0); ctx.stroke();
+        // Glowing arrowhead tip
+        ctx.shadowColor = col;
+        ctx.shadowBlur = a.spell === 'none' ? 0 : 12;
         ctx.fillStyle = col;
-        ctx.beginPath(); ctx.moveTo(20, 0); ctx.lineTo(10, -5); ctx.lineTo(10, 5); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(22, 0); ctx.lineTo(10, -5.5); ctx.lineTo(10, 5.5); ctx.closePath(); ctx.fill();
+        ctx.shadowBlur = 0;
         ctx.restore();
       });
 
@@ -2065,17 +2115,23 @@ export default function StickmanArcherGame() {
         ctx.globalAlpha = 1;
       });
 
-      // Lightning bolts
+      // Jagged glowing lightning bolts
       sim.bolts.forEach((b) => {
-        ctx.strokeStyle = '#FACC15';
-        ctx.globalAlpha = b.life * 4;
+        ctx.save();
+        ctx.shadowColor = '#FACC15';
+        ctx.shadowBlur = 14;
+        ctx.strokeStyle = '#FEF08A';
+        ctx.globalAlpha = Math.min(1, b.life * 4.2);
         ctx.lineWidth = 3.5;
         ctx.beginPath();
+        const mx = (b.x1 + b.x2) / 2;
+        const my = (b.y1 + b.y2) / 2;
         ctx.moveTo(b.x1, b.y1);
-        ctx.lineTo((b.x1 + b.x2) / 2, (b.y1 + b.y2) / 2 - 22);
+        ctx.lineTo(mx - 14, my - 20);
+        ctx.lineTo(mx + 12, my + 8);
         ctx.lineTo(b.x2, b.y2);
         ctx.stroke();
-        ctx.globalAlpha = 1;
+        ctx.restore();
       });
 
       // Ragdolls
@@ -2102,15 +2158,19 @@ export default function StickmanArcherGame() {
       });
       ctx.globalAlpha = 1;
 
-      // Floating damage & event text
+      // Crisp outlined floating damage & event text
       sim.texts.forEach((tx) => {
+        ctx.save();
         ctx.globalAlpha = Math.max(0, 1 - tx.life / tx.maxLife);
-        ctx.font = tx.big ? 'bold 20px monospace' : 'bold 16px monospace';
+        ctx.font = tx.big ? '900 21px monospace' : 'bold 16px monospace';
         ctx.textAlign = 'center';
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+        ctx.strokeText(tx.text, tx.x, tx.y);
         ctx.fillStyle = tx.color;
         ctx.fillText(tx.text, tx.x, tx.y);
+        ctx.restore();
       });
-      ctx.globalAlpha = 1;
 
       ctx.restore();
       ctx.restore();
