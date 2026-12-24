@@ -250,12 +250,12 @@ export default function FullScreenStory() {
         {/* Breathing warm ambient front-page glow halo (same glow on EVERY chapter!) */}
         <div aria-hidden="true" className="ambient-halo" />
 
-        {/* Subtle outer hairline frame */}
+        {/* Subtle outer hairline frame in 10% accent */}
         <div
-          className="absolute inset-3 sm:inset-6 rounded-[28px] pointer-events-none"
+          className="absolute inset-3 sm:inset-6 rounded-[30px] pointer-events-none"
           style={{
-            border: '1px solid var(--border-subtle)',
-            boxShadow: 'inset 0 0 60px color-mix(in srgb, var(--accent-strong) 8%, transparent)',
+            border: '1.5px solid var(--accent-strong)',
+            opacity: 0.45,
           }}
         />
 
@@ -336,8 +336,8 @@ export default function FullScreenStory() {
           </div>
         </div>
 
-        {/* ── Animated Center Stage (One Chapter at a Time) ── */}
-        <div className="relative z-10 flex-1 flex items-center justify-center px-6 py-8">
+        {/* ── Animated Center Stage (One Rich 30% Surface Card Over 60% Canvas) ── */}
+        <div className="relative z-10 flex-1 flex items-center justify-center px-5 sm:px-8 py-6">
           <AnimatePresence mode="wait">
             <motion.div
               key={slide.id}
@@ -345,14 +345,34 @@ export default function FullScreenStory() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -18, scale: 0.97 }}
               transition={{ duration: 0.48, ease: [0.23, 1, 0.32, 1] }}
-              className={`max-w-5xl w-full ${
+              className={`relative max-w-5xl w-full rounded-[34px] p-7 sm:p-11 md:p-14 shadow-2xl overflow-hidden ${
                 slide.photo
                   ? 'grid md:grid-cols-12 gap-8 md:gap-12 items-center'
-                  : 'text-center max-w-2xl mx-auto'
+                  : 'text-center max-w-3xl mx-auto'
               }`}
+              style={{
+                background: 'var(--surface)',
+                border: '2px solid var(--accent-strong)',
+                boxShadow:
+                  '0 28px 70px -16px rgba(154, 66, 94, 0.28), 0 0 54px color-mix(in srgb, var(--accent-strong) 22%, transparent)',
+              }}
             >
+              {/* Crisp 10% Accent Top Ribbon Bar */}
+              <div
+                aria-hidden="true"
+                className="absolute top-0 left-0 right-0 h-1.5"
+                style={{ background: 'var(--accent-strong)' }}
+              />
+
+              {/* Subtle Decorative Inner Border Frame */}
+              <div
+                aria-hidden="true"
+                className="absolute inset-3 rounded-[26px] pointer-events-none"
+                style={{ border: '1px solid var(--border-subtle)' }}
+              />
+
               {/* Copy Side */}
-              <div className={slide.photo ? 'md:col-span-6 space-y-5' : 'space-y-5'}>
+              <div className={`relative z-10 ${slide.photo ? 'md:col-span-6 space-y-5' : 'space-y-5'}`}>
                 <div
                   className={`glow-accent-pill inline-flex items-center gap-2.5 px-3.5 py-1 rounded-full font-mono text-[10px] uppercase tracking-[0.22em] font-bold ${
                     slide.photo ? '' : 'mx-auto'
@@ -499,14 +519,14 @@ export default function FullScreenStory() {
 
               {/* Morphing Glowing Photo Frame */}
               {slide.photo && (
-                <div className="md:col-span-6 flex justify-center">
+                <div className="relative z-10 md:col-span-6 flex justify-center">
                   <motion.div
                     layoutId="storyPhotoFrame"
                     transition={{ type: 'spring', stiffness: 260, damping: 28 }}
                     className="photo-glow-frame p-2.5 rounded-[30px] w-full max-w-[330px]"
                     style={{
-                      background: 'var(--surface)',
-                      border: '1.5px solid var(--accent-strong)',
+                      background: 'var(--bg-main)',
+                      border: '2px solid var(--accent-strong)',
                     }}
                   >
                     <div className="w-full aspect-[4/5] rounded-[22px] overflow-hidden">
