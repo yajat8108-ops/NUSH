@@ -59,6 +59,7 @@ const StargazingSky        = dynamic(() => import('@/components/stargazing/Starg
 const OpenWhenVault        = dynamic(() => import('@/components/comfort/OpenWhenVault'),        { ssr: false });
 const YearOneWrapped       = dynamic(() => import('@/components/anniversary/YearOneWrapped'),   { ssr: false });
 const Recap2026Section     = dynamic(() => import('@/components/recap/Recap2026Section'),         { ssr: false });
+const FullScreenStory      = dynamic(() => import('@/components/story/FullScreenStory'),          { ssr: false });
 const FourSeasonsOdyssey   = dynamic(() => import('@/components/anniversary/FourSeasonsOdyssey'), { ssr: false });
 const Reasons365Jar        = dynamic(() => import('@/components/anniversary/Reasons365Jar'),     { ssr: false });
 const DualKeyVault         = dynamic(() => import('@/components/anniversary/DualKeyVault'),     { ssr: false });
@@ -99,48 +100,48 @@ export default function Home() {
       <AchievementsModal />
       <UniverseSecrets />
       <NushSecret />
-      <AmbientEffects />
       <ScrollProgress />
-      {/* Persistent floating elements */}
-      <MemoryOfTheDay />
-      <CassetteRadio />
-      <PresenceOverlay />
+      {/* Persistent floating elements (kept minimal on opening Story tab for zero clutter & lag) */}
+      {activeTab !== 'story' && (
+        <>
+          <MemoryOfTheDay />
+          <CassetteRadio />
+          <PresenceOverlay />
+        </>
+      )}
 
       <ThemeToggle />
       <CamcorderViewfinder />
-      <FloatingBottomDock />
+      {activeTab !== 'story' && <FloatingBottomDock />}
 
       <main className="anniversary-body min-h-screen">
         {/* 2. STICKY TOP BAR & TABS NAVIGATION (ALWAYS VISIBLE AT TOP) */}
         <UniverseTabsNav />
 
-        {/* 2.5 LIVE PRESENCE & STATUS BEACON */}
-        <CelestialAurora />
+        {/* 2.5 LIVE PRESENCE & STATUS BEACON (shown outside serene Story opening) */}
+        {activeTab !== 'story' && <CelestialAurora />}
 
         {/* ─────────────────────────────────────────────────────────────
             TAB 1: OUR STORY (Hero, Origin, The Kiss, Love Letter, Vows)
             ───────────────────────────────────────────────────────────── */}
         {activeTab === 'story' && (
-          <section id="tab-story" className="space-y-4 tab-reveal">
-            {/* 3. HERO — 3D Hearts + Dynamic Countdown */}
-            <AnniversaryHero />
+          <section id="tab-story" className="tab-reveal">
+            {/* Clean Full-Screen Chapter-by-Chapter 2026 Opening */}
+            <FullScreenStory />
 
             <SectionDivider variant="cloud" />
 
-            {/* 4. THE PROLOGUE — THE GUITAR & FAKE DATING PACT ORIGIN STORY */}
+            {/* Deep-Dive Chapters: Origin, Kiss, Love Letter, Vows */}
             <OriginStorySection />
 
-            {/* 5. THE KISS TIMELINE — 23 Smooch & 22 August Actual Kiss Collision */}
             <TheKissMilestone />
 
             <SectionDivider variant="heartbeat" />
 
-            {/* 6. 4-MONTH COMPLETE LOVE LETTER */}
             <UniverseLetter />
 
             <SectionDivider variant="stars" />
 
-            {/* 6.5 FOREVER VOWS SCROLL */}
             <ForeverVowsScroll />
           </section>
         )}

@@ -114,34 +114,34 @@ body {
   transform: translate3d(0, 0, 0);
 }
 
-/* ANNIVERSARY SITE STYLES — 60/20/10/10 Palette System */
+/* ANNIVERSARY SITE STYLES — 60 / 30 / 10 Palette System */
 :root {
   /* Custom Emil-style easing curves */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 
-  /* Light Theme — Blush of Eternity (60% Porcelain Blush / 20% Powder Pink / 10% Dusty Rose / 10% Rosewood) */
+  /* Light Theme — Blush Romance (60% Porcelain Blush / 30% Powder Pink / 10% Dusty Rose) */
   --bg-main: #FFF5F5;
   --surface: #F4D5DC;
   --surface-elevated: #FFF9FA;
-  --accent-soft: #D995A8;
-  --accent-strong: #A65F73;
-  --text-main: #4A2631;
-  --text-muted: #7B4D5B;
-  --border-subtle: rgba(166, 95, 115, 0.22);
+  --accent-soft: #C77D91;
+  --accent-strong: #C77D91;
+  --text-main: #4A2430;
+  --text-muted: #7C4B5A;
+  --border-subtle: rgba(199, 125, 145, 0.28);
 
   /* Mapped legacy variables so every existing component automatically shifts */
   --cream: #FFF5F5;
-  --pink: #D995A8;
-  --pink-deep: #A65F73;
-  --lav: #D995A8;
+  --pink: #C77D91;
+  --pink-deep: #C77D91;
+  --lav: #F4D5DC;
   --butter: #E8C7A8;
-  --mocha: #7B4D5B;
+  --mocha: #7C4B5A;
   --mocha-light: #F4D5DC;
-  --plum: #4A2631;
-  --plum-soft: #7B4D5B;
+  --plum: #4A2430;
+  --plum-soft: #7C4B5A;
   --white: #FFF9FA;
-  --card-shadow: 0 18px 44px rgba(166, 95, 115, 0.14);
+  --card-shadow: 0 18px 44px rgba(199, 125, 145, 0.16);
 
   /* Material You Calculator Variables */
   --bg0:#0d0d10;--bg1:#1a1a1f;--bg2:#16171d;--bg3:#2b2b32;--bg4:#36363e;
@@ -155,27 +155,27 @@ body {
 }
 
 [data-theme='dark'] {
-  /* Dark Theme — Midnight Romance (60% Deep Espresso / 20% Cocoa Brown / 10% Muted Mocha / 10% Champagne Gold) */
+  /* Dark Theme — Midnight Romance (60% Deep Espresso / 30% Cocoa Brown / 10% Champagne Gold) */
   --bg-main: #211713;
   --surface: #493027;
-  --surface-elevated: #2D1F1A;
-  --accent-soft: #896653;
+  --surface-elevated: #2E1E18;
+  --accent-soft: #D6B98C;
   --accent-strong: #D6B98C;
   --text-main: #F4ECE4;
   --text-muted: #CBB39B;
-  --border-subtle: rgba(214, 185, 140, 0.22);
+  --border-subtle: rgba(214, 185, 140, 0.24);
 
   /* Mapped legacy variables so every existing component automatically shifts */
   --cream: #211713;
   --pink: #D6B98C;
   --pink-deep: #D6B98C;
-  --lav: #896653;
+  --lav: #493027;
   --butter: #D6B98C;
   --mocha: #F4ECE4;
   --mocha-light: #493027;
   --plum: #F4ECE4;
   --plum-soft: #CBB39B;
-  --white: #2D1F1A;
+  --white: #2E1E18;
   --card-shadow: 0 22px 48px rgba(0, 0, 0, 0.45);
 }
 
@@ -213,6 +213,8 @@ a[download]:active {
 /* Ensure sections and footer seamlessly inherit the active 60/20/10/10 palette */
 .anniversary-section {
   color: var(--text-main);
+  content-visibility: auto;
+  contain-intrinsic-size: 0 700px;
 }
 
 .anniversary-footer {

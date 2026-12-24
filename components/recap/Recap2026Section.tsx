@@ -1,12 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Download, Play, Sparkles, X, Heart, Film, Calendar } from 'lucide-react';
 import { useUniverseStore } from '@/lib/universeStore';
 import { SoundEngine } from '@/lib/audio';
 
-type RecapFilter = 'all' | 'edited' | 'indore' | 'diwali' | 'foodfest' | 'samvitya';
+type RecapFilter = 'all' | 'edited' | 'indore' | 'diwali' | 'foodfest' | 'samvitya' | 'doomsday';
 
 interface RecapItem {
   id: string;
@@ -211,15 +211,48 @@ const FILTERS: { id: RecapFilter; label: string }[] = [
   { id: 'diwali', label: 'Diwali' },
   { id: 'foodfest', label: 'Food Fest' },
   { id: 'samvitya', label: 'Samvitya' },
+  { id: 'doomsday', label: 'Doomsday (Dec 25)' },
 ];
 
 export default function Recap2026Section() {
   const { setYearWrappedOpen } = useUniverseStore();
   const [filter, setFilter] = useState<RecapFilter>('all');
   const [lightboxItem, setLightboxItem] = useState<RecapItem | null>(null);
+  const [cloudDoomsdayItems, setCloudDoomsdayItems] = useState<RecapItem[]>([]);
 
+  // Live pull any photos tagged "doomsday" from the online database (Cloudinary + sync/photos.json)
+  useEffect(() => {
+    let active = true;
+    fetch('/api/sync?key=photos', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data || !Array.isArray(data.data)) return;
+        const matched: RecapItem[] = data.data
+          .filter(
+            (p: any) =>
+              p?.url &&
+              typeof p?.caption === 'string' &&
+              /doomsday|avengers|outing/i.test(p.caption)
+          )
+          .map((p: any) => ({
+            id: `cloud-${p.id}`,
+            src: p.url,
+            title: p.caption || 'Avengers: Doomsday',
+            date: 'Dec 25, 2026 · Cloud Sync',
+            caption: 'Synced live from our online photo database',
+            category: 'doomsday' as const,
+          }));
+        setCloudDoomsdayItems(matched);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const allItems = [...cloudDoomsdayItems, ...RECAP_ITEMS];
   const visibleItems =
-    filter === 'all' ? RECAP_ITEMS : RECAP_ITEMS.filter((i) => i.category === filter);
+    filter === 'all' ? allItems : allItems.filter((i) => i.category === filter);
 
   return (
     <div
@@ -404,6 +437,21 @@ export default function Recap2026Section() {
             })}
           </div>
         </div>
+
+        {visibleItems.length === 0 && filter === 'doomsday' && (
+          <div
+            className="editorial-card rounded-3xl p-10 text-center space-y-2"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            <p className="font-caveat text-3xl font-bold" style={{ color: 'var(--text-main)' }}>
+              December 25, 2026 · Avengers: Doomsday
+            </p>
+            <p className="text-sm max-w-md mx-auto">
+              Upload any photo in the Gallery with &ldquo;Doomsday&rdquo; in the caption and it will
+              sync here automatically from our online database.
+            </p>
+          </div>
+        )}
 
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
           <AnimatePresence mode="popLayout">
