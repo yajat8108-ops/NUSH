@@ -15,6 +15,7 @@ import LoveClickerGame from './LoveClickerGame';
 import AffectionCounterGame from './AffectionCounterGame';
 import WouldYouRatherGame from './WouldYouRatherGame';
 import TwoPlayerLoveGame from './TwoPlayerLoveGame';
+import StickmanArcherGame from './StickmanArcherGame';
 import SectionHead from '../SectionHead';
 import { SoundEngine } from '@/lib/audio';
 
@@ -31,6 +32,7 @@ interface ArcadeGameMeta {
 
 const ARCADE_GAMES: ArcadeGameMeta[] = [
   // 🕹️ PLAY
+  { id: 'archer', name: 'Stickman Archer Duel', category: 'play', emoji: '🏹🔥', tagline: 'Gravity + wind archery! Buy Fire, Poison, Frost & Thunder arrows, shoot 🍎/🍜 & upgrade gear', component: StickmanArcherGame },
   { id: 'twoplayer', name: '2-Player Co-Op & Duel', category: 'play', emoji: '👥💖', tagline: 'Play together! Heart Pong Duel vs each other or AI Yajat, plus 8 PM Campus Escape', component: TwoPlayerLoveGame },
   { id: 'slice', name: 'Love Slice (Ninja)', category: 'play', emoji: '🥷💗', tagline: 'Slice romantic hearts & roses, avoid red flags', component: LoveNinjaGame },
   { id: 'maze', name: 'Love Maze', category: 'play', emoji: '🧭🐻', tagline: 'Guide Yajat through campus to Nush', component: LoveMazeGame },
@@ -54,7 +56,7 @@ const ARCADE_GAMES: ArcadeGameMeta[] = [
 
 export default function LoveArcadeHub() {
   const [activeCategory, setActiveCategory] = useState<Category>('play');
-  const [activeGameId, setActiveGameId] = useState<string>('slice');
+  const [activeGameId, setActiveGameId] = useState<string>('archer');
 
   const filteredGames = ARCADE_GAMES.filter((g) => g.category === activeCategory);
   const activeGame = ARCADE_GAMES.find((g) => g.id === activeGameId) || ARCADE_GAMES[0];
