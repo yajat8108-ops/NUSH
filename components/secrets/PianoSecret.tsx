@@ -69,6 +69,89 @@ interface Song {
 
 const SERENADE_SONGS: Song[] = [
   {
+    id: 'haareya',
+    title: 'Haareya',
+    movie: 'Meri Pyaari Bindu (Our Song)',
+    emoji: '❤️🎶',
+    lyricsQuote: 'Dekheya main chaand dekheya, par tere jaisa na koi dekheya... o haareya main dil haareya ❤️',
+    // Notes adapted from PianoDaddy (E minor / G major scale)
+    notes: [
+      // Dekheya main chaand dekheya: E+ E+ B, A G A B A A G G
+      { note: 'E5',  duration: 320, pauseAfter: 25,  lyric: 'De-...' },
+      { note: 'E5',  duration: 320, pauseAfter: 25,  lyric: '-khe-ya...' },
+      { note: 'B4',  duration: 420, pauseAfter: 40,  lyric: 'main...' },
+      { note: 'A4',  duration: 300, pauseAfter: 20,  lyric: 'chaand...' },
+      { note: 'G4',  duration: 300, pauseAfter: 20,  lyric: 'de-...' },
+      { note: 'A4',  duration: 300, pauseAfter: 20,  lyric: '-khe-...' },
+      { note: 'B4',  duration: 360, pauseAfter: 25,  lyric: '-ya...' },
+      { note: 'A4',  duration: 280, pauseAfter: 20,  lyric: 'chaand...' },
+      { note: 'A4',  duration: 280, pauseAfter: 20,  lyric: 'de-...' },
+      { note: 'G4',  duration: 340, pauseAfter: 25,  lyric: '-khe-...' },
+      { note: 'G4',  duration: 580, pauseAfter: 220, lyric: 'Dekheya main chaand dekheya 🌙' },
+
+      // Nooran waale sitaare dekheya: E+ E+ B, A G A B A A G G
+      { note: 'E5',  duration: 320, pauseAfter: 25,  lyric: 'Noo-...' },
+      { note: 'E5',  duration: 320, pauseAfter: 25,  lyric: '-ran...' },
+      { note: 'B4',  duration: 420, pauseAfter: 40,  lyric: 'waa-le...' },
+      { note: 'A4',  duration: 300, pauseAfter: 20,  lyric: 'si-...' },
+      { note: 'G4',  duration: 300, pauseAfter: 20,  lyric: '-taa-...' },
+      { note: 'A4',  duration: 300, pauseAfter: 20,  lyric: '-re...' },
+      { note: 'B4',  duration: 360, pauseAfter: 25,  lyric: 'de-...' },
+      { note: 'A4',  duration: 280, pauseAfter: 20,  lyric: '-khe-...' },
+      { note: 'A4',  duration: 280, pauseAfter: 20,  lyric: '-ya...' },
+      { note: 'G4',  duration: 340, pauseAfter: 25,  lyric: 'de-...' },
+      { note: 'G4',  duration: 580, pauseAfter: 220, lyric: 'Nooran waale sitaare dekheya ✨' },
+
+      // Par tere jaisa na koi dekheya main
+      { note: 'E5',  duration: 300, pauseAfter: 20,  lyric: 'Par...' },
+      { note: 'E5',  duration: 300, pauseAfter: 20,  lyric: 'te-re...' },
+      { note: 'B4',  duration: 420, pauseAfter: 35,  lyric: 'jai-sa...' },
+      { note: 'A4',  duration: 300, pauseAfter: 20,  lyric: 'na...' },
+      { note: 'G4',  duration: 300, pauseAfter: 20,  lyric: 'ko-...' },
+      { note: 'A4',  duration: 300, pauseAfter: 20,  lyric: '-i...' },
+      { note: 'B4',  duration: 360, pauseAfter: 25,  lyric: 'de-...' },
+      { note: 'A4',  duration: 280, pauseAfter: 20,  lyric: '-khe-...' },
+      { note: 'G4',  duration: 340, pauseAfter: 25,  lyric: '-ya...' },
+      { note: 'G4',  duration: 620, pauseAfter: 280, lyric: 'Par tere jaisa na koi dekheya main ❤️' },
+
+      // O haareya main dil haareya: F# F# G F# D E B A A
+      { note: 'F#4', duration: 300, pauseAfter: 25,  lyric: 'O...' },
+      { note: 'F#4', duration: 320, pauseAfter: 25,  lyric: 'haa-...' },
+      { note: 'G4',  duration: 360, pauseAfter: 25,  lyric: '-re-...' },
+      { note: 'F#4', duration: 300, pauseAfter: 20,  lyric: '-ya...' },
+      { note: 'D4',  duration: 360, pauseAfter: 30,  lyric: 'main...' },
+      { note: 'E4',  duration: 420, pauseAfter: 30,  lyric: 'dil...' },
+      { note: 'B4',  duration: 400, pauseAfter: 25,  lyric: 'haa-...' },
+      { note: 'A4',  duration: 340, pauseAfter: 25,  lyric: '-re-...' },
+      { note: 'A4',  duration: 620, pauseAfter: 220, lyric: 'O haareya main dil haareya 🥹' },
+
+      // O haareya main dil haareya: F# F# G F# D E F# G F# F#
+      { note: 'F#4', duration: 300, pauseAfter: 25,  lyric: 'O...' },
+      { note: 'F#4', duration: 320, pauseAfter: 25,  lyric: 'haa-...' },
+      { note: 'G4',  duration: 360, pauseAfter: 25,  lyric: '-re-...' },
+      { note: 'F#4', duration: 300, pauseAfter: 20,  lyric: '-ya...' },
+      { note: 'D4',  duration: 340, pauseAfter: 25,  lyric: 'main...' },
+      { note: 'E4',  duration: 360, pauseAfter: 25,  lyric: 'dil...' },
+      { note: 'F#4', duration: 340, pauseAfter: 25,  lyric: 'haa-...' },
+      { note: 'G4',  duration: 360, pauseAfter: 25,  lyric: '-re-...' },
+      { note: 'F#4', duration: 320, pauseAfter: 20,  lyric: '-ya...' },
+      { note: 'F#4', duration: 640, pauseAfter: 260, lyric: 'O haareya main dil haareya ❤️' },
+
+      // Main haara tujhpe o...: B D B D E D E .. G F# E D
+      { note: 'B4',  duration: 320, pauseAfter: 25,  lyric: 'Main...' },
+      { note: 'D5',  duration: 320, pauseAfter: 25,  lyric: 'haa-...' },
+      { note: 'B4',  duration: 300, pauseAfter: 25,  lyric: '-ra...' },
+      { note: 'D5',  duration: 340, pauseAfter: 25,  lyric: 'tujh-...' },
+      { note: 'E5',  duration: 380, pauseAfter: 25,  lyric: '-pe...' },
+      { note: 'D5',  duration: 300, pauseAfter: 20,  lyric: 'o...' },
+      { note: 'E5',  duration: 500, pauseAfter: 120, lyric: 'main haara...' },
+      { note: 'G5',  duration: 420, pauseAfter: 30,  lyric: 'tujh-...' },
+      { note: 'F#5', duration: 360, pauseAfter: 25,  lyric: '-pe...' },
+      { note: 'E5',  duration: 380, pauseAfter: 25,  lyric: 'o...' },
+      { note: 'D5',  duration: 900, pauseAfter: 500, lyric: 'Main haara tujhpe, Nush ❤️🎶' },
+    ],
+  },
+  {
     id: 'tum-se-hi',
     title: 'Tum Se Hi',
     movie: 'Jab We Met',
