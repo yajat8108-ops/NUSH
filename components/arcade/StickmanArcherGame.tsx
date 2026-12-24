@@ -2,192 +2,216 @@
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Flame, Shield, Heart, Zap, Wind, ShoppingBag, RotateCcw, Users, Bot, X } from 'lucide-react';
+import { Flame, Snowflake, Zap, Pause, Play, ShoppingBag, RotateCcw, Anchor, Fan } from 'lucide-react';
 import { SoundEngine } from '@/lib/audio';
 
-type GameMode = 'ai' | '2p';
-type ArrowId = 'standard' | 'heavy' | 'fire' | 'poison' | 'frost' | 'thunder';
+/* ──────────────────────────────────────────────────────────────────────────
+   SINGLE TUNING CONFIG — adjust any balance value here
+   ────────────────────────────────────────────────────────────────────────── */
+const CONFIG = {
+  worldW: 1120,
+  worldH: 600,
+  gravity: 610,
+  minSpeed: 390,
+  maxSpeed: 1020,
+  maxPullPx: 170,
+  previewDots: 9,
+  previewStepSec: 0.085,
 
-interface ArrowDef {
-  id: ArrowId;
-  name: string;
-  emoji: string;
-  cost: number; // 0 = basic free
-  stamina: number;
-  dmgMult: number;
-  speedMult: number;
-  windFactor: number;
-  color: string;
-  trailColor: string;
-  desc: string;
-}
+  // Hitbox damage multipliers
+  headMult: 2.5,
+  bodyMult: 1.0,
+  limbMult: 0.6,
 
-const ARROWS: ArrowDef[] = [
-  {
-    id: 'standard',
-    name: 'Standard',
-    emoji: '🏹',
-    cost: 0,
-    stamina: 20,
-    dmgMult: 1.0,
-    speedMult: 1.0,
-    windFactor: 1.0,
-    color: '#D6B98C',
-    trailColor: 'rgba(214,185,140,0.45)',
-    desc: 'Balanced classic arrow. Reliable arc.',
-  },
-  {
-    id: 'heavy',
-    name: 'Heavy Steel',
-    emoji: '🗡️',
-    cost: 0,
-    stamina: 26,
-    dmgMult: 1.25,
-    speedMult: 0.92,
-    windFactor: 0.45,
-    color: '#94A3B8',
-    trailColor: 'rgba(148,163,184,0.45)',
-    desc: 'Resists wind & hits harder.',
-  },
-  {
-    id: 'fire',
-    name: 'Fire',
-    emoji: '🔥',
-    cost: 120,
-    stamina: 30,
-    dmgMult: 1.25,
-    speedMult: 1.02,
-    windFactor: 0.9,
-    color: '#F97316',
-    trailColor: 'rgba(249,115,22,0.55)',
-    desc: 'Ignites enemy for 3 burn ticks.',
-  },
-  {
-    id: 'poison',
-    name: 'Poison',
-    emoji: '☠️',
-    cost: 160,
-    stamina: 28,
-    dmgMult: 0.85,
-    speedMult: 0.98,
-    windFactor: 1.05,
-    color: '#22C55E',
-    trailColor: 'rgba(34,197,94,0.55)',
-    desc: '5 venom ticks + slows enemy draw.',
-  },
-  {
-    id: 'frost',
-    name: 'Frost',
-    emoji: '❄️',
-    cost: 220,
-    stamina: 28,
-    dmgMult: 1.0,
-    speedMult: 1.0,
-    windFactor: 0.85,
-    color: '#38BDF8',
-    trailColor: 'rgba(56,189,248,0.55)',
-    desc: 'Chills target — heavy slow for 4s.',
-  },
-  {
-    id: 'thunder',
-    name: 'Thunder',
-    emoji: '⚡',
-    cost: 320,
-    stamina: 34,
-    dmgMult: 1.65,
-    speedMult: 1.22,
-    windFactor: 0.25,
-    color: '#FACC15',
-    trailColor: 'rgba(250,204,21,0.65)',
-    desc: 'Fastest velocity, huge burst damage.',
-  },
-];
+  // Juice
+  headshotSlowMoSec: 0.24,
+  headshotSlowScale: 0.28,
+  headshotShake: 10,
+  bodyShake: 4.5,
 
-const ARROW_MAP: Record<ArrowId, ArrowDef> = ARROWS.reduce((acc, a) => {
-  acc[a.id] = a;
-  return acc;
-}, {} as Record<ArrowId, ArrowDef>);
+  // Player base stats
+  playerBaseHp: 120,
+  playerBaseDmg: 28,
+  playerX: 150,
+  playerPlatY: 420,
+  rapidFireDuration: 3.6,
+  rapidFireCooldown: 14,
+  rapidFireInterval: 0.22,
 
-interface SaveState {
-  points: number;
-  bestWave: number;
-  unlockedArrows: ArrowId[];
-  loadout: [ArrowId, ArrowId];
-  upgrades: {
-    damage: number;
-    armor: number;
-    health: number;
-    stamina: number;
-  };
-}
-
-const DEFAULT_SAVE: SaveState = {
-  points: 0,
-  bestWave: 1,
-  unlockedArrows: ['standard', 'heavy'],
-  loadout: ['standard', 'heavy'],
-  upgrades: {
-    damage: 1,
-    armor: 1,
-    health: 1,
-    stamina: 1,
+  // Spells
+  spells: {
+    ember: { name: 'Ember', cooldown: 6.5, dmgMult: 1.15, burnTicks: 4, burnInterval: 0.75, burnDmg: 8, color: '#F97316' },
+    frost: { name: 'Frost', cooldown: 7.5, dmgMult: 0.95, slowSec: 4.5, slowFactor: 0.42, color: '#38BDF8' },
+    storm: { name: 'Storm', cooldown: 9.0, dmgMult: 1.1, chainRange: 260, chainMult: 0.65, color: '#FACC15' },
+    chainsaw: { name: 'Chainsaw', cooldown: 10.0, dmgMult: 1.35, color: '#F43F5E' },
+    hook: { name: 'Hook', cooldown: 8.5, dmgMult: 0.9, pullX: 165, color: '#A78BFA' },
   },
+
+  // Shop Gear
+  gear: {
+    bows: [
+      { id: 'twig', name: 'Ashwood Bow', cost: 0, dmgBonus: 0, speedBonus: 0 },
+      { id: 'recurve', name: 'Starlight Recurve', cost: 90, dmgBonus: 12, speedBonus: 0.08 },
+      { id: 'phoenix', name: 'Phoenix Longbow', cost: 210, dmgBonus: 26, speedBonus: 0.16 },
+      { id: 'astral', name: 'Astral Greatbow', cost: 380, dmgBonus: 44, speedBonus: 0.24 },
+    ],
+    hats: [
+      { id: 'cloth', name: 'Apprentice Hat', cost: 0, hpBonus: 0, color: '#7C3AED' },
+      { id: 'emerald', name: 'Sage Hood', cost: 80, hpBonus: 45, color: '#10B981' },
+      { id: 'crimson', name: 'Ember Pointed Hat', cost: 190, hpBonus: 95, color: '#E11D48' },
+      { id: 'gold', name: 'Crown of Twilight', cost: 340, hpBonus: 165, color: '#D6B98C' },
+    ],
+    robes: [
+      { id: 'plain', name: 'Nightfall Cloak', cost: 0, cdReduction: 0, color: '#4F46E5' },
+      { id: 'velvet', name: 'Rose Velvet Cape', cost: 100, cdReduction: 0.15, color: '#C77D91' },
+      { id: 'frost', name: 'Glacier Mantle', cost: 220, cdReduction: 0.28, color: '#0EA5E9' },
+      { id: 'sovereign', name: 'Archmage Shroud', cost: 400, cdReduction: 0.42, color: '#D97706' },
+    ],
+  },
+
+  // Economy
+  coinKillBase: 25,
+  coinKillPerWave: 6,
+  coinHeadshotBonus: 15,
+  coinBossBonus: 90,
+
+  // Save key
+  storageKey: 'mage_archer_save_v1',
 };
 
-const STORAGE_KEY = 'nush_stickman_archer_v1';
+type SpellId = 'none' | 'ember' | 'frost' | 'storm' | 'chainsaw' | 'hook';
+type EnemyKind = 'archer' | 'shield' | 'bat' | 'mage' | 'boss';
+type ScreenState = 'title' | 'playing' | 'paused' | 'shop' | 'gameover';
 
-const CANVAS_W = 960;
-const CANVAS_H = 520;
-const GRAVITY = 560;
-const MIN_SPEED = 410;
-const MAX_SPEED = 980;
-const MAX_PULL_PX = 160;
+interface SaveData {
+  coins: number;
+  bestWave: number;
+  ownedBows: string[];
+  ownedHats: string[];
+  ownedRobes: string[];
+  bowId: string;
+  hatId: string;
+  robeId: string;
+}
 
-interface Fighter {
-  id: string;
-  label: string;
+const DEFAULT_SAVE: SaveData = {
+  coins: 0,
+  bestWave: 1,
+  ownedBows: ['twig'],
+  ownedHats: ['cloth'],
+  ownedRobes: ['plain'],
+  bowId: 'twig',
+  hatId: 'cloth',
+  robeId: 'plain',
+};
+
+function loadSave(): SaveData {
+  try {
+    if (typeof window === 'undefined') return DEFAULT_SAVE;
+    const raw = window.localStorage.getItem(CONFIG.storageKey);
+    if (!raw) return DEFAULT_SAVE;
+    const p = JSON.parse(raw);
+    return {
+      ...DEFAULT_SAVE,
+      ...p,
+      ownedBows: Array.isArray(p.ownedBows) ? p.ownedBows : ['twig'],
+      ownedHats: Array.isArray(p.ownedHats) ? p.ownedHats : ['cloth'],
+      ownedRobes: Array.isArray(p.ownedRobes) ? p.ownedRobes : ['plain'],
+    };
+  } catch {
+    return DEFAULT_SAVE;
+  }
+}
+
+function persistSave(data: SaveData) {
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(CONFIG.storageKey, JSON.stringify(data));
+    }
+  } catch {
+    // Ignore quota / privacy mode errors
+  }
+}
+
+interface Platform {
   x: number;
-  y: number; // feet y
-  facing: 1 | -1;
-  hp: number;
-  maxHp: number;
-  stamina: number;
-  maxStamina: number;
-  armorPct: number;
-  baseDmg: number;
-  burnTicks: number;
-  burnTimer: number;
-  poisonTicks: number;
-  poisonTimer: number;
-  slowTimer: number;
-  drawAngle: number;
-  aiShootCooldown: number;
-  isDrawing: boolean;
-  hitFlash: number;
-  isPlayer: boolean;
+  y: number;
+  w: number;
+}
+
+interface StuckArrow {
+  ox: number;
+  oy: number;
+  angle: number;
   color: string;
 }
 
-interface ActiveArrow {
+interface RagdollPart {
   x: number;
   y: number;
   vx: number;
   vy: number;
-  type: ArrowId;
-  owner: string;
-  baseDmg: number;
+  angle: number;
+  va: number;
+  len: number;
+  color: string;
+  isHead?: boolean;
+}
+
+interface Enemy {
+  id: number;
+  kind: EnemyKind;
+  x: number;
+  y: number;
+  baseY: number;
+  platW: number;
+  hp: number;
+  maxHp: number;
+  atkCooldown: number;
+  atkInterval: number;
+  patternFlip: number;
+  drawAngle: number;
+  burnTicks: number;
+  burnTimer: number;
+  slowTimer: number;
+  hitFlash: number;
+  bobPhase: number;
+  hatColor: string;
+  capeColor: string;
+  stuckArrows: StuckArrow[];
+}
+
+interface Arrow {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  owner: 'player' | 'enemy';
+  spell: SpellId;
+  dmg: number;
   life: number;
   trail: { x: number; y: number }[];
 }
 
-interface Pickup {
-  id: number;
-  kind: 'fruit' | 'maggi';
+interface HomingOrb {
   x: number;
   y: number;
+  vx: number;
   vy: number;
-  landedY: number;
-  bobOffset: number;
+  dmg: number;
+  life: number;
+  color: string;
+}
+
+interface Particle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  color: string;
+  life: number;
+  maxLife: number;
+  size: number;
 }
 
 interface FloatingText {
@@ -199,872 +223,1022 @@ interface FloatingText {
   maxLife: number;
 }
 
-interface Particle {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  color: string;
+interface ChainBolt {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
   life: number;
-  size: number;
-}
-
-function getUpgradeCost(level: number, base: number) {
-  return Math.round(base * Math.pow(1.55, level - 1));
 }
 
 export default function StickmanArcherGame() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [save, setSave] = useState<SaveState>(DEFAULT_SAVE);
-  const [hydrated, setHydrated] = useState(false);
-
-  const [mode, setMode] = useState<GameMode>('ai');
-  const [started, setStarted] = useState(false);
-  const [gameOver, setGameOver] = useState(false);
-  const [shopOpen, setShopOpen] = useState(false);
-  const [wave, setWave] = useState(1);
-  const [kills, setKills] = useState(0);
-  const [wind, setWind] = useState(0); // -140 to +140
-  const [activeSlot, setActiveSlot] = useState<0 | 1>(0);
-  const [turnOwner, setTurnOwner] = useState<'p1' | 'p2'>('p1');
-  const [winnerLabel, setWinnerLabel] = useState<string | null>(null);
-
-  // Read-only HUD snapshots updated throttled from game loop
+  const [save, setSave] = useState<SaveData>(DEFAULT_SAVE);
+  const [screen, setScreen] = useState<ScreenState>('title');
   const [hud, setHud] = useState({
-    p1Hp: 100,
-    p1MaxHp: 100,
-    p1Stam: 100,
-    p1MaxStam: 100,
-    p2Hp: 100,
-    p2MaxHp: 100,
-    p2Stam: 100,
-    p2MaxStam: 100,
-  });
-
-  // Load saved progress from localStorage
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        setSave({
-          ...DEFAULT_SAVE,
-          ...parsed,
-          upgrades: { ...DEFAULT_SAVE.upgrades, ...(parsed.upgrades || {}) },
-        });
-      }
-    } catch {}
-    setHydrated(true);
-  }, []);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
-    } catch {}
-  }, [save, hydrated]);
-
-  // Mutable simulation refs (zero React re-renders per frame)
-  const simRef = useRef<{
-    running: boolean;
-    mode: GameMode;
-    wave: number;
-    kills: number;
-    wind: number;
-    fighters: Fighter[];
-    arrows: ActiveArrow[];
-    pickups: Pickup[];
-    texts: FloatingText[];
-    particles: Particle[];
-    dragging: boolean;
-    dragStart: { x: number; y: number };
-    dragVec: { dx: number; dy: number };
-    pickupTimer: number;
-    pickupId: number;
-    turnOwner: 'p1' | 'p2';
-    waitingTurnSwap: boolean;
-    shake: number;
-    themeDark: boolean;
-    lastHudPush: number;
-  }>({
-    running: false,
-    mode: 'ai',
+    hp: CONFIG.playerBaseHp,
+    maxHp: CONFIG.playerBaseHp,
     wave: 1,
+    coins: 0,
     kills: 0,
-    wind: 0,
-    fighters: [],
-    arrows: [],
-    pickups: [],
-    texts: [],
-    particles: [],
-    dragging: false,
-    dragStart: { x: 0, y: 0 },
-    dragVec: { dx: -90, dy: 45 },
-    pickupTimer: 7,
-    pickupId: 1,
-    turnOwner: 'p1',
-    waitingTurnSwap: false,
-    shake: 0,
-    themeDark: true,
-    lastHudPush: 0,
+    activeSpell: 'none' as SpellId,
+    cdEmber: 0,
+    cdFrost: 0,
+    cdStorm: 0,
+    cdChainsaw: 0,
+    cdHook: 0,
+    cdRapid: 0,
+    rapidActive: 0,
+    bossHp: 0,
+    bossMaxHp: 0,
   });
+
+  useEffect(() => {
+    const loaded = loadSave();
+    setSave(loaded);
+    setHud((h) => ({ ...h, coins: loaded.coins }));
+  }, []);
 
   const saveRef = useRef(save);
   saveRef.current = save;
-  const activeSlotRef = useRef(activeSlot);
-  activeSlotRef.current = activeSlot;
 
-  const addPoints = useCallback((delta: number) => {
-    setSave((prev) => ({ ...prev, points: prev.points + delta }));
+  const updateSave = useCallback((updater: (prev: SaveData) => SaveData) => {
+    setSave((prev) => {
+      const next = updater(prev);
+      persistSave(next);
+      return next;
+    });
   }, []);
 
-  const getPlayerStats = useCallback((s: SaveState) => {
-    const maxHp = 100 + (s.upgrades.health - 1) * 25;
-    const baseDmg = 22 + (s.upgrades.damage - 1) * 7;
-    const armorPct = Math.min(0.62, (s.upgrades.armor - 1) * 0.08);
-    const maxStamina = 100 + (s.upgrades.stamina - 1) * 14;
-    const stamRegen = 18 + (s.upgrades.stamina - 1) * 5;
-    return { maxHp, baseDmg, armorPct, maxStamina, stamRegen };
-  }, []);
-
-  const spawnAIEnemy = useCallback((w: number, idx: number): Fighter => {
-    const randX = 560 + Math.random() * 320;
-    const onLedge = w >= 2 && Math.random() < 0.45;
-    const randY = onLedge ? 290 + Math.random() * 110 : 458;
-    const hp = Math.round(62 + (w - 1) * 18 + idx * 10);
-    const armorPct = Math.min(0.45, (w - 1) * 0.045);
-    const baseDmg = Math.round(13 + (w - 1) * 3.2);
+  const getPlayerGear = (s: SaveData) => {
+    const bow = CONFIG.gear.bows.find((b) => b.id === s.bowId) || CONFIG.gear.bows[0];
+    const hat = CONFIG.gear.hats.find((h) => h.id === s.hatId) || CONFIG.gear.hats[0];
+    const robe = CONFIG.gear.robes.find((r) => r.id === s.robeId) || CONFIG.gear.robes[0];
     return {
-      id: `ai-${Date.now()}-${idx}`,
-      label: w >= 5 && idx === 0 ? `Elite Lv.${w}` : `Rival Lv.${w}`,
-      x: randX,
-      y: randY,
-      facing: -1,
-      hp,
-      maxHp: hp,
-      stamina: 100,
-      maxStamina: 100,
-      armorPct,
-      baseDmg,
-      burnTicks: 0,
-      burnTimer: 0,
-      poisonTicks: 0,
-      poisonTimer: 0,
-      slowTimer: 0,
-      drawAngle: -Math.PI + 0.45,
-      aiShootCooldown: 1.8 + Math.random() * 1.4,
-      isDrawing: false,
-      hitFlash: 0,
-      isPlayer: false,
-      color: '#C77D91',
+      bow,
+      hat,
+      robe,
+      maxHp: CONFIG.playerBaseHp + hat.hpBonus,
+      dmg: CONFIG.playerBaseDmg + bow.dmgBonus,
+      speedMult: 1 + bow.speedBonus,
+      cdMult: 1 - robe.cdReduction,
     };
-  }, []);
+  };
 
-  const startWave = useCallback((w: number) => {
+  const simRef = useRef({
+    screen: 'title' as ScreenState,
+    wave: 1,
+    kills: 0,
+    enemyId: 1,
+    playerHp: CONFIG.playerBaseHp,
+    playerMaxHp: CONFIG.playerBaseHp,
+    playerAngle: -0.45,
+    playerHitFlash: 0,
+    playerStuck: [] as StuckArrow[],
+    platforms: [] as Platform[],
+    enemies: [] as Enemy[],
+    arrows: [] as Arrow[],
+    orbs: [] as HomingOrb[],
+    ragdolls: [] as RagdollPart[],
+    particles: [] as Particle[],
+    texts: [] as FloatingText[],
+    bolts: [] as ChainBolt[],
+    activeSpell: 'none' as SpellId,
+    cdEmber: 0,
+    cdFrost: 0,
+    cdStorm: 0,
+    cdChainsaw: 0,
+    cdHook: 0,
+    cdRapid: 0,
+    rapidTimer: 0,
+    rapidFireTick: 0,
+    dragging: false,
+    dragStart: { x: 0, y: 0 },
+    dragVec: { dx: -105, dy: 58 },
+    camX: 0,
+    camTargetX: 0,
+    panning: false,
+    shake: 0,
+    slowMoTimer: 0,
+    hudTimer: 0,
+    time: 0,
+  });
+
+  const buildWave = useCallback((w: number) => {
     const sim = simRef.current;
     sim.wave = w;
-    setWave(w);
-
-    const newWind = w >= 2 ? Math.round((Math.random() - 0.5) * Math.min(130, 40 + w * 14)) : 0;
-    sim.wind = newWind;
-    setWind(newWind);
-
-    const enemyCount = w >= 4 && w % 2 === 0 ? 2 : 1;
-    const enemies = Array.from({ length: enemyCount }).map((_, i) => spawnAIEnemy(w, i));
-    const p1 = sim.fighters.find((f) => f.id === 'p1');
-    sim.fighters = p1 ? [p1, ...enemies] : enemies;
-
-    setSave((prev) => ({
-      ...prev,
-      bestWave: Math.max(prev.bestWave, w),
-    }));
-  }, [spawnAIEnemy]);
-
-  const startMatch = useCallback((chosenMode: GameMode) => {
-    SoundEngine.pop();
-    const s = saveRef.current;
-    const stats = getPlayerStats(s);
-    const sim = simRef.current;
-
-    sim.mode = chosenMode;
-    sim.running = true;
-    sim.wave = 1;
-    sim.kills = 0;
     sim.arrows = [];
-    sim.pickups = [];
-    sim.texts = [];
-    sim.particles = [];
-    sim.dragging = false;
-    sim.turnOwner = 'p1';
-    sim.waitingTurnSwap = false;
-    sim.pickupTimer = 6.5;
+    sim.orbs = [];
+    sim.enemies = [];
+    sim.platforms = [{ x: CONFIG.playerX - 58, y: CONFIG.playerPlatY, w: 116 }];
 
-    setMode(chosenMode);
-    setStarted(true);
-    setGameOver(false);
-    setWinnerLabel(null);
-    setWave(1);
-    setKills(0);
-    setTurnOwner('p1');
-    setShopOpen(false);
-
-    const p1: Fighter = {
-      id: 'p1',
-      label: chosenMode === '2p' ? 'Yajat (P1)' : 'Yajat',
-      x: 130,
-      y: 458,
-      facing: 1,
-      hp: stats.maxHp,
-      maxHp: stats.maxHp,
-      stamina: stats.maxStamina,
-      maxStamina: stats.maxStamina,
-      armorPct: stats.armorPct,
-      baseDmg: stats.baseDmg,
-      burnTicks: 0,
-      burnTimer: 0,
-      poisonTicks: 0,
-      poisonTimer: 0,
-      slowTimer: 0,
-      drawAngle: -0.45,
-      aiShootCooldown: 99,
-      isDrawing: false,
-      hitFlash: 0,
-      isPlayer: true,
-      color: '#D6B98C',
-    };
-
-    if (chosenMode === 'ai') {
-      sim.wind = 0;
-      setWind(0);
-      sim.fighters = [p1, spawnAIEnemy(1, 0)];
-    } else {
-      const wVal = Math.round((Math.random() - 0.5) * 110);
-      sim.wind = wVal;
-      setWind(wVal);
-      const p2: Fighter = {
-        id: 'p2',
-        label: 'Nush (P2)',
-        x: 820,
-        y: 458,
-        facing: -1,
-        hp: stats.maxHp,
-        maxHp: stats.maxHp,
-        stamina: stats.maxStamina,
-        maxStamina: stats.maxStamina,
-        armorPct: stats.armorPct,
-        baseDmg: stats.baseDmg,
+    const isBoss = w % 5 === 0;
+    if (isBoss) {
+      const px = 790;
+      const py = 400;
+      sim.platforms.push({ x: px - 95, y: py, w: 190 });
+      const bossHp = 260 + w * 48;
+      sim.enemies.push({
+        id: sim.enemyId++,
+        kind: 'boss',
+        x: px,
+        y: py,
+        baseY: py,
+        platW: 190,
+        hp: bossHp,
+        maxHp: bossHp,
+        atkCooldown: 1.5,
+        atkInterval: Math.max(1.4, 2.2 - w * 0.04),
+        patternFlip: 0,
+        drawAngle: Math.PI - 0.35,
         burnTicks: 0,
         burnTimer: 0,
-        poisonTicks: 0,
-        poisonTimer: 0,
         slowTimer: 0,
-        drawAngle: -Math.PI + 0.45,
-        aiShootCooldown: 99,
-        isDrawing: false,
         hitFlash: 0,
-        isPlayer: true,
-        color: '#C77D91',
-      };
-      sim.fighters = [p1, p2];
+        bobPhase: 0,
+        hatColor: '#D6B98C',
+        capeColor: '#991B1B',
+        stuckArrows: [],
+      });
+      // Add a helper bat on higher boss waves
+      if (w >= 10) {
+        sim.enemies.push({
+          id: sim.enemyId++,
+          kind: 'bat',
+          x: 620,
+          y: 190,
+          baseY: 190,
+          platW: 0,
+          hp: 55 + w * 8,
+          maxHp: 55 + w * 8,
+          atkCooldown: 2.2,
+          atkInterval: 2.6,
+          patternFlip: 0,
+          drawAngle: Math.PI,
+          burnTicks: 0,
+          burnTimer: 0,
+          slowTimer: 0,
+          hitFlash: 0,
+          bobPhase: Math.random() * 6,
+          hatColor: '#A855F7',
+          capeColor: '#581C87',
+          stuckArrows: [],
+        });
+      }
+      return;
     }
-  }, [getPlayerStats, spawnAIEnemy]);
 
-  // Keyboard 1 / 2 to swap equipped arrows mid-fight
+    const count = Math.min(4, 1 + Math.floor((w + 1) / 2));
+    const slots = [
+      { x: 560, y: 440 },
+      { x: 760, y: 315 },
+      { x: 920, y: 430 },
+      { x: 660, y: 215 },
+    ];
+
+    for (let i = 0; i < count; i++) {
+      const slot = slots[i % slots.length];
+      const jitterX = (Math.random() - 0.5) * 65;
+      const jitterY = (Math.random() - 0.5) * 36;
+      const ex = slot.x + jitterX;
+      const ey = Math.max(175, Math.min(475, slot.y + jitterY));
+
+      let kind: EnemyKind = 'archer';
+      const r = Math.random();
+      if (w >= 2 && r > 0.72) kind = 'bat';
+      else if (w >= 2 && r > 0.45) kind = 'shield';
+      else if (w >= 3 && r > 0.25 && i === count - 1) kind = 'mage';
+
+      if (kind !== 'bat') {
+        sim.platforms.push({ x: ex - 48, y: ey, w: 96 });
+      }
+
+      const hpBase =
+        kind === 'shield' ? 95 : kind === 'mage' ? 70 : kind === 'bat' ? 48 : 65;
+      const hp = Math.round(hpBase + (w - 1) * 16);
+
+      sim.enemies.push({
+        id: sim.enemyId++,
+        kind,
+        x: ex,
+        y: ey,
+        baseY: ey,
+        platW: 96,
+        hp,
+        maxHp: hp,
+        atkCooldown: 1.4 + i * 0.7 + Math.random() * 0.9,
+        atkInterval: Math.max(1.5, 3.0 - w * 0.11),
+        patternFlip: 0,
+        drawAngle: Math.PI - 0.35,
+        burnTicks: 0,
+        burnTimer: 0,
+        slowTimer: 0,
+        hitFlash: 0,
+        bobPhase: Math.random() * Math.PI * 2,
+        hatColor: kind === 'mage' ? '#38BDF8' : kind === 'shield' ? '#94A3B8' : '#E11D48',
+        capeColor: kind === 'mage' ? '#1E3A8A' : kind === 'shield' ? '#475569' : '#881337',
+        stuckArrows: [],
+      });
+    }
+  }, []);
+
+  const startNewGame = useCallback(() => {
+    SoundEngine.pop();
+    const g = getPlayerGear(saveRef.current);
+    const sim = simRef.current;
+    sim.screen = 'playing';
+    sim.wave = 1;
+    sim.kills = 0;
+    sim.playerHp = g.maxHp;
+    sim.playerMaxHp = g.maxHp;
+    sim.playerStuck = [];
+    sim.ragdolls = [];
+    sim.particles = [];
+    sim.texts = [];
+    sim.bolts = [];
+    sim.activeSpell = 'none';
+    sim.cdEmber = 0;
+    sim.cdFrost = 0;
+    sim.cdStorm = 0;
+    sim.cdRapid = 0;
+    sim.rapidTimer = 0;
+    sim.camX = 0;
+    sim.camTargetX = 0;
+    buildWave(1);
+    setScreen('playing');
+  }, [buildWave]);
+
+  const togglePause = useCallback(() => {
+    const sim = simRef.current;
+    if (sim.screen === 'playing') {
+      sim.screen = 'paused';
+      setScreen('paused');
+    } else if (sim.screen === 'paused') {
+      sim.screen = 'playing';
+      setScreen('playing');
+    }
+  }, []);
+
+  const triggerRapidFire = useCallback(() => {
+    const sim = simRef.current;
+    if (sim.screen !== 'playing' || sim.cdRapid > 0) return;
+    SoundEngine.confettiPop();
+    const g = getPlayerGear(saveRef.current);
+    sim.rapidTimer = CONFIG.rapidFireDuration;
+    sim.rapidFireTick = 0;
+    sim.cdRapid = CONFIG.rapidFireCooldown * g.cdMult;
+  }, []);
+
+  const selectSpell = useCallback((spell: SpellId) => {
+    const sim = simRef.current;
+    if (sim.screen !== 'playing') return;
+    if (spell === 'ember' && sim.cdEmber > 0) { SoundEngine.error(); return; }
+    if (spell === 'frost' && sim.cdFrost > 0) { SoundEngine.error(); return; }
+    if (spell === 'storm' && sim.cdStorm > 0) { SoundEngine.error(); return; }
+    if (spell === 'chainsaw' && sim.cdChainsaw > 0) { SoundEngine.error(); return; }
+    if (spell === 'hook' && sim.cdHook > 0) { SoundEngine.error(); return; }
+    SoundEngine.click();
+    sim.activeSpell = sim.activeSpell === spell ? 'none' : spell;
+  }, []);
+
+  // Keyboard shortcuts: B = rapid fire, 1/2/3/4/5 = spells, P/Esc = pause
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === '1') {
-        SoundEngine.click();
-        setActiveSlot(0);
-      } else if (e.key === '2') {
-        SoundEngine.click();
-        setActiveSlot(1);
-      }
+      const k = e.key.toLowerCase();
+      if (k === 'b') triggerRapidFire();
+      else if (k === '1') selectSpell('ember');
+      else if (k === '2') selectSpell('frost');
+      else if (k === '3') selectSpell('storm');
+      else if (k === '4') selectSpell('chainsaw');
+      else if (k === '5') selectSpell('hook');
+      else if (k === 'p' || k === 'escape') togglePause();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [triggerRapidFire, selectSpell, togglePause]);
 
-  // Main 60fps Canvas Loop
+  // ── Main 60 FPS Delta-Time Simulation & Render Loop ──────────────────────
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const updateTheme = () => {
-      simRef.current.themeDark = document.documentElement.getAttribute('data-theme') === 'dark';
-    };
-    updateTheme();
-    const mo = new MutationObserver(updateTheme);
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-
     let rafId = 0;
     let last = performance.now();
 
-    const spawnText = (x: number, y: number, text: string, color: string) => {
-      simRef.current.texts.push({ x, y, text, color, life: 0, maxLife: 1.05 });
-    };
-
     const spawnBurst = (x: number, y: number, color: string, count = 12) => {
+      const sim = simRef.current;
       for (let i = 0; i < count; i++) {
         const a = Math.random() * Math.PI * 2;
-        const sp = 50 + Math.random() * 160;
-        simRef.current.particles.push({
-          x,
-          y,
+        const sp = 60 + Math.random() * 180;
+        sim.particles.push({
+          x, y,
           vx: Math.cos(a) * sp,
-          vy: Math.sin(a) * sp - 40,
+          vy: Math.sin(a) * sp - 45,
           color,
-          life: 0.45 + Math.random() * 0.3,
-          size: 2.5 + Math.random() * 3,
+          life: 0.4 + Math.random() * 0.35,
+          maxLife: 0.75,
+          size: 2.2 + Math.random() * 3.2,
         });
       }
     };
 
-    const applyDamage = (target: Fighter, rawDmg: number, isHead: boolean, arrowType: ArrowId) => {
-      const reduced = Math.max(4, Math.round(rawDmg * (1 - target.armorPct)));
-      target.hp = Math.max(0, target.hp - reduced);
-      target.hitFlash = 0.22;
-      simRef.current.shake = isHead ? 9 : 4.5;
+    const spawnText = (x: number, y: number, text: string, color: string) => {
+      simRef.current.texts.push({ x, y, text, color, life: 0, maxLife: 1.0 });
+    };
 
-      spawnText(
-        target.x,
-        target.y - 78,
-        isHead ? `HEADSHOT -${reduced}` : `-${reduced}`,
-        isHead ? '#FACC15' : '#F87171'
-      );
-      spawnBurst(target.x, target.y - (isHead ? 58 : 38), ARROW_MAP[arrowType].color, isHead ? 18 : 10);
+    const spawnRagdoll = (e: Enemy) => {
+      const sim = simRef.current;
+      const parts: RagdollPart[] = [
+        { x: e.x, y: e.y - 56, vx: 60 + Math.random() * 90, vy: -180, angle: 0, va: 6, len: 9, color: e.hatColor, isHead: true },
+        { x: e.x, y: e.y - 36, vx: 45 + Math.random() * 65, vy: -130, angle: 0.2, va: -5, len: 24, color: '#0b080d' },
+        { x: e.x - 6, y: e.y - 14, vx: -40 + Math.random() * 90, vy: -90, angle: -0.4, va: 7, len: 22, color: '#0b080d' },
+        { x: e.x + 6, y: e.y - 14, vx: 50 + Math.random() * 80, vy: -100, angle: 0.5, va: -8, len: 22, color: '#0b080d' },
+      ];
+      sim.ragdolls.push(...parts);
+    };
 
-      if (arrowType === 'fire') {
-        target.burnTicks = 3;
-        target.burnTimer = 0.9;
-      } else if (arrowType === 'poison') {
-        target.poisonTicks = 5;
-        target.poisonTimer = 0.85;
-        target.slowTimer = Math.max(target.slowTimer, 4.0);
-      } else if (arrowType === 'frost') {
-        target.slowTimer = Math.max(target.slowTimer, 4.2);
+    const firePlayerArrow = (angle: number, power: number, spellOverride?: SpellId) => {
+      const sim = simRef.current;
+      const g = getPlayerGear(saveRef.current);
+      const sp = spellOverride ?? sim.activeSpell;
+      const speed = (CONFIG.minSpeed + power * (CONFIG.maxSpeed - CONFIG.minSpeed)) * g.speedMult;
+
+      let dmg = g.dmg;
+      if (sp === 'ember') {
+        dmg *= CONFIG.spells.ember.dmgMult;
+        sim.cdEmber = CONFIG.spells.ember.cooldown * g.cdMult;
+      } else if (sp === 'frost') {
+        dmg *= CONFIG.spells.frost.dmgMult;
+        sim.cdFrost = CONFIG.spells.frost.cooldown * g.cdMult;
+      } else if (sp === 'storm') {
+        dmg *= CONFIG.spells.storm.dmgMult;
+        sim.cdStorm = CONFIG.spells.storm.cooldown * g.cdMult;
       }
 
-      if (simRef.current.mode === 'ai' && !target.isPlayer) {
-        addPoints(isHead ? 40 : 15);
-        if (target.hp <= 0) {
-          SoundEngine.confettiPop();
-          simRef.current.kills += 1;
-          setKills(simRef.current.kills);
-          addPoints(60 + simRef.current.wave * 15);
-          spawnText(target.x, target.y - 98, `+${60 + simRef.current.wave * 15} pts`, '#D6B98C');
-        } else {
-          SoundEngine.pop();
-        }
+      if (spellOverride === undefined && sp !== 'none') {
+        sim.activeSpell = 'none';
+      }
+
+      SoundEngine.click();
+      sim.arrows.push({
+        x: CONFIG.playerX,
+        y: CONFIG.playerPlatY - 46,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        owner: 'player',
+        spell: sp,
+        dmg,
+        life: 0,
+        trail: [],
+      });
+    };
+
+    const damageEnemy = (e: Enemy, rawDmg: number, isHead: boolean, spell: SpellId, ox: number, oy: number, angle: number) => {
+      const sim = simRef.current;
+      const d = Math.max(1, Math.round(rawDmg));
+      e.hp = Math.max(0, e.hp - d);
+      e.hitFlash = 0.16;
+      e.stuckArrows.push({
+        ox: Math.max(-14, Math.min(14, ox)),
+        oy: Math.max(-68, Math.min(-6, oy)),
+        angle,
+        color: spell === 'none' ? '#D6B98C' : CONFIG.spells[spell].color,
+      });
+      if (e.stuckArrows.length > 6) e.stuckArrows.shift();
+
+      sim.shake = isHead ? CONFIG.headshotShake : CONFIG.bodyShake;
+      if (isHead) {
+        sim.slowMoTimer = CONFIG.headshotSlowMoSec;
+        spawnText(e.x, e.y - 84, `HEADSHOT -${d}`, '#FACC15');
+        spawnBurst(e.x, e.y - 60, '#FACC15', 16);
+      } else {
+        spawnText(e.x, e.y - 74, `-${d}`, '#FCA5A5');
+        spawnBurst(e.x, e.y - 36, spell === 'none' ? '#D6B98C' : CONFIG.spells[spell].color, 10);
+      }
+
+      if (spell === 'ember') {
+        e.burnTicks = CONFIG.spells.ember.burnTicks;
+        e.burnTimer = CONFIG.spells.ember.burnInterval;
+      } else if (spell === 'frost') {
+        e.slowTimer = CONFIG.spells.frost.slowSec;
+      } else if (spell === 'storm') {
+        // Chain lightning to nearby enemies
+        sim.enemies.forEach((other) => {
+          if (other.id === e.id || other.hp <= 0) return;
+          if (Math.hypot(other.x - e.x, other.y - e.y) <= CONFIG.spells.storm.chainRange) {
+            const chainDmg = Math.round(d * CONFIG.spells.storm.chainMult);
+            other.hp = Math.max(0, other.hp - chainDmg);
+            other.hitFlash = 0.15;
+            sim.bolts.push({ x1: e.x, y1: e.y - 40, x2: other.x, y2: other.y - 40, life: 0.25 });
+            spawnText(other.x, other.y - 76, `⚡ -${chainDmg}`, '#FACC15');
+            if (other.hp <= 0) killEnemy(other, false);
+          }
+        });
+      } else if (spell === 'hook') {
+        // Grappling hook pulls enemy toward player & staggers them!
+        e.x = Math.max(CONFIG.playerX + 180, e.x - CONFIG.spells.hook.pullX);
+        e.atkCooldown += 1.1;
+        spawnText(e.x, e.y - 92, 'YANKED! 🪝', '#A78BFA');
+        sim.bolts.push({ x1: CONFIG.playerX, y1: CONFIG.playerPlatY - 46, x2: e.x, y2: e.y - 40, life: 0.22 });
+      } else if (spell === 'chainsaw') {
+        // Spinning sawblade tears through with extra bleed sparks
+        e.burnTicks = Math.max(e.burnTicks, 2);
+        e.burnTimer = 0.4;
+        spawnBurst(e.x, e.y - 40, '#F43F5E', 18);
+        spawnText(e.x, e.y - 92, 'SHRED! 🪚', '#F43F5E');
+      }
+
+      if (e.hp <= 0) {
+        killEnemy(e, isHead);
       } else {
         SoundEngine.pop();
       }
     };
 
-    const drawStickman = (f: Fighter, isDark: boolean) => {
-      const stroke = f.hitFlash > 0 ? '#FFFFFF' : f.isPlayer ? (isDark ? f.color : '#4A2430') : (isDark ? '#E193A8' : '#A65F73');
-      ctx.save();
-      ctx.translate(f.x, f.y);
-
-      // Platform ledge under feet if elevated
-      if (f.y < 450) {
-        ctx.fillStyle = isDark ? '#493027' : '#C77D91';
-        ctx.fillRect(-38, 0, 76, 12);
-        ctx.fillStyle = isDark ? '#D6B98C' : '#F4D5DC';
-        ctx.fillRect(-38, 0, 76, 3);
-      }
-
-      ctx.strokeStyle = stroke;
-      ctx.lineWidth = 4;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-
-      // Legs
-      ctx.beginPath();
-      ctx.moveTo(0, -24);
-      ctx.lineTo(-10, 0);
-      ctx.moveTo(0, -24);
-      ctx.lineTo(10, 0);
-      ctx.stroke();
-
-      // Torso
-      ctx.beginPath();
-      ctx.moveTo(0, -24);
-      ctx.lineTo(0, -52);
-      ctx.stroke();
-
-      // Subtle Armour glow vest if upgraded or elite
-      if (f.armorPct >= 0.08) {
-        ctx.strokeStyle = f.isPlayer ? '#D6B98C' : '#C77D91';
-        ctx.lineWidth = 6.5;
-        ctx.beginPath();
-        ctx.moveTo(0, -28);
-        ctx.lineTo(0, -49);
-        ctx.stroke();
-        ctx.strokeStyle = stroke;
-        ctx.lineWidth = 4;
-      }
-
-      // Head
-      ctx.beginPath();
-      ctx.arc(0, -64, 10, 0, Math.PI * 2);
-      ctx.fillStyle = isDark ? '#211713' : '#FFF5F5';
-      ctx.fill();
-      ctx.stroke();
-
-      // Slow / Poison / Burn status aura
-      if (f.burnTicks > 0) {
-        ctx.fillStyle = 'rgba(249,115,22,0.55)';
-        ctx.beginPath();
-        ctx.arc(0, -44, 16, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (f.poisonTicks > 0) {
-        ctx.fillStyle = 'rgba(34,197,94,0.45)';
-        ctx.beginPath();
-        ctx.arc(0, -44, 16, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (f.slowTimer > 0) {
-        ctx.fillStyle = 'rgba(56,189,248,0.42)';
-        ctx.beginPath();
-        ctx.arc(0, -44, 16, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Bow arm rotated toward drawAngle
-      ctx.save();
-      ctx.translate(0, -46);
-      ctx.rotate(f.drawAngle);
-      ctx.strokeStyle = stroke;
-      ctx.lineWidth = 3.5;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(22, 0);
-      ctx.stroke();
-
-      // Curved bow limbs
-      ctx.strokeStyle = f.isPlayer ? '#D6B98C' : '#C77D91';
-      ctx.lineWidth = 3.2;
-      ctx.beginPath();
-      ctx.arc(14, 0, 17, -Math.PI * 0.42, Math.PI * 0.42);
-      ctx.stroke();
-
-      // Bowstring
-      ctx.strokeStyle = isDark ? '#F4ECE4' : '#4A2430';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(18, -16);
-      ctx.lineTo(f.isDrawing ? 6 : 18, 0);
-      ctx.lineTo(18, 16);
-      ctx.stroke();
-      ctx.restore();
-
-      // Overhead compact HP Bar
-      const bw = 46;
-      const bh = 6;
-      const pct = Math.max(0, f.hp / f.maxHp);
-      ctx.fillStyle = 'rgba(0,0,0,0.45)';
-      ctx.fillRect(-bw / 2, -88, bw, bh);
-      ctx.fillStyle = pct > 0.5 ? '#22C55E' : pct > 0.25 ? '#F59E0B' : '#EF4444';
-      ctx.fillRect(-bw / 2, -88, bw * pct, bh);
-
-      // Tiny label
-      ctx.font = 'bold 10px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = isDark ? '#F4ECE4' : '#3E1A26';
-      ctx.fillText(f.label, 0, -94);
-
-      ctx.restore();
+    const killEnemy = (e: Enemy, wasHeadshot: boolean) => {
+      const sim = simRef.current;
+      SoundEngine.confettiPop();
+      spawnRagdoll(e);
+      sim.kills += 1;
+      const reward =
+        CONFIG.coinKillBase +
+        sim.wave * CONFIG.coinKillPerWave +
+        (wasHeadshot ? CONFIG.coinHeadshotBonus : 0) +
+        (e.kind === 'boss' ? CONFIG.coinBossBonus : 0);
+      spawnText(e.x, e.y - 96, `+${reward}🪙`, '#FACC15');
+      updateSave((prev) => ({
+        ...prev,
+        coins: prev.coins + reward,
+        bestWave: Math.max(prev.bestWave, sim.wave),
+      }));
     };
 
-    const drawLoop = (now: number) => {
-      rafId = requestAnimationFrame(drawLoop);
-      const dt = Math.min((now - last) / 1000, 0.033);
+    const loop = (now: number) => {
+      rafId = requestAnimationFrame(loop);
+      const rawDt = Math.min((now - last) / 1000, 0.033);
       last = now;
 
       const sim = simRef.current;
-      const isDark = sim.themeDark;
+      const dt = sim.slowMoTimer > 0 ? rawDt * CONFIG.headshotSlowScale : rawDt;
+      if (sim.slowMoTimer > 0) sim.slowMoTimer = Math.max(0, sim.slowMoTimer - rawDt);
+      sim.time += dt;
 
-      // Update simulation when running
-      if (sim.running) {
-        const stats = getPlayerStats(saveRef.current);
+      if (sim.screen === 'playing') {
+        // Cooldowns
+        sim.cdEmber = Math.max(0, sim.cdEmber - dt);
+        sim.cdFrost = Math.max(0, sim.cdFrost - dt);
+        sim.cdStorm = Math.max(0, sim.cdStorm - dt);
+        sim.cdChainsaw = Math.max(0, sim.cdChainsaw - dt);
+        sim.cdHook = Math.max(0, sim.cdHook - dt);
+        sim.cdRapid = Math.max(0, sim.cdRapid - dt);
+        sim.playerHitFlash = Math.max(0, sim.playerHitFlash - dt);
 
-        // Stamina regeneration + status DoT ticks
-        sim.fighters.forEach((f) => {
-          if (f.hp <= 0) return;
-          if (f.hitFlash > 0) f.hitFlash = Math.max(0, f.hitFlash - dt);
-          if (f.slowTimer > 0) f.slowTimer = Math.max(0, f.slowTimer - dt);
+        // Rapid-fire ability
+        if (sim.rapidTimer > 0) {
+          sim.rapidTimer = Math.max(0, sim.rapidTimer - dt);
+          sim.rapidFireTick -= dt;
+          if (sim.rapidFireTick <= 0) {
+            sim.rapidFireTick = CONFIG.rapidFireInterval;
+            const spread = (Math.random() - 0.5) * 0.08;
+            const len = Math.min(Math.hypot(sim.dragVec.dx, sim.dragVec.dy), CONFIG.maxPullPx);
+            const power = Math.max(0.55, len / CONFIG.maxPullPx);
+            firePlayerArrow(sim.playerAngle + spread, power, 'none');
+          }
+        }
 
-          const isActiveShooter =
-            sim.mode === 'ai'
-              ? f.id === 'p1'
-              : f.id === sim.turnOwner;
-          if (!sim.dragging || !isActiveShooter) {
-            const regenRate = f.isPlayer ? stats.stamRegen : 16;
-            const slowMult = f.slowTimer > 0 ? 0.55 : 1;
-            f.stamina = Math.min(f.maxStamina, f.stamina + regenRate * slowMult * dt);
+        // Camera smooth pan back to 0 after wave clear
+        sim.camX += (sim.camTargetX - sim.camX) * Math.min(1, rawDt * 4.5);
+
+        // Enemies update
+        for (const e of sim.enemies) {
+          if (e.hp <= 0) continue;
+          e.hitFlash = Math.max(0, e.hitFlash - dt);
+          e.slowTimer = Math.max(0, e.slowTimer - dt);
+
+          // Bat erratic flight
+          if (e.kind === 'bat') {
+            e.bobPhase += dt * 3.1;
+            e.y = e.baseY + Math.sin(e.bobPhase) * 38 + Math.cos(e.bobPhase * 0.6) * 14;
+            e.x += Math.sin(e.bobPhase * 0.5) * 36 * dt;
           }
 
-          if (f.burnTicks > 0) {
-            f.burnTimer -= dt;
-            if (f.burnTimer <= 0) {
-              f.burnTicks -= 1;
-              f.burnTimer = 0.9;
-              const d = 5 + saveRef.current.upgrades.damage * 2;
-              f.hp = Math.max(0, f.hp - d);
-              spawnText(f.x, f.y - 72, `-${d} 🔥`, '#F97316');
-              if (f.hp <= 0 && sim.mode === 'ai' && !f.isPlayer) {
-                sim.kills += 1;
-                setKills(sim.kills);
-                addPoints(60 + sim.wave * 15);
-              }
+          // Burn DoT
+          if (e.burnTicks > 0) {
+            e.burnTimer -= dt;
+            if (e.burnTimer <= 0) {
+              e.burnTicks -= 1;
+              e.burnTimer = CONFIG.spells.ember.burnInterval;
+              e.hp = Math.max(0, e.hp - CONFIG.spells.ember.burnDmg);
+              spawnText(e.x, e.y - 72, `-${CONFIG.spells.ember.burnDmg}🔥`, '#F97316');
+              if (e.hp <= 0) killEnemy(e, false);
             }
           }
 
-          if (f.poisonTicks > 0) {
-            f.poisonTimer -= dt;
-            if (f.poisonTimer <= 0) {
-              f.poisonTicks -= 1;
-              f.poisonTimer = 0.85;
-              const d = 4 + saveRef.current.upgrades.damage * 1.5;
-              f.hp = Math.max(0, f.hp - Math.round(d));
-              spawnText(f.x, f.y - 68, `-${Math.round(d)} ☠️`, '#22C55E');
-              if (f.hp <= 0 && sim.mode === 'ai' && !f.isPlayer) {
-                sim.kills += 1;
-                setKills(sim.kills);
-                addPoints(60 + sim.wave * 15);
-              }
-            }
-          }
-        });
+          // Enemy attacks
+          const speedScale = e.slowTimer > 0 ? CONFIG.spells.frost.slowFactor : 1;
+          e.atkCooldown -= dt * speedScale;
+          if (e.atkCooldown <= 0 && e.hp > 0) {
+            e.atkCooldown = e.atkInterval + Math.random() * 0.55;
+            const dx = CONFIG.playerX - e.x;
+            const dy = (CONFIG.playerPlatY - 40) - (e.y - 40);
+            const flightT = Math.max(0.8, Math.min(1.6, Math.abs(dx) / 520));
+            const inaccuracy = Math.max(12, 74 - sim.wave * 5.2);
+            const vx = dx / flightT + (Math.random() - 0.5) * inaccuracy;
+            const vy = (dy - 0.5 * CONFIG.gravity * flightT * flightT) / flightT + (Math.random() - 0.5) * inaccuracy;
+            e.drawAngle = Math.atan2(vy, vx);
 
-        // AI Enemy shooting logic
-        if (sim.mode === 'ai') {
-          const p1 = sim.fighters.find((f) => f.id === 'p1');
-          if (p1 && p1.hp > 0) {
-            sim.fighters.forEach((f) => {
-              if (f.isPlayer || f.hp <= 0) return;
-              const slowMult = f.slowTimer > 0 ? 1.55 : 1;
-              f.aiShootCooldown -= dt;
-              f.isDrawing = f.aiShootCooldown < 0.7;
-
-              // Calculate approximate ballistic angle to hit player
-              const dx = p1.x - f.x;
-              const dy = (p1.y - 44) - (f.y - 44);
-              const flightT = Math.max(0.75, Math.min(1.55, Math.abs(dx) / 520));
-              const inaccuracy = Math.max(14, 72 - sim.wave * 6);
-              const aimVx = (dx - 0.5 * sim.wind * flightT * flightT) / flightT + (Math.random() - 0.5) * inaccuracy;
-              const aimVy = (dy - 0.5 * GRAVITY * flightT * flightT) / flightT + (Math.random() - 0.5) * inaccuracy;
-              f.drawAngle = Math.atan2(aimVy, aimVx);
-
-              if (f.aiShootCooldown <= 0) {
-                f.aiShootCooldown = Math.max(1.4, (3.2 - sim.wave * 0.14)) * slowMult + Math.random() * 0.8;
-                f.isDrawing = false;
-                const aiType: ArrowId = sim.wave >= 4 && Math.random() < 0.35 ? 'fire' : 'standard';
-                sim.arrows.push({
-                  x: f.x,
-                  y: f.y - 46,
-                  vx: aimVx,
-                  vy: aimVy,
-                  type: aiType,
-                  owner: f.id,
-                  baseDmg: f.baseDmg,
-                  life: 0,
-                  trail: [],
+            if (e.kind === 'mage') {
+              sim.orbs.push({ x: e.x, y: e.y - 46, vx: -165, vy: -30, dmg: 14 + sim.wave * 2, life: 0, color: '#38BDF8' });
+            } else if (e.kind === 'boss') {
+              e.patternFlip = (e.patternFlip + 1) % 2;
+              if (e.patternFlip === 0) {
+                // Volley of 3 arrows
+                [-0.08, 0, 0.08].forEach((offset) => {
+                  const ang = Math.atan2(vy, vx) + offset;
+                  const spd = Math.hypot(vx, vy);
+                  sim.arrows.push({ x: e.x, y: e.y - 54, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, owner: 'enemy', spell: 'ember', dmg: 16 + sim.wave * 2, life: 0, trail: [] });
                 });
+              } else {
+                // Twin homing orbs
+                sim.orbs.push(
+                  { x: e.x, y: e.y - 68, vx: -150, vy: -80, dmg: 18 + sim.wave * 2, life: 0, color: '#F97316' },
+                  { x: e.x, y: e.y - 26, vx: -150, vy: 50, dmg: 18 + sim.wave * 2, life: 0, color: '#E11D48' }
+                );
               }
-            });
+            } else {
+              sim.arrows.push({ x: e.x, y: e.y - 44, vx, vy, owner: 'enemy', spell: 'none', dmg: 10 + sim.wave * 1.8, life: 0, trail: [] });
+            }
           }
         }
 
-        // Spawn healing Apple or rare 2 AM Cheese Maggi!
-        sim.pickupTimer -= dt;
-        if (sim.pickupTimer <= 0 && sim.pickups.length < 2) {
-          sim.pickupTimer = 9 + Math.random() * 6;
-          const isMaggi = Math.random() < 0.28; // rare Maggi refill!
-          sim.pickups.push({
-            id: sim.pickupId++,
-            kind: isMaggi ? 'maggi' : 'fruit',
-            x: 280 + Math.random() * 400,
-            y: 30,
-            vy: 38,
-            landedY: 165 + Math.random() * 210,
-            bobOffset: Math.random() * Math.PI * 2,
-          });
+        // Update homing orbs (can be shot down!)
+        for (let i = sim.orbs.length - 1; i >= 0; i--) {
+          const o = sim.orbs[i];
+          o.life += dt;
+          const dx = CONFIG.playerX - o.x;
+          const dy = (CONFIG.playerPlatY - 40) - o.y;
+          const d = Math.hypot(dx, dy) || 1;
+          const accel = 210;
+          o.vx += (dx / d) * accel * dt;
+          o.vy += (dy / d) * accel * dt;
+          const sp = Math.hypot(o.vx, o.vy);
+          if (sp > 235) { o.vx = (o.vx / sp) * 235; o.vy = (o.vy / sp) * 235; }
+          o.x += o.vx * dt;
+          o.y += o.vy * dt;
+
+          if (d < 24) {
+            sim.playerHp = Math.max(0, sim.playerHp - Math.round(o.dmg));
+            sim.playerHitFlash = 0.2;
+            sim.shake = 6;
+            spawnText(CONFIG.playerX, CONFIG.playerPlatY - 82, `-${Math.round(o.dmg)}`, '#F87171');
+            spawnBurst(o.x, o.y, o.color, 12);
+            sim.orbs.splice(i, 1);
+          } else if (o.life > 8) {
+            sim.orbs.splice(i, 1);
+          }
         }
 
-        // Move pickups gently down
-        sim.pickups.forEach((pk) => {
-          if (pk.y < pk.landedY) pk.y = Math.min(pk.landedY, pk.y + pk.vy * dt);
-        });
-
-        // Update flying arrows with gravity + wind
+        // Update arrows
         for (let i = sim.arrows.length - 1; i >= 0; i--) {
           const a = sim.arrows[i];
-          const def = ARROW_MAP[a.type];
           a.life += dt;
-          a.vx += sim.wind * def.windFactor * dt;
-          a.vy += GRAVITY * dt;
+          a.vy += CONFIG.gravity * dt;
           a.x += a.vx * dt;
           a.y += a.vy * dt;
           a.trail.push({ x: a.x, y: a.y });
           if (a.trail.length > 10) a.trail.shift();
 
-          let hit = false;
+          let remove = false;
 
-          // Check pickup collision (shoot apple or rare 2 AM Cheese Maggi!)
-          for (let j = sim.pickups.length - 1; j >= 0; j--) {
-            const pk = sim.pickups[j];
-            if (Math.hypot(a.x - pk.x, a.y - pk.y) < 28) {
-              const shooter = sim.fighters.find((f) => f.id === a.owner);
-              if (shooter) {
-                if (pk.kind === 'maggi') {
-                  shooter.hp = Math.min(shooter.maxHp, shooter.hp + 55);
-                  shooter.stamina = shooter.maxStamina;
-                  spawnText(pk.x, pk.y - 16, '+55 HP & MAX STAMINA 🍜', '#FACC15');
-                  SoundEngine.confettiPop();
-                } else {
-                  shooter.hp = Math.min(shooter.maxHp, shooter.hp + 30);
-                  spawnText(pk.x, pk.y - 16, '+30 HP 🍎', '#22C55E');
-                  SoundEngine.chime();
+          if (a.owner === 'player') {
+            // Shoot down homing orbs!
+            for (let j = sim.orbs.length - 1; j >= 0; j--) {
+              const o = sim.orbs[j];
+              if (Math.hypot(a.x - o.x, a.y - o.y) < 22) {
+                spawnBurst(o.x, o.y, o.color, 12);
+                spawnText(o.x, o.y - 16, 'DEFLECTED!', '#38BDF8');
+                SoundEngine.chime();
+                sim.orbs.splice(j, 1);
+                remove = true;
+                break;
+              }
+            }
+            if (!remove) {
+              for (const e of sim.enemies) {
+                if (e.hp <= 0) continue;
+                const scale = e.kind === 'boss' ? 1.45 : 1;
+                const headDist = Math.hypot(a.x - e.x, a.y - (e.y - 60 * scale));
+                const inBody = Math.abs(a.x - e.x) < 17 * scale && a.y >= e.y - 50 * scale && a.y <= e.y - 22 * scale;
+                const inLegs = Math.abs(a.x - e.x) < 18 * scale && a.y > e.y - 22 * scale && a.y <= e.y + 4;
+
+                // Shield Bearer blocks torso hits!
+                if (e.kind === 'shield' && inBody && a.vx > 0) {
+                  spawnText(e.x - 16, e.y - 44, 'BLOCKED', '#CBD5E1');
+                  spawnBurst(a.x, a.y, '#CBD5E1', 7);
+                  SoundEngine.click();
+                  remove = true;
+                  break;
                 }
-                if (shooter.id === 'p1' && sim.mode === 'ai') addPoints(10);
-                spawnBurst(pk.x, pk.y, pk.kind === 'maggi' ? '#FACC15' : '#22C55E', 14);
+
+                const ang = Math.atan2(a.vy, a.vx);
+                if (headDist < 15 * scale) {
+                  damageEnemy(e, a.dmg * CONFIG.headMult, true, a.spell, a.x - e.x, a.y - e.y, ang);
+                  remove = true;
+                  break;
+                } else if (inBody) {
+                  damageEnemy(e, a.dmg * CONFIG.bodyMult, false, a.spell, a.x - e.x, a.y - e.y, ang);
+                  remove = true;
+                  break;
+                } else if (inLegs) {
+                  damageEnemy(e, a.dmg * CONFIG.limbMult, false, a.spell, a.x - e.x, a.y - e.y, ang);
+                  remove = true;
+                  break;
+                }
               }
-              sim.pickups.splice(j, 1);
-              hit = true;
-              break;
+            }
+          } else {
+            // Enemy arrow hitting player
+            const headDist = Math.hypot(a.x - CONFIG.playerX, a.y - (CONFIG.playerPlatY - 60));
+            const bodyHit = Math.abs(a.x - CONFIG.playerX) < 16 && a.y >= CONFIG.playerPlatY - 52 && a.y <= CONFIG.playerPlatY;
+            if (headDist < 14 || bodyHit) {
+              const dmg = Math.round(a.dmg * (headDist < 14 ? 1.5 : 1));
+              sim.playerHp = Math.max(0, sim.playerHp - dmg);
+              sim.playerHitFlash = 0.2;
+              sim.shake = 5;
+              sim.playerStuck.push({ ox: a.x - CONFIG.playerX, oy: a.y - CONFIG.playerPlatY, angle: Math.atan2(a.vy, a.vx), color: '#E11D48' });
+              if (sim.playerStuck.length > 5) sim.playerStuck.shift();
+              spawnText(CONFIG.playerX, CONFIG.playerPlatY - 82, `-${dmg}`, '#F87171');
+              remove = true;
             }
           }
 
-          // Check fighter collisions
-          if (!hit) {
-            for (const f of sim.fighters) {
-              if (f.id === a.owner || f.hp <= 0) continue;
-              const headDist = Math.hypot(a.x - f.x, a.y - (f.y - 64));
-              const bodyHit = Math.abs(a.x - f.x) < 18 && a.y >= f.y - 54 && a.y <= f.y - 4;
-              if (headDist < 15) {
-                applyDamage(f, a.baseDmg * def.dmgMult * 2.0, true, a.type);
-                hit = true;
-                break;
-              } else if (bodyHit) {
-                applyDamage(f, a.baseDmg * def.dmgMult, false, a.type);
-                hit = true;
-                break;
-              }
-            }
-          }
-
-          if (hit || a.x < -60 || a.x > CANVAS_W + 60 || a.y > 470 || a.life > 5.5) {
+          if (remove || a.x < -80 || a.x > CONFIG.worldW + 80 || a.y > CONFIG.worldH + 80 || a.life > 5) {
             sim.arrows.splice(i, 1);
-            // In 2P mode, advance turn after arrow resolves
-            if (sim.mode === '2p' && sim.arrows.length === 0 && sim.waitingTurnSwap) {
-              sim.waitingTurnSwap = false;
-              const nextOwner = sim.turnOwner === 'p1' ? 'p2' : 'p1';
-              sim.turnOwner = nextOwner;
-              setTurnOwner(nextOwner);
-              const nw = Math.round((Math.random() - 0.5) * 120);
-              sim.wind = nw;
-              setWind(nw);
-            }
           }
         }
 
-        // Remove dead AI fighters & check wave clear / victory
-        const p1 = sim.fighters.find((f) => f.id === 'p1');
-        if (sim.mode === 'ai') {
-          sim.fighters = sim.fighters.filter((f) => f.isPlayer || f.hp > 0);
-          const enemiesLeft = sim.fighters.filter((f) => !f.isPlayer).length;
-          if (p1 && p1.hp <= 0) {
-            sim.running = false;
-            setGameOver(true);
-            setWinnerLabel(`Fallen on Wave ${sim.wave}`);
-          } else if (p1 && enemiesLeft === 0) {
-            // Heal a tiny bit between waves
-            p1.hp = Math.min(p1.maxHp, p1.hp + 15);
-            p1.stamina = p1.maxStamina;
-            startWave(sim.wave + 1);
-            spawnText(CANVAS_W / 2, 160, `WAVE ${sim.wave}`, '#D6B98C');
-          }
-        } else {
-          const p2 = sim.fighters.find((f) => f.id === 'p2');
-          if (p1 && p1.hp <= 0) {
-            sim.running = false;
-            setGameOver(true);
-            setWinnerLabel('Nush (P2) Wins! 👑');
-          } else if (p2 && p2.hp <= 0) {
-            sim.running = false;
-            setGameOver(true);
-            setWinnerLabel('Yajat (P1) Wins! 👑');
-          }
+        // Remove dead enemies & check wave clear / game over
+        sim.enemies = sim.enemies.filter((e) => e.hp > 0);
+        if (sim.playerHp <= 0) {
+          sim.screen = 'gameover';
+          setScreen('gameover');
+        } else if (sim.enemies.length === 0) {
+          const g = getPlayerGear(saveRef.current);
+          sim.playerHp = Math.min(g.maxHp, sim.playerHp + 28);
+          sim.playerMaxHp = g.maxHp;
+          sim.camX = 140; // smooth pan-in feel
+          sim.camTargetX = 0;
+          buildWave(sim.wave + 1);
+          sim.screen = 'shop';
+          setScreen('shop');
         }
 
         // Push throttled HUD snapshot (~10fps)
-        if (now - sim.lastHudPush > 95) {
-          sim.lastHudPush = now;
-          const p1f = sim.fighters.find((f) => f.id === 'p1');
-          const p2f = sim.fighters.find((f) => !f.isPlayer || f.id === 'p2');
+        sim.hudTimer += rawDt;
+        if (sim.hudTimer >= 0.09) {
+          sim.hudTimer = 0;
+          const boss = sim.enemies.find((e) => e.kind === 'boss');
           setHud({
-            p1Hp: p1f ? Math.round(p1f.hp) : 0,
-            p1MaxHp: p1f ? p1f.maxHp : 100,
-            p1Stam: p1f ? Math.round(p1f.stamina) : 0,
-            p1MaxStam: p1f ? p1f.maxStamina : 100,
-            p2Hp: p2f ? Math.round(p2f.hp) : 0,
-            p2MaxHp: p2f ? p2f.maxHp : 100,
-            p2Stam: p2f ? Math.round(p2f.stamina) : 0,
-            p2MaxStam: p2f ? p2f.maxStamina : 100,
+            hp: Math.round(sim.playerHp),
+            maxHp: sim.playerMaxHp,
+            wave: sim.wave,
+            coins: saveRef.current.coins,
+            kills: sim.kills,
+            activeSpell: sim.activeSpell,
+            cdEmber: sim.cdEmber,
+            cdFrost: sim.cdFrost,
+            cdStorm: sim.cdStorm,
+            cdChainsaw: sim.cdChainsaw,
+            cdHook: sim.cdHook,
+            cdRapid: sim.cdRapid,
+            rapidActive: sim.rapidTimer,
+            bossHp: boss ? Math.round(boss.hp) : 0,
+            bossMaxHp: boss ? boss.maxHp : 0,
           });
         }
       }
 
-      // Particles & floating texts
+      // Update ragdolls, particles, bolts, floating text
+      for (let i = sim.ragdolls.length - 1; i >= 0; i--) {
+        const p = sim.ragdolls[i];
+        p.vy += CONFIG.gravity * 0.9 * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.angle += p.va * dt;
+        if (p.y > CONFIG.worldH + 80) sim.ragdolls.splice(i, 1);
+      }
       for (let i = sim.particles.length - 1; i >= 0; i--) {
         const pt = sim.particles[i];
         pt.life -= dt;
-        pt.vy += 320 * dt;
+        pt.vy += 300 * dt;
         pt.x += pt.vx * dt;
         pt.y += pt.vy * dt;
         if (pt.life <= 0) sim.particles.splice(i, 1);
       }
       for (let i = sim.texts.length - 1; i >= 0; i--) {
         const tx = sim.texts[i];
-        tx.life += dt;
-        tx.y -= 28 * dt;
+        tx.life += rawDt;
+        tx.y -= 30 * rawDt;
         if (tx.life >= tx.maxLife) sim.texts.splice(i, 1);
       }
+      for (let i = sim.bolts.length - 1; i >= 0; i--) {
+        sim.bolts[i].life -= rawDt;
+        if (sim.bolts[i].life <= 0) sim.bolts.splice(i, 1);
+      }
 
-      // ── Render Scene ──────────────────────────────────────────────────────
+      // ── Render Twilight Sky, Parallax Mountains & Scene ───────────────────
       ctx.save();
       if (sim.shake > 0.2) {
         ctx.translate((Math.random() - 0.5) * sim.shake, (Math.random() - 0.5) * sim.shake);
         sim.shake *= 0.85;
       }
 
-      // Background matching Midnight Romance / Blush Romance
-      const bgGrad = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
-      if (isDark) {
-        bgGrad.addColorStop(0, '#1B120F');
-        bgGrad.addColorStop(0.6, '#2E1E18');
-        bgGrad.addColorStop(1, '#493027');
-      } else {
-        bgGrad.addColorStop(0, '#FFF5F5');
-        bgGrad.addColorStop(0.6, '#F4D5DC');
-        bgGrad.addColorStop(1, '#E8BAC6');
+      // Twilight gradient sky
+      const sky = ctx.createLinearGradient(0, 0, 0, CONFIG.worldH);
+      sky.addColorStop(0, '#120C1F');
+      sky.addColorStop(0.45, '#2A1B36');
+      sky.addColorStop(0.78, '#6B3448');
+      sky.addColorStop(1, '#B46A62');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, CONFIG.worldW, CONFIG.worldH);
+
+      // Stars
+      ctx.fillStyle = 'rgba(255,244,225,0.75)';
+      for (let i = 0; i < 42; i++) {
+        const sx = (i * 173 + sim.camX * -0.05) % CONFIG.worldW;
+        const sy = (i * 79) % 240;
+        ctx.globalAlpha = 0.35 + 0.5 * Math.sin(sim.time * 1.8 + i);
+        ctx.fillRect(sx, sy, i % 4 === 0 ? 2.5 : 1.5, i % 4 === 0 ? 2.5 : 1.5);
       }
-      ctx.fillStyle = bgGrad;
-      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+      ctx.globalAlpha = 1;
 
-      // Subtle atmospheric glow orb
-      const orb = ctx.createRadialGradient(CANVAS_W * 0.5, CANVAS_H * 0.38, 30, CANVAS_W * 0.5, CANVAS_H * 0.38, 340);
-      orb.addColorStop(0, isDark ? 'rgba(214,185,140,0.14)' : 'rgba(199,125,145,0.22)');
-      orb.addColorStop(1, 'transparent');
-      ctx.fillStyle = orb;
-      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+      // Glowing twilight moon
+      const moon = ctx.createRadialGradient(840, 118, 12, 840, 118, 95);
+      moon.addColorStop(0, 'rgba(255,240,210,0.95)');
+      moon.addColorStop(0.35, 'rgba(214,185,140,0.45)');
+      moon.addColorStop(1, 'rgba(214,185,140,0)');
+      ctx.fillStyle = moon;
+      ctx.beginPath();
+      ctx.arc(840, 118, 95, 0, Math.PI * 2);
+      ctx.fill();
 
-      // Ground
-      ctx.fillStyle = isDark ? '#211713' : '#C77D91';
-      ctx.fillRect(0, 458, CANVAS_W, CANVAS_H - 458);
-      ctx.fillStyle = isDark ? '#D6B98C' : '#FFF5F5';
-      ctx.fillRect(0, 458, CANVAS_W, 3);
+      // Parallax Mountains Layer 1 (far)
+      ctx.fillStyle = '#201324';
+      ctx.beginPath();
+      ctx.moveTo(0, CONFIG.worldH);
+      for (let x = 0; x <= CONFIG.worldW; x += 140) {
+        const mh = 290 + Math.sin(x * 0.008 + sim.camX * 0.002) * 55;
+        ctx.lineTo(x, mh);
+      }
+      ctx.lineTo(CONFIG.worldW, CONFIG.worldH);
+      ctx.closePath();
+      ctx.fill();
 
-      // Draw pickups (Apple / Rare 2 AM Cheese Maggi)
-      const tSec = now / 1000;
-      sim.pickups.forEach((pk) => {
-        const by = pk.y + Math.sin(tSec * 2.8 + pk.bobOffset) * 5;
-        ctx.save();
+      // Parallax Mountains Layer 2 (mid)
+      ctx.fillStyle = '#180E1B';
+      ctx.beginPath();
+      ctx.moveTo(0, CONFIG.worldH);
+      for (let x = 0; x <= CONFIG.worldW; x += 110) {
+        const mh = 395 + Math.cos(x * 0.011 + sim.camX * 0.004) * 46;
+        ctx.lineTo(x, mh);
+      }
+      ctx.lineTo(CONFIG.worldW, CONFIG.worldH);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.save();
+      ctx.translate(-sim.camX, 0);
+
+      // Floating stone platforms
+      sim.platforms.forEach((p) => {
+        ctx.fillStyle = '#3B2F34';
         ctx.beginPath();
-        ctx.arc(pk.x, by, 22, 0, Math.PI * 2);
-        ctx.fillStyle = pk.kind === 'maggi' ? 'rgba(250,204,21,0.22)' : 'rgba(34,197,94,0.22)';
+        ctx.roundRect(p.x, p.y, p.w, 22, 8);
         ctx.fill();
-        ctx.strokeStyle = pk.kind === 'maggi' ? '#FACC15' : '#22C55E';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.font = '24px serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(pk.kind === 'maggi' ? '🍜' : '🍎', pk.x, by + 1);
-        ctx.restore();
+        ctx.fillStyle = '#57464C';
+        ctx.fillRect(p.x + 4, p.y, p.w - 8, 5);
+        ctx.fillStyle = '#241B1E';
+        ctx.beginPath();
+        ctx.moveTo(p.x + 12, p.y + 22);
+        ctx.lineTo(p.x + p.w / 2, p.y + 42);
+        ctx.lineTo(p.x + p.w - 12, p.y + 22);
+        ctx.closePath();
+        ctx.fill();
       });
 
-      // Draw Fighters
-      sim.fighters.forEach((f) => {
-        if (f.hp > 0) drawStickman(f, isDark);
-      });
+      // Draw Player Mage Stick Figure
+      const g = getPlayerGear(saveRef.current);
+      const drawMageFigure = (x: number, y: number, angle: number, hatColor: string, capeColor: string, hp: number, maxHp: number, scale: number, flash: boolean, isShield: boolean, isBat: boolean, stuck: StuckArrow[]) => {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(scale, scale);
 
-      // Parabolic trajectory preview while pulling bowstring
-      if (sim.running && sim.dragging) {
-        const shooterId = sim.mode === 'ai' ? 'p1' : sim.turnOwner;
-        const shooter = sim.fighters.find((f) => f.id === shooterId);
-        if (shooter) {
-          const arrowId = saveRef.current.loadout[activeSlotRef.current];
-          const arrowDef = ARROW_MAP[arrowId];
-          const len = Math.min(Math.hypot(sim.dragVec.dx, sim.dragVec.dy), MAX_PULL_PX);
-          const power = Math.max(0.2, len / MAX_PULL_PX);
-          const ang = Math.atan2(-sim.dragVec.dy, -sim.dragVec.dx);
-          const spd = (MIN_SPEED + power * (MAX_SPEED - MIN_SPEED)) * arrowDef.speedMult;
-          const pvx = Math.cos(ang) * spd;
-          const pvy = Math.sin(ang) * spd;
+        if (isBat) {
+          const wing = Math.sin(sim.time * 16) * 14;
+          ctx.fillStyle = '#09070B';
+          ctx.beginPath();
+          ctx.ellipse(0, -28, 13, 9, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(-8, -28);
+          ctx.quadraticCurveTo(-28, -42 + wing, -34, -18 + wing);
+          ctx.lineTo(-10, -20);
+          ctx.moveTo(8, -28);
+          ctx.quadraticCurveTo(28, -42 + wing, 34, -18 + wing);
+          ctx.lineTo(10, -20);
+          ctx.fill();
+          ctx.fillStyle = '#F43F5E';
+          ctx.fillRect(-5, -31, 3, 3);
+          ctx.fillRect(2, -31, 3, 3);
+        } else {
+          // Flowing Cape
+          ctx.fillStyle = capeColor;
+          ctx.beginPath();
+          ctx.moveTo(0, -48);
+          ctx.lineTo(-22, -8 + Math.sin(sim.time * 4) * 3);
+          ctx.lineTo(-6, -12);
+          ctx.closePath();
+          ctx.fill();
 
-          for (let i = 1; i <= 11; i++) {
-            const pt = i * 0.085;
-            const px = shooter.x + pvx * pt + 0.5 * sim.wind * arrowDef.windFactor * pt * pt;
-            const py = shooter.y - 46 + pvy * pt + 0.5 * GRAVITY * pt * pt;
-            ctx.beginPath();
-            ctx.arc(px, py, Math.max(2, 4.4 - i * 0.2), 0, Math.PI * 2);
-            ctx.fillStyle = arrowDef.color;
-            ctx.globalAlpha = Math.max(0.15, 0.9 - i * 0.065);
-            ctx.fill();
+          // Black stick figure body
+          ctx.strokeStyle = flash ? '#FFFFFF' : '#09070B';
+          ctx.lineWidth = 5;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(0, -24); ctx.lineTo(-10, 0);
+          ctx.moveTo(0, -24); ctx.lineTo(10, 0);
+          ctx.moveTo(0, -24); ctx.lineTo(0, -52);
+          ctx.stroke();
+
+          // Head
+          ctx.fillStyle = flash ? '#FFFFFF' : '#09070B';
+          ctx.beginPath();
+          ctx.arc(0, -61, 10, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Colored Mage Pointed Hat
+          ctx.fillStyle = hatColor;
+          ctx.beginPath();
+          ctx.moveTo(-16, -66);
+          ctx.lineTo(16, -66);
+          ctx.lineTo(0, -90);
+          ctx.closePath();
+          ctx.fill();
+
+          // Shield Bearer front tower shield
+          if (isShield) {
+            ctx.fillStyle = '#64748B';
+            ctx.fillRect(-20, -52, 8, 30);
+            ctx.strokeStyle = '#E2E8F0';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(-20, -52, 8, 30);
           }
-          ctx.globalAlpha = 1;
-        }
-      }
 
-      // Draw active arrows + trails
-      sim.arrows.forEach((a) => {
-        const def = ARROW_MAP[a.type];
-        if (a.trail.length > 1) {
-          ctx.strokeStyle = def.trailColor;
+          // Bow arm
+          ctx.save();
+          ctx.translate(0, -46);
+          ctx.rotate(angle);
+          ctx.strokeStyle = '#D6B98C';
           ctx.lineWidth = 3;
           ctx.beginPath();
-          a.trail.forEach((p, idx) => {
-            if (idx === 0) ctx.moveTo(p.x, p.y);
-            else ctx.lineTo(p.x, p.y);
-          });
+          ctx.arc(14, 0, 16, -1.25, 1.25);
           ctx.stroke();
+          ctx.strokeStyle = '#F4ECE4';
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(19, -15);
+          ctx.lineTo(12, 0);
+          ctx.lineTo(19, 15);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Stuck arrows
+        stuck.forEach((sa) => {
+          ctx.save();
+          ctx.translate(sa.ox / scale, sa.oy / scale);
+          ctx.rotate(sa.angle);
+          ctx.strokeStyle = sa.color;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(-16, 0);
+          ctx.lineTo(4, 0);
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        // Overhead health bar
+        const pct = Math.max(0, hp / Math.max(1, maxHp));
+        ctx.fillStyle = 'rgba(0,0,0,0.55)';
+        ctx.fillRect(-24, isBat ? -56 : -104, 48, 6);
+        ctx.fillStyle = pct > 0.5 ? '#22C55E' : pct > 0.25 ? '#F59E0B' : '#EF4444';
+        ctx.fillRect(-24, isBat ? -56 : -104, 48 * pct, 6);
+        ctx.restore();
+      };
+
+      drawMageFigure(CONFIG.playerX, CONFIG.playerPlatY, sim.playerAngle, g.hat.color, g.robe.color, sim.playerHp, sim.playerMaxHp, 1, sim.playerHitFlash > 0, false, false, sim.playerStuck);
+      sim.enemies.forEach((e) => {
+        drawMageFigure(e.x, e.y, e.drawAngle, e.hatColor, e.capeColor, e.hp, e.maxHp, e.kind === 'boss' ? 1.45 : 1, e.hitFlash > 0, e.kind === 'shield', e.kind === 'bat', e.stuckArrows);
+      });
+
+      // Short dotted trajectory preview while dragging
+      if (sim.screen === 'playing' && sim.dragging) {
+        const len = Math.min(Math.hypot(sim.dragVec.dx, sim.dragVec.dy), CONFIG.maxPullPx);
+        const power = Math.max(0.2, len / CONFIG.maxPullPx);
+        const ang = Math.atan2(-sim.dragVec.dy, -sim.dragVec.dx);
+        const speed = (CONFIG.minSpeed + power * (CONFIG.maxSpeed - CONFIG.minSpeed)) * g.speedMult;
+        const pvx = Math.cos(ang) * speed;
+        const pvy = Math.sin(ang) * speed;
+        const col = sim.activeSpell === 'none' ? '#D6B98C' : CONFIG.spells[sim.activeSpell].color;
+
+        for (let i = 1; i <= CONFIG.previewDots; i++) {
+          const t = i * CONFIG.previewStepSec;
+          const px = CONFIG.playerX + pvx * t;
+          const py = CONFIG.playerPlatY - 46 + pvy * t + 0.5 * CONFIG.gravity * t * t;
+          ctx.beginPath();
+          ctx.arc(px, py, Math.max(2, 4.5 - i * 0.28), 0, Math.PI * 2);
+          ctx.fillStyle = col;
+          ctx.globalAlpha = Math.max(0.15, 0.9 - i * 0.08);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      // Flying arrows & glowing spell trails
+      sim.arrows.forEach((a) => {
+        const col = a.spell === 'none' ? '#D6B98C' : CONFIG.spells[a.spell].color;
+        if (a.trail.length > 1) {
+          ctx.strokeStyle = col;
+          ctx.globalAlpha = 0.55;
+          ctx.lineWidth = a.spell === 'none' ? 2.5 : 4.5;
+          ctx.beginPath();
+          a.trail.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+          ctx.stroke();
+          ctx.globalAlpha = 1;
         }
         ctx.save();
         ctx.translate(a.x, a.y);
         ctx.rotate(Math.atan2(a.vy, a.vx));
-        ctx.strokeStyle = isDark ? '#F4ECE4' : '#3E1A26';
+        ctx.strokeStyle = '#F4ECE4';
         ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(-16, 0);
-        ctx.lineTo(14, 0);
-        ctx.stroke();
-        ctx.fillStyle = def.color;
-        ctx.beginPath();
-        ctx.moveTo(20, 0);
-        ctx.lineTo(10, -5);
-        ctx.lineTo(10, 5);
-        ctx.closePath();
-        ctx.fill();
+        ctx.beginPath(); ctx.moveTo(-16, 0); ctx.lineTo(14, 0); ctx.stroke();
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.moveTo(20, 0); ctx.lineTo(10, -5); ctx.lineTo(10, 5); ctx.closePath(); ctx.fill();
         ctx.restore();
       });
 
-      // Draw particles
+      // Homing Orbs
+      sim.orbs.forEach((o) => {
+        const og = ctx.createRadialGradient(o.x, o.y, 2, o.x, o.y, 20);
+        og.addColorStop(0, '#FFFFFF');
+        og.addColorStop(0.4, o.color);
+        og.addColorStop(1, 'transparent');
+        ctx.fillStyle = og;
+        ctx.beginPath(); ctx.arc(o.x, o.y, 20, 0, Math.PI * 2); ctx.fill();
+      });
+
+      // Storm chain lightning bolts
+      sim.bolts.forEach((b) => {
+        ctx.strokeStyle = '#FACC15';
+        ctx.globalAlpha = b.life * 4;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(b.x1, b.y1);
+        ctx.lineTo((b.x1 + b.x2) / 2, (b.y1 + b.y2) / 2 - 22);
+        ctx.lineTo(b.x2, b.y2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      });
+
+      // Ragdoll collapse pieces
+      sim.ragdolls.forEach((r) => {
+        ctx.save();
+        ctx.translate(r.x, r.y);
+        ctx.rotate(r.angle);
+        if (r.isHead) {
+          ctx.fillStyle = r.color;
+          ctx.beginPath(); ctx.arc(0, 0, r.len, 0, Math.PI * 2); ctx.fill();
+        } else {
+          ctx.strokeStyle = r.color;
+          ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.moveTo(-r.len / 2, 0); ctx.lineTo(r.len / 2, 0); ctx.stroke();
+        }
+        ctx.restore();
+      });
+
+      // Particles & Floating Damage Numbers
       sim.particles.forEach((pt) => {
         ctx.fillStyle = pt.color;
-        ctx.globalAlpha = Math.max(0, pt.life / 0.6);
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2); ctx.fill();
       });
       ctx.globalAlpha = 1;
 
-      // Floating damage / reward text
       sim.texts.forEach((tx) => {
         ctx.globalAlpha = Math.max(0, 1 - tx.life / tx.maxLife);
-        ctx.font = 'bold 14px monospace';
+        ctx.font = 'bold 16px monospace';
         ctx.textAlign = 'center';
         ctx.fillStyle = tx.color;
         ctx.fillText(tx.text, tx.x, tx.y);
@@ -1072,417 +1246,269 @@ export default function StickmanArcherGame() {
       ctx.globalAlpha = 1;
 
       ctx.restore();
+      ctx.restore();
     };
 
-    rafId = requestAnimationFrame(drawLoop);
-    return () => {
-      cancelAnimationFrame(rafId);
-      mo.disconnect();
-    };
-  }, [addPoints, getPlayerStats, startWave]);
+    rafId = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(rafId);
+  }, [buildWave, updateSave]);
 
-  // Pointer helpers mapped cleanly into canvas logical coords
-  const getCanvasPoint = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const rect = canvasRef.current!.getBoundingClientRect();
+  const toWorldPoint = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const r = canvasRef.current!.getBoundingClientRect();
     return {
-      x: ((e.clientX - rect.left) / rect.width) * CANVAS_W,
-      y: ((e.clientY - rect.top) / rect.height) * CANVAS_H,
+      x: ((e.clientX - r.left) / r.width) * CONFIG.worldW,
+      y: ((e.clientY - r.top) / r.height) * CONFIG.worldH,
     };
   };
 
-  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+  const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const sim = simRef.current;
-    if (!sim.running || shopOpen) return;
-    if (sim.mode === '2p' && sim.waitingTurnSwap) return;
-
-    const shooterId = sim.mode === 'ai' ? 'p1' : sim.turnOwner;
-    const shooter = sim.fighters.find((f) => f.id === shooterId);
-    const arrowDef = ARROW_MAP[save.loadout[activeSlot]];
-    if (!shooter || shooter.stamina < arrowDef.stamina) {
-      SoundEngine.error();
-      return;
-    }
-
+    if (sim.screen !== 'playing') return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    const pt = getCanvasPoint(e);
     sim.dragging = true;
-    sim.dragStart = pt;
-    shooter.isDrawing = true;
-    sim.dragVec = shooter.facing === 1 ? { dx: -75, dy: 45 } : { dx: 75, dy: 45 };
+    sim.dragStart = toWorldPoint(e);
+    sim.dragVec = { dx: -95, dy: 52 };
   };
 
-  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+  const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const sim = simRef.current;
     if (!sim.dragging) return;
-    const pt = getCanvasPoint(e);
-    const dx = pt.x - sim.dragStart.x;
-    const dy = pt.y - sim.dragStart.y;
+    const p = toWorldPoint(e);
+    const dx = p.x - sim.dragStart.x;
+    const dy = p.y - sim.dragStart.y;
     const len = Math.hypot(dx, dy);
-    if (len < 8) return;
-    const clamped = Math.min(len, MAX_PULL_PX);
-    sim.dragVec = { dx: (dx / len) * clamped, dy: (dy / len) * clamped };
-    const shooterId = sim.mode === 'ai' ? 'p1' : sim.turnOwner;
-    const shooter = sim.fighters.find((f) => f.id === shooterId);
-    if (shooter) shooter.drawAngle = Math.atan2(-sim.dragVec.dy, -sim.dragVec.dx);
+    if (len < 10) return;
+    const cl = Math.min(len, CONFIG.maxPullPx);
+    sim.dragVec = { dx: (dx / len) * cl, dy: (dy / len) * cl };
+    sim.playerAngle = Math.atan2(-sim.dragVec.dy, -sim.dragVec.dx);
   };
 
-  const handlePointerUp = () => {
+  const onPointerUp = () => {
     const sim = simRef.current;
     if (!sim.dragging) return;
     sim.dragging = false;
-
-    const shooterId = sim.mode === 'ai' ? 'p1' : sim.turnOwner;
-    const shooter = sim.fighters.find((f) => f.id === shooterId);
-    if (!shooter) return;
-    shooter.isDrawing = false;
-
-    const arrowId = save.loadout[activeSlot];
-    const arrowDef = ARROW_MAP[arrowId];
-    if (shooter.stamina < arrowDef.stamina) {
-      SoundEngine.error();
-      return;
-    }
-    shooter.stamina -= arrowDef.stamina;
-
-    const len = Math.min(Math.hypot(sim.dragVec.dx, sim.dragVec.dy), MAX_PULL_PX);
-    const power = Math.max(0.2, len / MAX_PULL_PX);
+    const g = getPlayerGear(saveRef.current);
+    const len = Math.min(Math.hypot(sim.dragVec.dx, sim.dragVec.dy), CONFIG.maxPullPx);
+    const power = Math.max(0.22, len / CONFIG.maxPullPx);
     const ang = Math.atan2(-sim.dragVec.dy, -sim.dragVec.dx);
-    const spd = (MIN_SPEED + power * (MAX_SPEED - MIN_SPEED)) * arrowDef.speedMult;
+    const sp = sim.activeSpell;
+    const speed = (CONFIG.minSpeed + power * (CONFIG.maxSpeed - CONFIG.minSpeed)) * g.speedMult;
+
+    let dmg = g.dmg;
+    if (sp === 'ember') { dmg *= CONFIG.spells.ember.dmgMult; sim.cdEmber = CONFIG.spells.ember.cooldown * g.cdMult; }
+    else if (sp === 'frost') { dmg *= CONFIG.spells.frost.dmgMult; sim.cdFrost = CONFIG.spells.frost.cooldown * g.cdMult; }
+    else if (sp === 'storm') { dmg *= CONFIG.spells.storm.dmgMult; sim.cdStorm = CONFIG.spells.storm.cooldown * g.cdMult; }
+    else if (sp === 'chainsaw') { dmg *= CONFIG.spells.chainsaw.dmgMult; sim.cdChainsaw = CONFIG.spells.chainsaw.cooldown * g.cdMult; }
+    else if (sp === 'hook') { dmg *= CONFIG.spells.hook.dmgMult; sim.cdHook = CONFIG.spells.hook.cooldown * g.cdMult; }
+    sim.activeSpell = 'none';
 
     SoundEngine.click();
     sim.arrows.push({
-      x: shooter.x,
-      y: shooter.y - 46,
-      vx: Math.cos(ang) * spd,
-      vy: Math.sin(ang) * spd,
-      type: arrowId,
-      owner: shooter.id,
-      baseDmg: shooter.baseDmg,
+      x: CONFIG.playerX,
+      y: CONFIG.playerPlatY - 46,
+      vx: Math.cos(ang) * speed,
+      vy: Math.sin(ang) * speed,
+      owner: 'player',
+      spell: sp,
+      dmg,
       life: 0,
       trail: [],
     });
-
-    if (sim.mode === '2p') {
-      sim.waitingTurnSwap = true;
-    }
   };
 
-  // Shop actions
-  const buyUpgrade = (key: keyof SaveState['upgrades'], baseCost: number) => {
-    const lvl = save.upgrades[key];
-    if (lvl >= 8) return;
-    const cost = getUpgradeCost(lvl, baseCost);
-    if (save.points < cost) {
-      SoundEngine.error();
-      return;
-    }
-    SoundEngine.chime();
-    setSave((prev) => ({
-      ...prev,
-      points: prev.points - cost,
-      upgrades: { ...prev.upgrades, [key]: prev.upgrades[key] + 1 },
-    }));
-  };
-
-  const unlockOrEquipArrow = (arrow: ArrowDef) => {
-    const unlocked = save.unlockedArrows.includes(arrow.id);
-    if (!unlocked) {
-      if (save.points < arrow.cost) {
+  const buyGear = (cat: 'bows' | 'hats' | 'robes', itemId: string, cost: number) => {
+    updateSave((prev) => {
+      const ownedKey = cat === 'bows' ? 'ownedBows' : cat === 'hats' ? 'ownedHats' : 'ownedRobes';
+      const equipKey = cat === 'bows' ? 'bowId' : cat === 'hats' ? 'hatId' : 'robeId';
+      if (prev[ownedKey].includes(itemId)) {
+        SoundEngine.click();
+        return { ...prev, [equipKey]: itemId };
+      }
+      if (prev.coins < cost) {
         SoundEngine.error();
-        return;
+        return prev;
       }
       SoundEngine.confettiPop();
-      setSave((prev) => ({
+      return {
         ...prev,
-        points: prev.points - arrow.cost,
-        unlockedArrows: [...prev.unlockedArrows, arrow.id],
-      }));
-      return;
-    }
-    SoundEngine.click();
-    setSave((prev) => {
-      if (prev.loadout.includes(arrow.id)) return prev;
-      const next: [ArrowId, ArrowId] = [...prev.loadout] as [ArrowId, ArrowId];
-      next[activeSlot] = arrow.id;
-      return { ...prev, loadout: next };
+        coins: prev.coins - cost,
+        [ownedKey]: [...prev[ownedKey], itemId],
+        [equipKey]: itemId,
+      };
     });
+  };
+
+  const nextWaveFromShop = () => {
+    const sim = simRef.current;
+    const g = getPlayerGear(saveRef.current);
+    sim.playerMaxHp = g.maxHp;
+    sim.playerHp = Math.min(g.maxHp, sim.playerHp + 20);
+    sim.screen = 'playing';
+    setScreen('playing');
   };
 
   return (
     <div
-      className="editorial-card rounded-3xl p-4 sm:p-6 space-y-4 select-none"
+      className="editorial-card rounded-3xl p-4 sm:p-5 space-y-3 select-none"
       style={{ background: 'var(--surface)', border: '1.5px solid var(--accent-strong)' }}
     >
-      {/* Top HUD Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Top Gameplay HUD */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono font-bold">
         <div className="flex items-center gap-2 flex-wrap">
-          <span
-            className="px-3 py-1 rounded-full font-mono text-xs font-bold"
-            style={{ background: 'var(--bg-main)', color: 'var(--accent-strong)', border: '1px solid var(--border-subtle)' }}
-          >
-            💰 {save.points} pts
+          <span className="px-3 py-1 rounded-full" style={{ background: 'var(--bg-main)', color: 'var(--text-main)' }}>
+            ❤️ {hud.hp}/{hud.maxHp}
           </span>
-          <span
-            className="px-3 py-1 rounded-full font-mono text-xs font-bold"
-            style={{ background: 'var(--bg-main)', color: 'var(--text-main)', border: '1px solid var(--border-subtle)' }}
-          >
-            {mode === 'ai' ? `Wave ${wave} · Kills ${kills}` : `Turn: ${turnOwner === 'p1' ? 'Yajat (P1)' : 'Nush (P2)'}`}
+          <span className="px-3 py-1 rounded-full" style={{ background: 'var(--bg-main)', color: 'var(--text-main)' }}>
+            Wave {hud.wave}
           </span>
-          <span
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-mono text-xs font-bold"
-            style={{ background: 'var(--bg-main)', color: 'var(--text-main)', border: '1px solid var(--border-subtle)' }}
-          >
-            <Wind className="w-3.5 h-3.5" style={{ color: 'var(--accent-strong)' }} />
-            <span>{wind === 0 ? 'Calm' : `${wind > 0 ? '→' : '←'} ${Math.abs(wind)}`}</span>
+          <span className="px-3 py-1 rounded-full" style={{ background: 'var(--bg-main)', color: 'var(--accent-strong)' }}>
+            🪙 {save.coins}
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setShopOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-mono text-xs font-bold cursor-pointer"
-            style={{ background: 'var(--accent-strong)', color: 'var(--bg-main)' }}
-          >
-            <ShoppingBag className="w-3.5 h-3.5" />
-            <span>Armory &amp; Arrows</span>
+        {/* Spells + Rapid-Fire + Pause */}
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <button onClick={() => selectSpell('ember')} className="px-2.5 py-1.5 rounded-xl flex items-center gap-1 cursor-pointer" style={{ background: hud.activeSpell === 'ember' ? '#F97316' : 'var(--bg-main)', color: hud.activeSpell === 'ember' ? '#fff' : '#F97316' }}>
+            <Flame className="w-3.5 h-3.5" />{hud.cdEmber > 0 ? `${hud.cdEmber.toFixed(0)}s` : 'Ember'}
           </button>
-          <button
-            onClick={() => startMatch(mode === 'ai' ? '2p' : 'ai')}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-mono text-xs font-bold cursor-pointer"
-            style={{ background: 'var(--bg-main)', color: 'var(--text-main)', border: '1px solid var(--border-subtle)' }}
-          >
-            {mode === 'ai' ? <Users className="w-3.5 h-3.5" /> : <Bot className="w-3.5 h-3.5" />}
-            <span>{mode === 'ai' ? '2P Duel' : 'AI Endless'}</span>
+          <button onClick={() => selectSpell('frost')} className="px-2.5 py-1.5 rounded-xl flex items-center gap-1 cursor-pointer" style={{ background: hud.activeSpell === 'frost' ? '#38BDF8' : 'var(--bg-main)', color: hud.activeSpell === 'frost' ? '#fff' : '#38BDF8' }}>
+            <Snowflake className="w-3.5 h-3.5" />{hud.cdFrost > 0 ? `${hud.cdFrost.toFixed(0)}s` : 'Frost'}
           </button>
-          {started && (
-            <button
-              onClick={() => startMatch(mode)}
-              className="p-2 rounded-full cursor-pointer"
-              style={{ background: 'var(--bg-main)', color: 'var(--text-main)', border: '1px solid var(--border-subtle)' }}
-              aria-label="Restart match"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
+          <button onClick={() => selectSpell('storm')} className="px-2.5 py-1.5 rounded-xl flex items-center gap-1 cursor-pointer" style={{ background: hud.activeSpell === 'storm' ? '#FACC15' : 'var(--bg-main)', color: hud.activeSpell === 'storm' ? '#111' : '#EAB308' }}>
+            <Zap className="w-3.5 h-3.5" />{hud.cdStorm > 0 ? `${hud.cdStorm.toFixed(0)}s` : 'Storm'}
+          </button>
+          <button onClick={() => selectSpell('chainsaw')} className="px-2.5 py-1.5 rounded-xl flex items-center gap-1 cursor-pointer" style={{ background: hud.activeSpell === 'chainsaw' ? '#F43F5E' : 'var(--bg-main)', color: hud.activeSpell === 'chainsaw' ? '#fff' : '#F43F5E' }}>
+            <Fan className="w-3.5 h-3.5" />{hud.cdChainsaw > 0 ? `${hud.cdChainsaw.toFixed(0)}s` : 'Saw'}
+          </button>
+          <button onClick={() => selectSpell('hook')} className="px-2.5 py-1.5 rounded-xl flex items-center gap-1 cursor-pointer" style={{ background: hud.activeSpell === 'hook' ? '#A78BFA' : 'var(--bg-main)', color: hud.activeSpell === 'hook' ? '#fff' : '#A78BFA' }}>
+            <Anchor className="w-3.5 h-3.5" />{hud.cdHook > 0 ? `${hud.cdHook.toFixed(0)}s` : 'Hook'}
+          </button>
+          <button onClick={triggerRapidFire} className="px-2.5 py-1.5 rounded-xl cursor-pointer" style={{ background: hud.rapidActive > 0 ? '#D6B98C' : 'var(--accent-strong)', color: 'var(--bg-main)' }}>
+            {hud.cdRapid > 0 ? `B: ${hud.cdRapid.toFixed(0)}s` : 'Rapid [B]'}
+          </button>
+          {screen === 'playing' || screen === 'paused' ? (
+            <button onClick={togglePause} className="p-2 rounded-xl cursor-pointer" style={{ background: 'var(--bg-main)', color: 'var(--text-main)' }} aria-label="Pause">
+              {screen === 'paused' ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
             </button>
-          )}
+          ) : null}
         </div>
       </div>
 
-      {/* Health & Stamina Bars + 2-Slot Arrow Loadout */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
-        {/* P1 Health + Stamina */}
+      {/* Boss Health Bar */}
+      {hud.bossMaxHp > 0 && screen === 'playing' && (
         <div className="space-y-1">
-          <div className="flex justify-between text-[10px] font-mono font-bold" style={{ color: 'var(--text-main)' }}>
-            <span>Yajat HP {hud.p1Hp}/{hud.p1MaxHp}</span>
-            <span>Stamina {hud.p1Stam}</span>
+          <div className="flex justify-between font-mono text-[10px] font-bold text-[#D6B98C]">
+            <span>👑 WAVE {hud.wave} BOSS</span>
+            <span>{hud.bossHp} / {hud.bossMaxHp}</span>
           </div>
-          <div className="h-2.5 rounded-full overflow-hidden bg-black/25">
-            <div className="h-full bg-emerald-500 transition-[width] duration-100" style={{ width: `${(hud.p1Hp / Math.max(1, hud.p1MaxHp)) * 100}%` }} />
-          </div>
-          <div className="h-1.5 rounded-full overflow-hidden bg-black/20">
-            <div className="h-full transition-[width] duration-75" style={{ width: `${(hud.p1Stam / Math.max(1, hud.p1MaxStam)) * 100}%`, background: 'var(--accent-strong)' }} />
+          <div className="h-2.5 rounded-full bg-black/40 overflow-hidden">
+            <div className="h-full bg-rose-500 transition-[width] duration-100" style={{ width: `${(hud.bossHp / hud.bossMaxHp) * 100}%` }} />
           </div>
         </div>
+      )}
 
-        {/* 2-Slot Equipped Arrow Switcher */}
-        <div className="flex items-center justify-center gap-2">
-          {([0, 1] as const).map((slot) => {
-            const def = ARROW_MAP[save.loadout[slot]];
-            const active = activeSlot === slot;
-            return (
-              <button
-                key={slot}
-                onClick={() => { SoundEngine.click(); setActiveSlot(slot); }}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-mono text-xs font-bold cursor-pointer"
-                style={{
-                  background: active ? 'var(--accent-strong)' : 'var(--bg-main)',
-                  color: active ? 'var(--bg-main)' : 'var(--text-main)',
-                  border: `1.5px solid ${active ? 'var(--accent-strong)' : 'var(--border-subtle)'}`,
-                }}
-              >
-                <span>{def.emoji}</span>
-                <span>{def.name}</span>
-                <span className="opacity-65 text-[10px]">[{slot + 1}]</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* P2 / Enemy Health */}
-        <div className="space-y-1">
-          <div className="flex justify-between text-[10px] font-mono font-bold" style={{ color: 'var(--text-main)' }}>
-            <span>{mode === '2p' ? 'Nush HP' : 'Rival HP'} {hud.p2Hp}/{hud.p2MaxHp}</span>
-            <span>{mode === 'ai' ? `Best W${save.bestWave}` : `Stam ${hud.p2Stam}`}</span>
-          </div>
-          <div className="h-2.5 rounded-full overflow-hidden bg-black/25">
-            <div className="h-full bg-rose-500 transition-[width] duration-100" style={{ width: `${(hud.p2Hp / Math.max(1, hud.p2MaxHp)) * 100}%` }} />
-          </div>
-        </div>
-      </div>
-
-      {/* Main Canvas Stage */}
+      {/* Main Responsive Landscape Canvas */}
       <div className="relative rounded-2xl overflow-hidden border" style={{ borderColor: 'var(--accent-strong)' }}>
         <canvas
           ref={canvasRef}
-          width={CANVAS_W}
-          height={CANVAS_H}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
+          width={CONFIG.worldW}
+          height={CONFIG.worldH}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
           className="w-full h-auto block cursor-crosshair touch-none"
         />
 
-        {/* Start / Game Over Overlay */}
-        {(!started || gameOver) && (
-          <div
-            className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center gap-4 backdrop-blur-sm"
-            style={{ background: 'rgba(33, 23, 19, 0.78)', color: '#F4ECE4' }}
-          >
-            <h3 className="font-caveat text-5xl sm:text-6xl font-bold">
-              {gameOver ? winnerLabel : 'Stickman Archer Duel'}
-            </h3>
-            <p className="font-mono text-xs text-[#D6B98C] max-w-md">
-              Pull backward anywhere on the arena to aim &amp; arc with gravity + wind. Shoot 🍎 to heal &amp; rare 🍜 2 AM Cheese Maggi for HP + full stamina!
-            </p>
-            <div className="flex flex-wrap items-center justify-center gap-3">
-              <button
-                onClick={() => startMatch('ai')}
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-full font-mono text-xs font-bold cursor-pointer"
-                style={{ background: '#D6B98C', color: '#211713' }}
-              >
-                <Bot className="w-4 h-4" />
-                <span>Play Endless AI</span>
+        <AnimatePresence>
+          {screen === 'title' && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center gap-4 bg-black/65 text-[#F4ECE4]">
+              <h3 className="font-caveat text-5xl sm:text-6xl font-bold">Twilight Mage Archer</h3>
+              <p className="font-mono text-xs text-[#D6B98C] max-w-md">
+                Drag backward to aim &amp; release to fire. Headshots deal 2.5× crit + slow motion! Cast Ember, Frost, Storm &amp; Rapid-Fire [B].
+              </p>
+              <button onClick={startNewGame} className="px-7 py-3 rounded-full font-mono text-xs font-bold cursor-pointer" style={{ background: '#D6B98C', color: '#211713' }}>
+                ▶ Start Wave 1 (Best: {save.bestWave})
               </button>
-              <button
-                onClick={() => startMatch('2p')}
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-full font-mono text-xs font-bold border border-[#D6B98C] text-[#F4ECE4] cursor-pointer"
-              >
-                <Users className="w-4 h-4" />
-                <span>2-Player Duel</span>
+            </motion.div>
+          )}
+
+          {screen === 'paused' && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/70 text-[#F4ECE4]">
+              <h3 className="font-caveat text-5xl font-bold">Paused</h3>
+              <button onClick={togglePause} className="px-6 py-2.5 rounded-full font-mono text-xs font-bold cursor-pointer" style={{ background: '#D6B98C', color: '#211713' }}>
+                Resume
               </button>
-            </div>
-          </div>
-        )}
-      </div>
+            </motion.div>
+          )}
 
-      <p className="text-[11px] font-mono text-center" style={{ color: 'var(--text-muted)' }}>
-        Tip: Drag backward from anywhere to draw · Keys <strong style={{ color: 'var(--text-main)' }}>1 / 2</strong> swap your 2 equipped arrows · Shoot 🍎 (+30 HP) or 🍜 (+55 HP &amp; full stamina)
-      </p>
+          {screen === 'gameover' && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/75 text-[#F4ECE4]">
+              <h3 className="font-caveat text-5xl sm:text-6xl font-bold">Game Over</h3>
+              <p className="font-mono text-xs text-[#D6B98C]">
+                Reached Wave {hud.wave} · Kills {hud.kills} · Best Wave {save.bestWave}
+              </p>
+              <button onClick={startNewGame} className="inline-flex items-center gap-2 px-6 py-3 rounded-full font-mono text-xs font-bold cursor-pointer" style={{ background: '#D6B98C', color: '#211713' }}>
+                <RotateCcw className="w-4 h-4" /> Restart
+              </button>
+            </motion.div>
+          )}
 
-      {/* Armory & Upgrades Modal */}
-      <AnimatePresence>
-        {shopOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setShopOpen(false)}
-            className="fixed inset-0 z-[99999] bg-black/75 backdrop-blur-md flex items-center justify-center p-4"
-          >
-            <motion.div
-              initial={{ scale: 0.94, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.94, opacity: 0 }}
-              onClick={(e) => e.stopPropagation()}
-              className="rounded-3xl p-6 max-w-2xl w-full max-h-[85vh] overflow-y-auto space-y-6"
-              style={{
-                background: 'var(--bg-main)',
-                border: '2px solid var(--accent-strong)',
-                color: 'var(--text-main)',
-              }}
-            >
-              <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: 'var(--border-subtle)' }}>
-                <div>
-                  <h3 className="font-caveat text-4xl font-bold leading-none">Armory &amp; Upgrades</h3>
-                  <p className="font-mono text-xs mt-1" style={{ color: 'var(--accent-strong)' }}>
-                    Balance: {save.points} pts · Equip 2 arrows for Slot [{activeSlot + 1}]
-                  </p>
+          {screen === 'shop' && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-[#1B120F]/92 p-4 sm:p-6 overflow-y-auto text-[#F4ECE4] flex flex-col gap-4">
+              <div className="flex items-center justify-between border-b border-[#D6B98C]/25 pb-2">
+                <div className="flex items-center gap-2">
+                  <ShoppingBag className="w-5 h-5 text-[#D6B98C]" />
+                  <h3 className="font-caveat text-3xl sm:text-4xl font-bold">Wave Cleared! Armory · {save.coins}🪙</h3>
                 </div>
-                <button
-                  onClick={() => setShopOpen(false)}
-                  className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer"
-                  style={{ background: 'var(--surface)', color: 'var(--text-main)' }}
-                >
-                  <X className="w-4 h-4" />
+                <button onClick={nextWaveFromShop} className="px-5 py-2 rounded-full font-mono text-xs font-bold cursor-pointer" style={{ background: '#D6B98C', color: '#211713' }}>
+                  Next Wave ({hud.wave}) →
                 </button>
               </div>
-
-              {/* Arrow Unlocks & Loadout */}
-              <div className="space-y-2">
-                <h4 className="font-mono text-xs font-bold uppercase tracking-widest" style={{ color: 'var(--text-muted)' }}>
-                  Arrows (Buy &amp; Equip into Active Slot {activeSlot + 1})
-                </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {ARROWS.map((a) => {
-                    const unlocked = save.unlockedArrows.includes(a.id);
-                    const equippedSlot = save.loadout.indexOf(a.id);
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs font-mono">
+                <div className="space-y-1.5">
+                  <p className="text-[#D6B98C] uppercase tracking-widest">Bows (DMG &amp; Speed)</p>
+                  {CONFIG.gear.bows.map((b) => {
+                    const owned = save.ownedBows.includes(b.id);
+                    const eq = save.bowId === b.id;
                     return (
-                      <button
-                        key={a.id}
-                        onClick={() => unlockOrEquipArrow(a)}
-                        className="p-3 rounded-2xl text-left flex items-center justify-between gap-2 cursor-pointer"
-                        style={{
-                          background: equippedSlot >= 0 ? 'var(--accent-strong)' : 'var(--surface)',
-                          color: equippedSlot >= 0 ? 'var(--bg-main)' : 'var(--text-main)',
-                          border: '1px solid var(--border-subtle)',
-                        }}
-                      >
-                        <div>
-                          <p className="font-mono text-xs font-bold">
-                            {a.emoji} {a.name}
-                          </p>
-                          <p className="text-[11px] opacity-80">{a.desc}</p>
-                        </div>
-                        <span className="font-mono text-[10px] font-bold shrink-0 px-2 py-1 rounded-full bg-black/15">
-                          {equippedSlot >= 0 ? `Slot ${equippedSlot + 1}` : unlocked ? 'Equip' : `${a.cost} pts`}
-                        </span>
+                      <button key={b.id} onClick={() => buyGear('bows', b.id, b.cost)} className="w-full p-2.5 rounded-xl flex justify-between cursor-pointer" style={{ background: eq ? '#D6B98C' : '#2E1E18', color: eq ? '#211713' : '#F4ECE4' }}>
+                        <span>{b.name} (+{b.dmgBonus})</span>
+                        <span>{eq ? 'On' : owned ? 'Equip' : `${b.cost}🪙`}</span>
                       </button>
                     );
                   })}
                 </div>
-              </div>
-
-              {/* Stat Upgrades */}
-              <div className="space-y-2">
-                <h4 className="font-mono text-xs font-bold uppercase tracking-widest" style={{ color: 'var(--text-muted)' }}>
-                  Stat Upgrades
-                </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {[
-                    { key: 'damage' as const, label: 'Arrow Damage', base: 80, icon: <Flame className="w-4 h-4" /> },
-                    { key: 'armor' as const, label: 'Armour', base: 90, icon: <Shield className="w-4 h-4" /> },
-                    { key: 'health' as const, label: 'Max Health', base: 85, icon: <Heart className="w-4 h-4" /> },
-                    { key: 'stamina' as const, label: 'Stamina Regen', base: 75, icon: <Zap className="w-4 h-4" /> },
-                  ].map((up) => {
-                    const lvl = save.upgrades[up.key];
-                    const cost = getUpgradeCost(lvl, up.base);
+                <div className="space-y-1.5">
+                  <p className="text-[#D6B98C] uppercase tracking-widest">Hats (Max Health)</p>
+                  {CONFIG.gear.hats.map((h) => {
+                    const owned = save.ownedHats.includes(h.id);
+                    const eq = save.hatId === h.id;
                     return (
-                      <button
-                        key={up.key}
-                        onClick={() => buyUpgrade(up.key, up.base)}
-                        disabled={lvl >= 8}
-                        className="p-3 rounded-2xl flex items-center justify-between cursor-pointer disabled:opacity-50"
-                        style={{
-                          background: 'var(--surface)',
-                          color: 'var(--text-main)',
-                          border: '1px solid var(--border-subtle)',
-                        }}
-                      >
-                        <div className="flex items-center gap-2 font-mono text-xs font-bold">
-                          <span style={{ color: 'var(--accent-strong)' }}>{up.icon}</span>
-                          <span>{up.label} · Lv.{lvl}</span>
-                        </div>
-                        <span className="font-mono text-[10px] font-bold px-2 py-1 rounded-full" style={{ background: 'var(--bg-main)', color: 'var(--accent-strong)' }}>
-                          {lvl >= 8 ? 'MAX' : `${cost} pts`}
-                        </span>
+                      <button key={h.id} onClick={() => buyGear('hats', h.id, h.cost)} className="w-full p-2.5 rounded-xl flex justify-between cursor-pointer" style={{ background: eq ? '#D6B98C' : '#2E1E18', color: eq ? '#211713' : '#F4ECE4' }}>
+                        <span>{h.name} (+{h.hpBonus})</span>
+                        <span>{eq ? 'On' : owned ? 'Equip' : `${h.cost}🪙`}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="space-y-1.5">
+                  <p className="text-[#D6B98C] uppercase tracking-widest">Robes (Cooldowns)</p>
+                  {CONFIG.gear.robes.map((r) => {
+                    const owned = save.ownedRobes.includes(r.id);
+                    const eq = save.robeId === r.id;
+                    return (
+                      <button key={r.id} onClick={() => buyGear('robes', r.id, r.cost)} className="w-full p-2.5 rounded-xl flex justify-between cursor-pointer" style={{ background: eq ? '#D6B98C' : '#2E1E18', color: eq ? '#211713' : '#F4ECE4' }}>
+                        <span>{r.name} (-{Math.round(r.cdReduction * 100)}%)</span>
+                        <span>{eq ? 'On' : owned ? 'Equip' : `${r.cost}🪙`}</span>
                       </button>
                     );
                   })}
                 </div>
               </div>
             </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          )}
+        </AnimatePresence>
+      </div>
     </div>
   );
 }
