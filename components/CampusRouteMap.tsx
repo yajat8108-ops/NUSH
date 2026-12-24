@@ -187,19 +187,19 @@ export default function CampusRouteMap() {
 
       L.control.zoom({ position: 'bottomright' }).addTo(map);
 
-      // CartoDB Voyager Clean Romantic Tiles
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+      // Keyless OpenStreetMap Tiles (no API key required)
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
-        subdomains: 'abcd',
+        attribution: '&copy; OpenStreetMap contributors',
       }).addTo(map);
 
       leafletMapRef.current = map;
 
       // Draw Exact Road-Snapped Polyline Route
       const routePolyline = L.polyline(ROAD_SNAPPED_PATH, {
-        color: '#FF5C8E',
+        color: '#C77D91',
         weight: 5,
-        opacity: 0.9,
+        opacity: 0.95,
         dashArray: '8, 8',
       }).addTo(map);
       polylineRef.current = routePolyline;
