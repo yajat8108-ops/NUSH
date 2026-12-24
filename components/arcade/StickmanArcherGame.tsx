@@ -503,9 +503,13 @@ export default function StickmanArcherGame() {
     rapidFireTick: 0,
 
     // Input & camera
+    moveLeft: false,
+    moveRight: false,
+    walkPhase: 0,
     dragging: false,
     dragStart: { x: 0, y: 0 },
     dragVec: { dx: -105, dy: 52 },
+    targetAngle: -0.38,
     camX: 0,
     camTargetX: 0,
     shake: 0,
@@ -848,24 +852,46 @@ export default function StickmanArcherGame() {
     });
   };
 
-  // Keyboard shortcuts
+  // Keyboard shortcuts (including smooth A/D & ArrowLeft/ArrowRight walking + Space/W jump!)
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
+    const onKeyDown = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
-      if (k === 'b') triggerRapidFire();
-      else if (k === ' ') {
+      if (k === 'a' || k === 'arrowleft') {
+        e.preventDefault();
+        simRef.current.moveLeft = true;
+      } else if (k === 'd' || k === 'arrowright') {
+        e.preventDefault();
+        simRef.current.moveRight = true;
+      } else if (k === 'w' || k === 'arrowup' || k === ' ') {
         e.preventDefault();
         jumpPlayer();
-      } else if (k === '1') selectSpell('ember');
+      } else if (k === 'b') triggerRapidFire();
+      else if (k === '1') selectSpell('ember');
       else if (k === '2') selectSpell('frost');
       else if (k === '3') selectSpell('storm');
       else if (k === '4') selectSpell('chainsaw');
       else if (k === '5') selectSpell('hook');
+      else if (k === 'f') toggleFullscreen();
       else if (k === 'p' || k === 'escape') togglePause();
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [triggerRapidFire, jumpPlayer, selectSpell, togglePause]);
+    const onKeyUp = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase();
+      if (k === 'a' || k === 'arrowleft') simRef.current.moveLeft = false;
+      else if (k === 'd' || k === 'arrowright') simRef.current.moveRight = false;
+    };
+    const onBlur = () => {
+      simRef.current.moveLeft = false;
+      simRef.current.moveRight = false;
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, [triggerRapidFire, jumpPlayer, selectSpell, togglePause, toggleFullscreen]);
 
   // ── Main 60 FPS Delta-Time Simulation & Render Loop ──────────────────────
   useEffect(() => {
@@ -1149,15 +1175,39 @@ export default function StickmanArcherGame() {
 
         if (sim.waveBannerTimer > 0) sim.waveBannerTimer = Math.max(0, sim.waveBannerTimer - rawDt);
 
-        // Player sliding, gravity & falling off tower!
+        // Smooth bow angle interpolation
+        sim.playerAngle += (sim.targetAngle - sim.playerAngle) * (1 - Math.exp(-22 * rawDt));
+
+        // Player walking, air control, sliding, gravity & forgiving edge recovery!
         const pPlat = sim.platforms[0];
         if (!sim.playerFalling) {
+          const moveInput = (sim.moveRight ? 1 : 0) - (sim.moveLeft ? 1 : 0);
+          const walkSpeed = 240;
+          if (moveInput !== 0) {
+            const accel = sim.playerGrounded ? 1350 : 720;
+            sim.playerVx += moveInput * accel * dt;
+            // Clamp voluntary walk velocity while allowing stronger knockback impulses
+            if (Math.abs(sim.playerVx) > walkSpeed && Math.sign(sim.playerVx) === moveInput) {
+              sim.playerVx += (moveInput * walkSpeed - sim.playerVx) * (1 - Math.exp(-8 * dt));
+            }
+            sim.walkPhase += dt * 13;
+          } else {
+            sim.walkPhase *= Math.pow(0.05, dt);
+          }
+
           sim.playerX += sim.playerVx * dt;
           if (sim.playerGrounded) {
-            if (Math.abs(sim.playerVx) < 4) sim.playerVx = 0;
-            else sim.playerVx -= Math.sign(sim.playerVx) * CONFIG.slideFriction * dt;
+            if (moveInput === 0) {
+              const damping = 1 - Math.exp(-9.5 * dt);
+              sim.playerVx *= 1 - damping;
+              if (Math.abs(sim.playerVx) < 3) sim.playerVx = 0;
+            }
+            // Soft ledge safety when casually walking near the edge (still knocked off by big hits!)
+            if (pPlat && moveInput !== 0 && Math.abs(sim.playerVx) <= walkSpeed + 25) {
+              sim.playerX = Math.max(pPlat.x + 12, Math.min(pPlat.x + pPlat.w - 12, sim.playerX));
+            }
             // Small dust puff when sliding hard
-            if (Math.abs(sim.playerVx) > 120 && Math.random() < 0.45) {
+            if (Math.abs(sim.playerVx) > 135 && Math.random() < 0.42) {
               sim.particles.push({
                 x: sim.playerX,
                 y: sim.playerY,
@@ -1930,7 +1980,8 @@ export default function StickmanArcherGame() {
             ctx.fill();
           }
 
-          // Articulated legs (thigh + knee + calf + boot stance!)
+          // Articulated legs (thigh + knee + calf + boot stance with smooth walk stride!)
+          const stride = isPlayer ? Math.sin(sim.walkPhase) * Math.min(1, Math.abs(vxTilt) / 140) * 7 : 0;
           const limbColor = flash ? '#FFFFFF' : slowed ? '#38BDF8' : isPlayer ? '#E4E4E7' : '#F4F4F5';
           ctx.lineCap = 'round';
           ctx.lineJoin = 'round';
@@ -1939,20 +1990,20 @@ export default function StickmanArcherGame() {
           // Back leg
           ctx.beginPath();
           ctx.moveTo(-2, -25);
-          ctx.lineTo(-10, -13);
-          ctx.lineTo(-13, -2);
+          ctx.lineTo(-10 - stride * 0.5, -13);
+          ctx.lineTo(-13 - stride, -2);
           ctx.stroke();
           // Front leg
           ctx.beginPath();
           ctx.moveTo(2, -25);
-          ctx.lineTo(10, -12);
-          ctx.lineTo(13, -2);
+          ctx.lineTo(10 + stride * 0.5, -12);
+          ctx.lineTo(13 + stride, -2);
           ctx.stroke();
           // Boots
           ctx.fillStyle = '#18181B';
           ctx.beginPath();
-          ctx.roundRect(-17, -4, 9, 5, 2);
-          ctx.roundRect(9, -4, 9, 5, 2);
+          ctx.roundRect(-17 - stride, -4, 9, 5, 2);
+          ctx.roundRect(9 + stride, -4, 9, 5, 2);
           ctx.fill();
 
           // Tapered shaded torso with subtle belt
@@ -2383,7 +2434,7 @@ export default function StickmanArcherGame() {
     if (len < 10) return;
     const cl = Math.min(len, CONFIG.maxPullPx);
     sim.dragVec = { dx: (dx / len) * cl, dy: (dy / len) * cl };
-    sim.playerAngle = Math.atan2(-sim.dragVec.dy, -sim.dragVec.dx);
+    sim.targetAngle = Math.atan2(-sim.dragVec.dy, -sim.dragVec.dx);
   };
 
   const onPointerUp = () => {
@@ -2563,6 +2614,37 @@ export default function StickmanArcherGame() {
               : 'w-full h-auto block cursor-crosshair touch-none'
           }
         />
+
+        {/* On-canvas Touch / Mouse Walk & Jump Controls */}
+        {screen === 'playing' && (
+          <div className="absolute bottom-3 left-3 flex items-center gap-1.5 z-10">
+            <button
+              onPointerDown={(e) => { e.stopPropagation(); simRef.current.moveLeft = true; }}
+              onPointerUp={(e) => { e.stopPropagation(); simRef.current.moveLeft = false; }}
+              onPointerLeave={() => { simRef.current.moveLeft = false; }}
+              className="w-10 h-10 rounded-xl bg-black/55 border border-white/25 text-white font-mono text-sm font-black active:scale-95 active:bg-white/25 cursor-pointer"
+              aria-label="Walk Left"
+            >
+              ◀
+            </button>
+            <button
+              onPointerDown={(e) => { e.stopPropagation(); simRef.current.moveRight = true; }}
+              onPointerUp={(e) => { e.stopPropagation(); simRef.current.moveRight = false; }}
+              onPointerLeave={() => { simRef.current.moveRight = false; }}
+              className="w-10 h-10 rounded-xl bg-black/55 border border-white/25 text-white font-mono text-sm font-black active:scale-95 active:bg-white/25 cursor-pointer"
+              aria-label="Walk Right"
+            >
+              ▶
+            </button>
+            <button
+              onPointerDown={(e) => { e.stopPropagation(); jumpPlayer(); }}
+              className="px-3 h-10 rounded-xl bg-sky-600/80 border border-sky-300/40 text-white font-mono text-[11px] font-black active:scale-95 cursor-pointer"
+              aria-label="Jump"
+            >
+              JUMP
+            </button>
+          </div>
+        )}
 
         {/* Floating Wave Banner (non-blocking, NO menu popup between waves!) */}
         <AnimatePresence>
