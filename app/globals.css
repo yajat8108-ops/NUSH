@@ -403,6 +403,74 @@ main h2.font-caveat {
   border-top: 1px solid var(--border-subtle) !important;
 }
 
+/* Light Theme — Blush Romance Depth & Crisp Contrast Overhaul */
+[data-theme='light'] .editorial-card {
+  background: rgba(255, 250, 250, 0.92);
+  border: 1px solid rgba(199, 125, 145, 0.36);
+  box-shadow: 0 18px 42px -12px rgba(166, 72, 102, 0.18),
+              0 0 0 1px rgba(255, 255, 255, 0.6) inset;
+}
+
+[data-theme='light'] .editorial-card:hover {
+  border-color: #C77D91;
+  box-shadow: 0 24px 52px -12px rgba(166, 72, 102, 0.28),
+              0 0 28px rgba(199, 125, 145, 0.26);
+}
+
+[data-theme='light'] .global-glow-orb-primary {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(199, 70, 110, 0.30) 0%,
+    rgba(220, 130, 156, 0.24) 38%,
+    rgba(244, 213, 220, 0.22) 60%,
+    transparent 78%
+  );
+}
+
+[data-theme='light'] .global-glow-orb-secondary {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(182, 54, 94, 0.24) 0%,
+    rgba(244, 213, 220, 0.22) 48%,
+    transparent 76%
+  );
+}
+
+/* Harmonize remaining legacy text & dark containers in Light Mode */
+[data-theme='light'] main [class*='bg-black/40'],
+[data-theme='light'] main [class*='bg-black/30'],
+[data-theme='light'] main [class*='bg-white/5'],
+[data-theme='light'] main [class*='bg-white/10'] {
+  background-color: rgba(244, 213, 220, 0.55) !important;
+  border-color: rgba(199, 125, 145, 0.32) !important;
+  color: #4A2430 !important;
+}
+
+[data-theme='light'] main .text-zinc-300,
+[data-theme='light'] main .text-zinc-400,
+[data-theme='light'] main .text-gray-300,
+[data-theme='light'] main .text-gray-400 {
+  color: #7C4B5A !important;
+}
+
+[data-theme='light'] .anniversary-section h2,
+[data-theme='light'] .anniversary-section h3.font-caveat,
+[data-theme='light'] main h1.font-caveat,
+[data-theme='light'] main h2.font-caveat {
+  color: #4A2430;
+  text-shadow: 0 0 26px rgba(199, 70, 110, 0.22);
+}
+
+[data-theme='light'] .letter,
+[data-theme='light'] .photo-card,
+[data-theme='light'] .gift-card,
+[data-theme='light'] .day-chip {
+  background: rgba(255, 250, 250, 0.94);
+  border-color: rgba(199, 125, 145, 0.32);
+  color: #4A2430;
+  box-shadow: 0 18px 40px -10px rgba(166, 72, 102, 0.16);
+}
+
 /* Smooth theme-harmonized surfaces for cards that used legacy hardcoded dark purple/blue hexes */
 [data-theme='dark'] main [class*='from-[#1c182b]'],
 [data-theme='dark'] main [class*='from-[#251733]'],

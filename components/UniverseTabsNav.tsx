@@ -269,8 +269,8 @@ export default function UniverseTabsNav() {
 
       {/* TIER 2: MAIN NAVIGATION BAR */}
       <div className="w-full" style={{ background: 'var(--bg-main)' }}>
-        <div className="max-w-7xl mx-auto px-3 sm:px-6">
-          <div className="flex items-center justify-between h-14 sm:h-16 gap-3">
+        <div className="max-w-7xl mx-auto px-3 sm:px-5">
+          <div className="flex items-center justify-between h-14 sm:h-16 gap-2">
             
             {/* 1. LEFT: Sleek Brand Logo */}
             <div
@@ -317,14 +317,14 @@ export default function UniverseTabsNav() {
             </div>
 
             {/* 2. CENTER: Single-Line Tabs Navigation (Desktop) */}
-            <nav className="hidden lg:flex items-center justify-center gap-1 flex-nowrap">
+            <nav className="hidden lg:flex items-center justify-center gap-0.5 flex-nowrap">
               {TABS.map((tab) => {
                 const isActive = activeTab === tab.id;
                 return (
                   <button
                     key={tab.id}
                     onClick={() => handleSelectTab(tab.id)}
-                    className="relative px-3 py-2 rounded-xl font-mono text-xs font-bold tracking-wide uppercase whitespace-nowrap transition-colors duration-200 cursor-pointer flex items-center gap-1.5"
+                    className="relative px-2.5 py-2 rounded-xl font-mono text-[11px] font-bold tracking-wide uppercase whitespace-nowrap transition-colors duration-200 cursor-pointer flex items-center gap-1.5"
                     style={{
                       color: isActive ? 'var(--bg-main)' : 'var(--text-muted)',
                     }}
