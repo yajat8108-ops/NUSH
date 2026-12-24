@@ -301,6 +301,7 @@ interface Arrow {
   dmg: number;
   life: number;
   trail: { x: number; y: number }[];
+  carriedPickup?: 'apple' | 'maggi';
 }
 
 interface HomingOrb {
@@ -1461,7 +1462,7 @@ export default function StickmanArcherGame() {
 
           let remove = false;
 
-          // Any arrow can trigger floating pickups — AND PASS RIGHT THROUGH!
+          // Apples & Maggi skewer onto the arrow and pass through; Bombs explode & stop the arrow!
           if (a.owner === 'player') {
             for (let k = sim.pickups.length - 1; k >= 0; k--) {
               const pk = sim.pickups[k];
@@ -1469,20 +1470,23 @@ export default function StickmanArcherGame() {
                 sim.pickups.splice(k, 1);
                 if (pk.kind === 'apple') {
                   sim.playerHp = Math.min(sim.playerMaxHp, sim.playerHp + CONFIG.appleHeal);
+                  a.carriedPickup = 'apple';
                   spawnBurst(pk.x, pk.y, '#EF4444', 16);
                   spawnText(pk.x, pk.y - 20, `+${CONFIG.appleHeal} HP 🍎`, '#4ADE80', true);
                   SoundEngine.chime();
                 } else if (pk.kind === 'maggi') {
                   sim.playerHp = Math.min(sim.playerMaxHp, sim.playerHp + CONFIG.maggiHeal);
                   sim.playerStamina = sim.playerMaxStamina;
+                  a.carriedPickup = 'maggi';
                   sim.cdEmber = 0; sim.cdFrost = 0; sim.cdStorm = 0; sim.cdChainsaw = 0; sim.cdHook = 0;
                   spawnBurst(pk.x, pk.y, '#FACC15', 20);
                   spawnText(pk.x, pk.y - 22, '2AM MAGGI! FULL STAMINA 🍜', '#FACC15', true);
                   SoundEngine.confettiPop();
                 } else {
                   explodeBomb(pk.x, pk.y);
+                  remove = true;
+                  break;
                 }
-                // Arrow keeps flying straight through the power-up!
               }
             }
 
@@ -2337,6 +2341,18 @@ export default function StickmanArcherGame() {
         ctx.fillStyle = col;
         ctx.beginPath(); ctx.moveTo(22, 0); ctx.lineTo(10, -5.5); ctx.lineTo(10, 5.5); ctx.closePath(); ctx.fill();
         ctx.shadowBlur = 0;
+        // Skewered Apple or 2 AM Maggi riding right on the arrow shaft!
+        if (a.carriedPickup === 'apple') {
+          ctx.fillStyle = '#EF4444';
+          ctx.beginPath(); ctx.arc(1, 0, 9.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#22C55E';
+          ctx.beginPath(); ctx.ellipse(4, -9, 4.5, 2.2, -0.5, 0, Math.PI * 2); ctx.fill();
+        } else if (a.carriedPickup === 'maggi') {
+          ctx.fillStyle = '#FACC15';
+          ctx.beginPath(); ctx.arc(0, 1, 10, 0, Math.PI); ctx.fill();
+          ctx.fillStyle = '#EA580C';
+          ctx.fillRect(-10, -2, 20, 4);
+        }
         ctx.restore();
       });
 
