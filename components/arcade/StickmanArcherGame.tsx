@@ -41,14 +41,14 @@ const CONFIG = {
   headshotShake: 11,
   bodyShake: 5,
 
-  // Player base stats
-  playerBaseHp: 200,
-  playerBaseDmg: 26,
-  playerBaseStamina: 180,
-  playerBaseStaminaRegen: 22,
-  playerBaseArmor: 2,
-  playerShotStaminaCost: 22,
-  playerJumpStaminaCost: 20,
+  // Player base stats (generous Ragdoll-Archers feel!)
+  playerBaseHp: 320,
+  playerBaseDmg: 30,
+  playerBaseStamina: 240,
+  playerBaseStaminaRegen: 28,
+  playerBaseArmor: 5,
+  playerShotStaminaCost: 20,
+  playerJumpStaminaCost: 18,
   playerJumpVy: -395,
   playerX: 165,
   playerPlatY: 420,
@@ -138,7 +138,7 @@ const CONFIG = {
   // Upgrades (Ragdoll-Archers style home screen)
   upgrades: [
     { id: 'armor', label: 'ARMOR +4', baseCost: 80, stepCost: 65, color: '#F87171', maxLvl: 12 },
-    { id: 'health', label: 'HEALTH +40', baseCost: 75, stepCost: 55, color: '#EF4444', maxLvl: 15 },
+    { id: 'health', label: 'HEALTH +60', baseCost: 75, stepCost: 55, color: '#EF4444', maxLvl: 15 },
     { id: 'stamina', label: 'STAMINA +35', baseCost: 70, stepCost: 50, color: '#60A5FA', maxLvl: 12 },
     { id: 'regen', label: 'STAMINA REFRESH +6', baseCost: 65, stepCost: 45, color: '#38BDF8', maxLvl: 10 },
     { id: 'speed', label: 'PULL SPEED +8%', baseCost: 70, stepCost: 55, color: '#FACC15', maxLvl: 10 },
@@ -388,7 +388,7 @@ export default function StickmanArcherGame() {
   const getStats = (s: SaveData) => {
     const lv = s.levels;
     return {
-      maxHp: CONFIG.playerBaseHp + lv.health * 40,
+      maxHp: CONFIG.playerBaseHp + lv.health * 60,
       maxStamina: CONFIG.playerBaseStamina + lv.stamina * 35,
       staminaRegen: CONFIG.playerBaseStaminaRegen + lv.regen * 6,
       armor: CONFIG.playerBaseArmor + lv.armor * 4,
@@ -1604,30 +1604,71 @@ export default function StickmanArcherGame() {
       ctx.save();
       ctx.translate(-sim.camX, 0);
 
-      // Platforms (player gets a tall stone castle tower like Ragdoll Archers!)
+      // Platforms — Ragdoll Archers stone castle tower + 3-block segmented enemy ledges!
       sim.platforms.forEach((p) => {
         if (p.isPlayerTower) {
-          ctx.fillStyle = '#3B2F34';
+          // Tall slate-grey castle tower with battlement edges
+          ctx.fillStyle = '#52525B';
           ctx.fillRect(p.x, p.y, p.w, CONFIG.worldH - p.y + 40);
-          ctx.fillStyle = '#57464C';
+          ctx.fillStyle = '#71717A';
           ctx.fillRect(p.x, p.y, p.w, 8);
-          // Battlement teeth
-          ctx.fillRect(p.x, p.y - 10, 22, 10);
-          ctx.fillRect(p.x + p.w - 22, p.y - 10, 22, 10);
+          ctx.fillRect(p.x, p.y - 12, 24, 12);
+          ctx.fillRect(p.x + p.w - 24, p.y - 12, 24, 12);
+
+          // Masonry seam lines
+          ctx.strokeStyle = 'rgba(0,0,0,0.22)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y + 48); ctx.lineTo(p.x + p.w, p.y + 48);
+          ctx.moveTo(p.x, p.y + 96); ctx.lineTo(p.x + p.w, p.y + 96);
+          ctx.moveTo(p.x + p.w / 2, p.y + 8); ctx.lineTo(p.x + p.w / 2, p.y + 48);
+          ctx.stroke();
+
+          // On-tower stacked HP (red) & Stamina (blue) bars matching Ragdoll Archers!
+          const barW = p.w - 44;
+          const barX = p.x + 22;
+          const hpPct = Math.max(0, sim.playerHp / Math.max(1, sim.playerMaxHp));
+          const stPct = Math.max(0, sim.playerStamina / Math.max(1, sim.playerMaxStamina));
+
+          // HP bar
+          ctx.fillStyle = '#3F1D1D';
+          ctx.fillRect(barX, p.y + 24, barW, 14);
+          ctx.fillStyle = '#EF4444';
+          ctx.fillRect(barX, p.y + 24, barW * hpPct, 14);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = 'bold 10px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(`${Math.round(sim.playerHp)}`, barX + barW / 2, p.y + 34.5);
+
+          // Stamina bar
+          ctx.fillStyle = '#1E3A5F';
+          ctx.fillRect(barX, p.y + 44, barW, 14);
+          ctx.fillStyle = '#3B82F6';
+          ctx.fillRect(barX, p.y + 44, barW * stPct, 14);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillText(`${Math.round(sim.playerStamina)}`, barX + barW / 2, p.y + 54.5);
+
+          // Small armor shield badge below bars
+          const stNow = getStats(saveRef.current);
+          ctx.fillStyle = '#E4E4E7';
+          ctx.font = 'bold 10px monospace';
+          ctx.fillText(`🛡 ${stNow.armor}`, barX + barW / 2, p.y + 74);
         } else {
-          ctx.fillStyle = '#3B2F34';
-          ctx.beginPath();
-          ctx.roundRect(p.x, p.y, p.w, 22, 8);
-          ctx.fill();
-          ctx.fillStyle = '#57464C';
-          ctx.fillRect(p.x + 4, p.y, p.w - 8, 5);
-          ctx.fillStyle = '#241B1E';
-          ctx.beginPath();
-          ctx.moveTo(p.x + 12, p.y + 22);
-          ctx.lineTo(p.x + p.w / 2, p.y + 42);
-          ctx.lineTo(p.x + p.w - 12, p.y + 22);
-          ctx.closePath();
-          ctx.fill();
+          // Segmented 3-block floating stone ledge (classic Ragdoll Archers style)
+          const gap = 3;
+          const blockW = (p.w - gap * 2) / 3;
+          for (let b = 0; b < 3; b++) {
+            const bx = p.x + b * (blockW + gap);
+            ctx.fillStyle = '#52525B';
+            ctx.beginPath();
+            ctx.roundRect(bx, p.y, blockW, 24, 3);
+            ctx.fill();
+            ctx.fillStyle = '#71717A';
+            ctx.fillRect(bx + 2, p.y + 1, blockW - 4, 5);
+            ctx.strokeStyle = 'rgba(0,0,0,0.28)';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(bx, p.y, blockW, 24);
+          }
         }
       });
 
@@ -1712,7 +1753,8 @@ export default function StickmanArcherGame() {
         burning: boolean,
         slowed: boolean,
         fallRot: number,
-        stuck: StuckArrow[]
+        stuck: StuckArrow[],
+        isPlayer = false
       ) => {
         ctx.save();
         ctx.translate(x, y);
@@ -1758,30 +1800,48 @@ export default function StickmanArcherGame() {
             ctx.fill();
           }
 
-          // Body
-          ctx.strokeStyle = flash ? '#FFFFFF' : slowed ? '#38BDF8' : '#09070B';
-          ctx.lineWidth = 5;
+          // Ragdoll Archers armored silhouette for player, crisp white/black for enemies
+          const limbColor = flash ? '#FFFFFF' : slowed ? '#38BDF8' : isPlayer ? '#D4D4D8' : '#F4F4F5';
+          ctx.strokeStyle = limbColor;
+          ctx.lineWidth = isPlayer ? 6.5 : 6;
           ctx.lineCap = 'round';
           ctx.beginPath();
-          ctx.moveTo(0, -24); ctx.lineTo(-10, 0);
-          ctx.moveTo(0, -24); ctx.lineTo(10, 0);
+          ctx.moveTo(0, -24); ctx.lineTo(-11, 0);
+          ctx.moveTo(0, -24); ctx.lineTo(11, 0);
           ctx.moveTo(0, -24); ctx.lineTo(0, -52);
           ctx.stroke();
 
-          // Head
-          ctx.fillStyle = flash ? '#FFFFFF' : '#09070B';
+          // Torso plate
+          ctx.fillStyle = flash ? '#FFFFFF' : isPlayer ? '#A1A1AA' : '#E4E4E7';
           ctx.beginPath();
-          ctx.arc(0, -61, 10, 0, Math.PI * 2);
+          ctx.roundRect(-7, -50, 14, 24, 4);
           ctx.fill();
 
-          // Pointed Hat
-          ctx.fillStyle = hatColor;
+          // Head / Armored Knight Helmet
+          ctx.fillStyle = flash ? '#FFFFFF' : isPlayer ? '#52525B' : '#FAFAFA';
           ctx.beginPath();
-          ctx.moveTo(-16, -66);
-          ctx.lineTo(16, -66);
-          ctx.lineTo(0, -90);
-          ctx.closePath();
+          ctx.arc(0, -61, 10.5, 0, Math.PI * 2);
           ctx.fill();
+
+          if (isPlayer) {
+            // Knight visor + red eye glint (like Ragdoll Archers screenshot!)
+            ctx.fillStyle = '#18181B';
+            ctx.fillRect(1, -64, 9, 5);
+            ctx.fillStyle = '#EF4444';
+            ctx.fillRect(4, -62.5, 3, 2);
+            // Helm crest
+            ctx.fillStyle = hatColor;
+            ctx.fillRect(-2, -74, 5, 6);
+          } else {
+            // Colored Hat for enemies
+            ctx.fillStyle = hatColor;
+            ctx.beginPath();
+            ctx.moveTo(-15, -66);
+            ctx.lineTo(15, -66);
+            ctx.lineTo(0, -88);
+            ctx.closePath();
+            ctx.fill();
+          }
 
           // Shield Bearer front tower shield
           if (isShield) {
@@ -1792,22 +1852,35 @@ export default function StickmanArcherGame() {
             ctx.strokeRect(-20, -52, 8, 30);
           }
 
-          // Bow arm
+          // Bow arm (golden curved bow with live drawstring pullback when dragging!)
           ctx.save();
           ctx.translate(0, -46);
           ctx.rotate(angle);
-          ctx.strokeStyle = '#D6B98C';
-          ctx.lineWidth = 3;
+          const pullBack =
+            isPlayer && sim.dragging
+              ? Math.min(14, (Math.hypot(sim.dragVec.dx, sim.dragVec.dy) / CONFIG.maxPullPx) * 14)
+              : 2;
+          ctx.strokeStyle = '#F59E0B';
+          ctx.lineWidth = 3.5;
           ctx.beginPath();
-          ctx.arc(14, 0, 16, -1.25, 1.25);
+          ctx.arc(14, 0, 17, -1.25, 1.25);
           ctx.stroke();
           ctx.strokeStyle = '#F4ECE4';
-          ctx.lineWidth = 1.3;
+          ctx.lineWidth = 1.4;
           ctx.beginPath();
-          ctx.moveTo(19, -15);
-          ctx.lineTo(12, 0);
-          ctx.lineTo(19, 15);
+          ctx.moveTo(19, -16);
+          ctx.lineTo(14 - pullBack, 0);
+          ctx.lineTo(19, 16);
           ctx.stroke();
+          if (isPlayer && sim.dragging) {
+            const arrowCol = sim.activeSpell === 'none' ? '#F4ECE4' : CONFIG.spells[sim.activeSpell].color;
+            ctx.strokeStyle = arrowCol;
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(14 - pullBack, 0);
+            ctx.lineTo(34 - pullBack, 0);
+            ctx.stroke();
+          }
           ctx.restore();
         }
 
@@ -1840,7 +1913,7 @@ export default function StickmanArcherGame() {
         sim.playerY,
         sim.playerAngle,
         '#D6B98C',
-        '#4F46E5',
+        '#3F3F46',
         sim.playerHp,
         sim.playerMaxHp,
         1,
@@ -1850,7 +1923,8 @@ export default function StickmanArcherGame() {
         false,
         false,
         sim.playerFallRot,
-        sim.playerStuck
+        sim.playerStuck,
+        true
       );
 
       // Enemies
