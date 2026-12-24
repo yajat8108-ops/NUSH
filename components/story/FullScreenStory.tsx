@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, LayoutGroup } from 'framer-motion';
 import {
   Play,
   Pause,
@@ -130,6 +130,7 @@ export default function FullScreenStory() {
 
   const slide = SLIDES[index];
   const track = CHAPTER_TRACKS[slide.id] || CHAPTER_TRACKS.intro;
+  const brandDocked = index > 0;
 
   const goNext = useCallback(() => {
     setProgress(0);
@@ -147,28 +148,24 @@ export default function FullScreenStory() {
     setIsPlaying(true);
     setMuted(false);
     storySoundtrack.setMuted(false);
-    storySoundtrack.playTrack(slide.id);
-    if (index === 0) {
-      setIndex(1);
-      setProgress(0);
-    }
+    storySoundtrack.playTrack('01');
+    setIndex(1);
+    setProgress(0);
   };
 
   const handleReplay = () => {
     SoundEngine.click();
     setIndex(0);
     setProgress(0);
-    setStarted(true);
-    setIsPlaying(true);
-    storySoundtrack.playTrack('intro');
+    setStarted(false);
+    setIsPlaying(false);
+    storySoundtrack.stop();
   };
 
   const handleTogglePlay = () => {
     SoundEngine.click();
     if (!started) {
-      setStarted(true);
-      storySoundtrack.playTrack(slide.id);
-      setIsPlaying(true);
+      handleStart();
       return;
     }
     setIsPlaying((p) => {
@@ -188,21 +185,18 @@ export default function FullScreenStory() {
     });
   };
 
-  // Switch romantic soundtrack whenever chapter changes while playing
   useEffect(() => {
     if (started && isPlaying) {
       storySoundtrack.playTrack(slide.id);
     }
   }, [slide.id, started, isPlaying]);
 
-  // Stop soundtrack on unmount
   useEffect(() => {
     return () => {
       storySoundtrack.stop();
     };
   }, []);
 
-  // Auto-advance progress bar timer
   useEffect(() => {
     if (!isPlaying) return;
     if (index === SLIDES.length - 1 && progress >= 100) {
@@ -229,7 +223,6 @@ export default function FullScreenStory() {
     return () => window.clearInterval(id);
   }, [isPlaying, index, slide.durationMs, progress]);
 
-  // Keyboard shortcuts (Space = play/pause, Arrows = prev/next)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName?.toLowerCase();
@@ -246,313 +239,366 @@ export default function FullScreenStory() {
   });
 
   return (
-    <section
-      className="relative w-full min-h-[calc(100svh-88px)] flex flex-col justify-between overflow-hidden select-none"
-      style={{
-        background:
-          index % 2 === 1
-            ? 'radial-gradient(ellipse 80% 65% at 50% 45%, var(--surface) 0%, var(--bg-main) 82%)'
-            : 'radial-gradient(ellipse 75% 60% at 50% 40%, var(--surface) 0%, var(--bg-main) 78%)',
-        color: 'var(--text-main)',
-      }}
-    >
-      {/* Subtle outer hairline frame */}
-      <div
-        className="absolute inset-3 sm:inset-6 rounded-[28px] pointer-events-none"
-        style={{ border: '1px solid var(--border-subtle)' }}
-      />
+    <LayoutGroup>
+      <section
+        className="relative w-full min-h-[calc(100svh-88px)] flex flex-col justify-between overflow-hidden select-none"
+        style={{
+          background:
+            'radial-gradient(ellipse 78% 62% at 50% 44%, var(--surface) 0%, var(--bg-main) 80%)',
+          color: 'var(--text-main)',
+        }}
+      >
+        {/* Breathing warm ambient front-page glow halo (same glow on EVERY chapter!) */}
+        <div aria-hidden="true" className="ambient-halo" />
 
-      {/* ── Top Story Progress Bars ── */}
-      <div className="relative z-20 max-w-4xl w-full mx-auto px-6 pt-7 sm:pt-9 space-y-3">
-        <div className="flex items-center gap-1.5">
-          {SLIDES.map((s, i) => {
-            const width = i < index ? '100%' : i === index ? `${progress}%` : '0%';
-            return (
-              <button
-                key={s.id}
-                onClick={() => {
-                  SoundEngine.click();
-                  setIndex(i);
-                  setProgress(0);
-                  setStarted(true);
-                  setIsPlaying(true);
-                  storySoundtrack.playTrack(s.id);
-                }}
-                aria-label={`Jump to ${s.label}`}
-                className="flex-1 h-1.5 rounded-full overflow-hidden cursor-pointer"
-                style={{ background: 'var(--border-subtle)' }}
-              >
-                <div
-                  className="h-full rounded-full transition-[width] duration-75 linear"
-                  style={{ width, background: 'var(--accent-strong)' }}
-                />
-              </button>
-            );
-          })}
-        </div>
+        {/* Subtle outer hairline frame */}
+        <div
+          className="absolute inset-3 sm:inset-6 rounded-[28px] pointer-events-none"
+          style={{
+            border: '1px solid var(--border-subtle)',
+            boxShadow: 'inset 0 0 60px color-mix(in srgb, var(--accent-strong) 8%, transparent)',
+          }}
+        />
 
-        {/* Minimal Now Playing Track Indicator */}
-        <div className="flex items-center justify-between text-[10px] sm:text-xs font-mono">
-          <div
-            className="inline-flex items-center gap-2 px-3 py-1 rounded-full"
-            style={{
-              background: 'var(--surface)',
-              border: '1px solid var(--border-subtle)',
-              color: 'var(--text-main)',
-            }}
-          >
-            <Music2
-              className={`w-3.5 h-3.5 ${isPlaying && !muted ? 'animate-pulse' : ''}`}
-              style={{ color: 'var(--accent-strong)' }}
-            />
-            <span className="font-bold">{track.title}</span>
-            <span className="hidden sm:inline opacity-65">· {track.mood}</span>
+        {/* ── Top Story Progress Bars + Morphing Header Bar ── */}
+        <div className="relative z-20 max-w-5xl w-full mx-auto px-6 pt-6 sm:pt-8 space-y-3">
+          <div className="flex items-center gap-1.5">
+            {SLIDES.map((s, i) => {
+              const width = i < index ? '100%' : i === index ? `${progress}%` : '0%';
+              return (
+                <button
+                  key={s.id}
+                  onClick={() => {
+                    SoundEngine.click();
+                    setIndex(i);
+                    setProgress(0);
+                    if (i > 0) {
+                      setStarted(true);
+                      setIsPlaying(true);
+                      storySoundtrack.playTrack(s.id);
+                    }
+                  }}
+                  aria-label={`Jump to ${s.label}`}
+                  className="flex-1 h-1.5 rounded-full overflow-hidden cursor-pointer transition-transform hover:scale-y-150"
+                  style={{ background: 'var(--border-subtle)' }}
+                >
+                  <div
+                    className="h-full rounded-full transition-[width] duration-75 linear"
+                    style={{
+                      width,
+                      background: 'var(--accent-strong)',
+                      boxShadow: i === index ? '0 0 10px var(--accent-strong)' : undefined,
+                    }}
+                  />
+                </button>
+              );
+            })}
           </div>
 
-          <span style={{ color: 'var(--accent-strong)' }} className="font-bold">
-            {index + 1} / {SLIDES.length}
-          </span>
-        </div>
-      </div>
+          <div className="flex items-center justify-between gap-3 min-h-[42px]">
+            {/* Left: Docked morphed "Yajat & Nush" header mark once playback starts */}
+            <div className="flex items-center gap-3">
+              {brandDocked && (
+                <motion.button
+                  layoutId="yajatNushBrandMorph"
+                  onClick={handleReplay}
+                  transition={{ type: 'spring', stiffness: 250, damping: 28 }}
+                  className="font-caveat text-3xl sm:text-4xl font-bold leading-none cursor-pointer whitespace-nowrap"
+                  style={{
+                    color: 'var(--text-main)',
+                    textShadow: '0 0 22px color-mix(in srgb, var(--accent-strong) 45%, transparent)',
+                  }}
+                  title="Return to opening"
+                >
+                  Yajat &amp; Nush
+                </motion.button>
+              )}
 
-      {/* ── Animated Center Stage (One Chapter at a Time) ── */}
-      <div className="relative z-10 flex-1 flex items-center justify-center px-6 py-8">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={slide.id}
-            initial={{ opacity: 0, y: 20, scale: 0.985 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -16, scale: 0.985 }}
-            transition={{ duration: 0.5, ease: [0.23, 1, 0.32, 1] }}
-            className={`max-w-5xl w-full ${
-              slide.photo
-                ? 'grid md:grid-cols-12 gap-8 md:gap-12 items-center'
-                : 'text-center max-w-2xl mx-auto'
-            }`}
-          >
-            {/* Copy Side */}
-            <div className={slide.photo ? 'md:col-span-6 space-y-5' : 'space-y-5'}>
               <div
-                className={`inline-flex items-center gap-2.5 px-3.5 py-1 rounded-full font-mono text-[10px] uppercase tracking-[0.22em] font-bold ${
-                  slide.photo ? '' : 'mx-auto'
-                }`}
+                className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] sm:text-xs font-mono"
                 style={{
                   background: 'var(--surface)',
-                  color: 'var(--accent-strong)',
                   border: '1px solid var(--border-subtle)',
+                  color: 'var(--text-main)',
                 }}
               >
-                <span>{slide.label}</span>
-                <span className="opacity-40">·</span>
-                <span>{slide.date}</span>
+                <Music2
+                  className={`w-3.5 h-3.5 ${isPlaying && !muted ? 'animate-pulse' : ''}`}
+                  style={{ color: 'var(--accent-strong)' }}
+                />
+                <span className="font-bold">{track.title}</span>
+                <span className="hidden md:inline opacity-65">· {track.mood}</span>
               </div>
-
-              <h1
-                className={`font-caveat font-bold leading-[0.96] ${
-                  slide.isIntro
-                    ? 'text-6xl sm:text-8xl md:text-[7rem]'
-                    : 'text-5xl sm:text-6xl md:text-7xl'
-                }`}
-                style={{ color: 'var(--text-main)' }}
-              >
-                {slide.title}
-              </h1>
-
-              <div
-                className={`h-[2px] w-16 rounded-full ${slide.photo ? '' : 'mx-auto'}`}
-                style={{ background: 'var(--accent-strong)' }}
-              />
-
-              <p
-                className="text-base sm:text-lg leading-relaxed max-w-lg"
-                style={{
-                  color: 'var(--text-muted)',
-                  marginInline: slide.photo ? undefined : 'auto',
-                }}
-              >
-                {slide.line}
-              </p>
-
-              {/* Opening CTA */}
-              {slide.isIntro && (
-                <div className="flex flex-wrap items-center justify-center gap-3 pt-4">
-                  <button
-                    onClick={handleStart}
-                    className="inline-flex items-center gap-2 px-6 py-3 rounded-full font-mono text-xs font-bold shadow-lg transition-transform hover:scale-[1.03] active:scale-95 cursor-pointer"
-                    style={{
-                      background: 'var(--accent-strong)',
-                      color: 'var(--bg-main)',
-                    }}
-                  >
-                    <Play className="w-4 h-4" />
-                    <span>Play Our 2026 Story With Music</span>
-                  </button>
-                  <button
-                    onClick={() => {
-                      SoundEngine.click();
-                      setActiveTab('recap');
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="inline-flex items-center gap-2 px-5 py-3 rounded-full font-mono text-xs font-bold transition-transform hover:scale-[1.03] active:scale-95 cursor-pointer"
-                    style={{
-                      background: 'var(--surface)',
-                      color: 'var(--text-main)',
-                      border: '1px solid var(--accent-strong)',
-                    }}
-                  >
-                    <span>2026 Recap &amp; Video</span>
-                  </button>
-                </div>
-              )}
-
-              {/* Finale Actions */}
-              {slide.isFinale && (
-                <div className="flex flex-wrap items-center justify-center gap-3 pt-4">
-                  <a
-                    href="/videos/yajat-nush-2026-recap.mp4"
-                    download="Yajat-and-Nush-2026-Recap.mp4"
-                    onClick={() => SoundEngine.pop()}
-                    className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl font-mono text-xs font-bold shadow-lg transition-transform hover:scale-[1.02] active:scale-95"
-                    style={{
-                      background: 'var(--accent-strong)',
-                      color: 'var(--bg-main)',
-                    }}
-                  >
-                    <Download className="w-4 h-4" />
-                    Download 2026 Recap (9:16)
-                  </a>
-                  <button
-                    onClick={() => {
-                      SoundEngine.chime();
-                      setYearWrappedOpen(true);
-                    }}
-                    className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl font-mono text-xs font-bold transition-transform hover:scale-[1.02] active:scale-95 cursor-pointer"
-                    style={{
-                      background: 'var(--surface)',
-                      color: 'var(--text-main)',
-                      border: '1px solid var(--accent-strong)',
-                    }}
-                  >
-                    <Play className="w-4 h-4" style={{ color: 'var(--accent-strong)' }} />
-                    Wrapped Stories
-                  </button>
-                  <button
-                    onClick={() => {
-                      SoundEngine.click();
-                      setActiveTab('recap');
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl font-mono text-xs font-bold transition-transform hover:scale-[1.02] active:scale-95 cursor-pointer"
-                    style={{
-                      background: 'transparent',
-                      color: 'var(--text-main)',
-                      border: '1px solid var(--border-subtle)',
-                    }}
-                  >
-                    <Compass className="w-4 h-4" style={{ color: 'var(--accent-strong)' }} />
-                    Open Recap Tab
-                  </button>
-                </div>
-              )}
             </div>
 
-            {/* Framed Photo Side */}
-            {slide.photo && (
-              <div className="md:col-span-6 flex justify-center">
+            <span style={{ color: 'var(--accent-strong)' }} className="text-xs font-mono font-bold">
+              {index + 1} / {SLIDES.length}
+            </span>
+          </div>
+        </div>
+
+        {/* ── Animated Center Stage (One Chapter at a Time) ── */}
+        <div className="relative z-10 flex-1 flex items-center justify-center px-6 py-8">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={slide.id}
+              initial={{ opacity: 0, y: 22, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -18, scale: 0.97 }}
+              transition={{ duration: 0.48, ease: [0.23, 1, 0.32, 1] }}
+              className={`max-w-5xl w-full ${
+                slide.photo
+                  ? 'grid md:grid-cols-12 gap-8 md:gap-12 items-center'
+                  : 'text-center max-w-2xl mx-auto'
+              }`}
+            >
+              {/* Copy Side */}
+              <div className={slide.photo ? 'md:col-span-6 space-y-5' : 'space-y-5'}>
                 <div
-                  className="p-2.5 rounded-[30px] shadow-2xl w-full max-w-[330px]"
+                  className={`inline-flex items-center gap-2.5 px-3.5 py-1 rounded-full font-mono text-[10px] uppercase tracking-[0.22em] font-bold ${
+                    slide.photo ? '' : 'mx-auto'
+                  }`}
                   style={{
                     background: 'var(--surface)',
-                    border: '1.5px solid var(--accent-strong)',
+                    color: 'var(--accent-strong)',
+                    border: '1px solid var(--border-subtle)',
+                    boxShadow: '0 0 24px color-mix(in srgb, var(--accent-strong) 18%, transparent)',
                   }}
                 >
-                  <div className="w-full aspect-[4/5] rounded-[22px] overflow-hidden">
-                    <img
-                      src={slide.photo}
-                      alt={slide.photoAlt || slide.title}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
+                  <span>{slide.label}</span>
+                  <span className="opacity-40">·</span>
+                  <span>{slide.date}</span>
                 </div>
+
+                {/* Morphing Hero Wordmark on Intro, Animated Title on Chapters */}
+                {slide.isIntro ? (
+                  <motion.h1
+                    layoutId="yajatNushBrandMorph"
+                    transition={{ type: 'spring', stiffness: 250, damping: 28 }}
+                    className="font-caveat font-bold leading-[0.92] text-6xl sm:text-8xl md:text-[7.2rem]"
+                    style={{
+                      color: 'var(--text-main)',
+                      textShadow: '0 0 42px color-mix(in srgb, var(--accent-strong) 38%, transparent)',
+                    }}
+                  >
+                    Yajat &amp; Nush
+                  </motion.h1>
+                ) : (
+                  <h2
+                    className="font-caveat font-bold leading-[0.98] text-5xl sm:text-6xl md:text-7xl"
+                    style={{
+                      color: 'var(--text-main)',
+                      textShadow: '0 0 32px color-mix(in srgb, var(--accent-strong) 26%, transparent)',
+                    }}
+                  >
+                    {slide.title}
+                  </h2>
+                )}
+
+                <div
+                  className={`h-[2px] w-16 rounded-full ${slide.photo ? '' : 'mx-auto'}`}
+                  style={{
+                    background: 'var(--accent-strong)',
+                    boxShadow: '0 0 14px var(--accent-strong)',
+                  }}
+                />
+
+                <p
+                  className="text-base sm:text-lg leading-relaxed max-w-lg"
+                  style={{
+                    color: 'var(--text-muted)',
+                    marginInline: slide.photo ? undefined : 'auto',
+                  }}
+                >
+                  {slide.line}
+                </p>
+
+                {/* Opening CTA */}
+                {slide.isIntro && (
+                  <div className="flex flex-wrap items-center justify-center gap-3 pt-4">
+                    <button
+                      onClick={handleStart}
+                      className="inline-flex items-center gap-2 px-7 py-3 rounded-full font-mono text-xs font-bold shadow-lg cursor-pointer"
+                      style={{
+                        background: 'var(--accent-strong)',
+                        color: 'var(--bg-main)',
+                        boxShadow: '0 10px 30px color-mix(in srgb, var(--accent-strong) 35%, transparent)',
+                      }}
+                    >
+                      <Play className="w-4 h-4" />
+                      <span>Play Our 2026 Story</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        SoundEngine.click();
+                        setActiveTab('recap');
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      className="inline-flex items-center gap-2 px-6 py-3 rounded-full font-mono text-xs font-bold cursor-pointer"
+                      style={{
+                        background: 'var(--surface)',
+                        color: 'var(--text-main)',
+                        border: '1px solid var(--accent-strong)',
+                      }}
+                    >
+                      <span>2026 Recap &amp; Video</span>
+                    </button>
+                  </div>
+                )}
+
+                {/* Finale Actions */}
+                {slide.isFinale && (
+                  <div className="flex flex-wrap items-center justify-center gap-3 pt-4">
+                    <a
+                      href="/videos/yajat-nush-2026-recap.mp4"
+                      download="Yajat-and-Nush-2026-Recap.mp4"
+                      onClick={() => SoundEngine.pop()}
+                      className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl font-mono text-xs font-bold shadow-lg"
+                      style={{
+                        background: 'var(--accent-strong)',
+                        color: 'var(--bg-main)',
+                        boxShadow: '0 10px 30px color-mix(in srgb, var(--accent-strong) 35%, transparent)',
+                      }}
+                    >
+                      <Download className="w-4 h-4" />
+                      Download 2026 Recap (9:16)
+                    </a>
+                    <button
+                      onClick={() => {
+                        SoundEngine.chime();
+                        setYearWrappedOpen(true);
+                      }}
+                      className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl font-mono text-xs font-bold cursor-pointer"
+                      style={{
+                        background: 'var(--surface)',
+                        color: 'var(--text-main)',
+                        border: '1px solid var(--accent-strong)',
+                      }}
+                    >
+                      <Play className="w-4 h-4" style={{ color: 'var(--accent-strong)' }} />
+                      Wrapped Stories
+                    </button>
+                    <button
+                      onClick={() => {
+                        SoundEngine.click();
+                        setActiveTab('recap');
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl font-mono text-xs font-bold cursor-pointer"
+                      style={{
+                        background: 'transparent',
+                        color: 'var(--text-main)',
+                        border: '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      <Compass className="w-4 h-4" style={{ color: 'var(--accent-strong)' }} />
+                      Open Recap Tab
+                    </button>
+                  </div>
+                )}
               </div>
-            )}
-          </motion.div>
-        </AnimatePresence>
-      </div>
 
-      {/* ── Bottom Transport Controls ── */}
-      <div className="relative z-20 max-w-4xl w-full mx-auto px-6 pb-8 flex items-center justify-between gap-3">
-        <button
-          onClick={goPrev}
-          disabled={index === 0}
-          aria-label="Previous chapter"
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full font-mono text-xs font-bold disabled:opacity-35 transition-transform active:scale-95 cursor-pointer"
-          style={{
-            background: 'var(--surface)',
-            color: 'var(--text-main)',
-            border: '1px solid var(--border-subtle)',
-          }}
-        >
-          <ChevronLeft className="w-4 h-4" />
-          <span className="hidden sm:inline">Prev</span>
-        </button>
+              {/* Morphing Glowing Photo Frame */}
+              {slide.photo && (
+                <div className="md:col-span-6 flex justify-center">
+                  <motion.div
+                    layoutId="storyPhotoFrame"
+                    transition={{ type: 'spring', stiffness: 260, damping: 28 }}
+                    className="photo-glow-frame p-2.5 rounded-[30px] w-full max-w-[330px]"
+                    style={{
+                      background: 'var(--surface)',
+                      border: '1.5px solid var(--accent-strong)',
+                    }}
+                  >
+                    <div className="w-full aspect-[4/5] rounded-[22px] overflow-hidden">
+                      <img
+                        src={slide.photo}
+                        alt={slide.photoAlt || slide.title}
+                        className="w-full h-full object-cover transition-transform duration-700 ease-out hover:scale-105"
+                      />
+                    </div>
+                  </motion.div>
+                </div>
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </div>
 
-        <div className="flex items-center gap-2">
+        {/* ── Bottom Transport Controls ── */}
+        <div className="relative z-20 max-w-4xl w-full mx-auto px-6 pb-8 flex items-center justify-between gap-3">
           <button
-            onClick={handleTogglePlay}
-            aria-label={isPlaying ? 'Pause story' : 'Play story'}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full font-mono text-xs font-bold shadow-md transition-transform hover:scale-105 active:scale-95 cursor-pointer"
-            style={{
-              background: 'var(--accent-strong)',
-              color: 'var(--bg-main)',
-            }}
-          >
-            {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-            <span>{isPlaying ? 'Pause' : started ? 'Resume' : 'Play Story'}</span>
-          </button>
-
-          <button
-            onClick={handleToggleMute}
-            aria-label={muted ? 'Unmute music' : 'Mute music'}
-            className="w-10 h-10 rounded-full flex items-center justify-center transition-transform hover:scale-105 active:scale-95 cursor-pointer"
-            style={{
-              background: 'var(--surface)',
-              color: 'var(--accent-strong)',
-              border: '1px solid var(--border-subtle)',
-            }}
-          >
-            {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-          </button>
-
-          <button
-            onClick={handleReplay}
-            aria-label="Replay story from start"
-            className="w-10 h-10 rounded-full flex items-center justify-center transition-transform hover:scale-105 active:scale-95 cursor-pointer"
+            onClick={goPrev}
+            disabled={index === 0}
+            aria-label="Previous chapter"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full font-mono text-xs font-bold disabled:opacity-35 cursor-pointer"
             style={{
               background: 'var(--surface)',
               color: 'var(--text-main)',
               border: '1px solid var(--border-subtle)',
             }}
           >
-            <RotateCcw className="w-4 h-4" />
+            <ChevronLeft className="w-4 h-4" />
+            <span className="hidden sm:inline">Prev</span>
+          </button>
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleTogglePlay}
+              aria-label={isPlaying ? 'Pause story' : 'Play story'}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full font-mono text-xs font-bold shadow-md cursor-pointer"
+              style={{
+                background: 'var(--accent-strong)',
+                color: 'var(--bg-main)',
+                boxShadow: '0 6px 24px color-mix(in srgb, var(--accent-strong) 35%, transparent)',
+              }}
+            >
+              {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+              <span>{isPlaying ? 'Pause' : started ? 'Resume' : 'Play Story'}</span>
+            </button>
+
+            <button
+              onClick={handleToggleMute}
+              aria-label={muted ? 'Unmute music' : 'Mute music'}
+              className="w-10 h-10 rounded-full flex items-center justify-center cursor-pointer"
+              style={{
+                background: 'var(--surface)',
+                color: 'var(--accent-strong)',
+                border: '1px solid var(--border-subtle)',
+              }}
+            >
+              {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+            </button>
+
+            <button
+              onClick={handleReplay}
+              aria-label="Replay story from start"
+              className="w-10 h-10 rounded-full flex items-center justify-center cursor-pointer"
+              style={{
+                background: 'var(--surface)',
+                color: 'var(--text-main)',
+                border: '1px solid var(--border-subtle)',
+              }}
+            >
+              <RotateCcw className="w-4 h-4" />
+            </button>
+          </div>
+
+          <button
+            onClick={goNext}
+            disabled={index === SLIDES.length - 1}
+            aria-label="Next chapter"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full font-mono text-xs font-bold disabled:opacity-35 cursor-pointer"
+            style={{
+              background: 'var(--surface)',
+              color: 'var(--text-main)',
+              border: '1px solid var(--border-subtle)',
+            }}
+          >
+            <span className="hidden sm:inline">Next</span>
+            <ChevronRight className="w-4 h-4" />
           </button>
         </div>
-
-        <button
-          onClick={goNext}
-          disabled={index === SLIDES.length - 1}
-          aria-label="Next chapter"
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full font-mono text-xs font-bold disabled:opacity-35 transition-transform active:scale-95 cursor-pointer"
-          style={{
-            background: 'var(--surface)',
-            color: 'var(--text-main)',
-            border: '1px solid var(--border-subtle)',
-          }}
-        >
-          <span className="hidden sm:inline">Next</span>
-          <ChevronRight className="w-4 h-4" />
-        </button>
-      </div>
-    </section>
+      </section>
+    </LayoutGroup>
   );
 }
