@@ -1818,65 +1818,153 @@ export default function StickmanArcherGame() {
 
         if (isBat) {
           const wing = Math.sin(sim.time * 16) * 14;
-          ctx.fillStyle = slowed ? '#38BDF8' : '#09070B';
+          // Soft shadow aura
+          ctx.fillStyle = slowed ? 'rgba(56,189,248,0.22)' : 'rgba(15,10,24,0.3)';
           ctx.beginPath();
-          ctx.ellipse(0, -28, 13, 9, 0, 0, Math.PI * 2);
+          ctx.ellipse(0, -28, 22, 12, 0, 0, Math.PI * 2);
           ctx.fill();
+          // Articulated flapping wings
+          ctx.fillStyle = slowed ? '#38BDF8' : '#181022';
+          ctx.strokeStyle = slowed ? '#E0F2FE' : '#4C1D95';
+          ctx.lineWidth = 1.5;
           ctx.beginPath();
-          ctx.moveTo(-8, -28);
-          ctx.quadraticCurveTo(-28, -42 + wing, -34, -18 + wing);
-          ctx.lineTo(-10, -20);
-          ctx.moveTo(8, -28);
-          ctx.quadraticCurveTo(28, -42 + wing, 34, -18 + wing);
-          ctx.lineTo(10, -20);
-          ctx.fill();
-          ctx.fillStyle = '#F43F5E';
-          ctx.fillRect(-5, -31, 3, 3);
-          ctx.fillRect(2, -31, 3, 3);
-        } else {
-          // Cape
-          ctx.fillStyle = capeColor;
-          ctx.beginPath();
-          ctx.moveTo(0, -48);
-          ctx.lineTo(-22, -8 + Math.sin(sim.time * 4) * 3);
-          ctx.lineTo(-6, -12);
+          ctx.moveTo(-6, -28);
+          ctx.quadraticCurveTo(-26, -48 + wing, -38, -20 + wing);
+          ctx.quadraticCurveTo(-22, -22 + wing * 0.5, -8, -18);
           ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(6, -28);
+          ctx.quadraticCurveTo(26, -48 + wing, 38, -20 + wing);
+          ctx.quadraticCurveTo(22, -22 + wing * 0.5, 8, -18);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          // Bat body + ears
+          ctx.fillStyle = slowed ? '#0284C7' : '#09070B';
+          ctx.beginPath();
+          ctx.ellipse(0, -28, 12, 9.5, 0, 0, Math.PI * 2);
           ctx.fill();
-
-          // Burn aura
-          if (burning) {
-            const fg = ctx.createRadialGradient(0, -34, 6, 0, -34, 34);
-            fg.addColorStop(0, 'rgba(250,204,21,0.55)');
-            fg.addColorStop(0.55, 'rgba(249,115,22,0.35)');
-            fg.addColorStop(1, 'transparent');
-            ctx.fillStyle = fg;
+          ctx.beginPath();
+          ctx.moveTo(-8, -35); ctx.lineTo(-4, -44); ctx.lineTo(-1, -35);
+          ctx.moveTo(1, -35); ctx.lineTo(4, -44); ctx.lineTo(8, -35);
+          ctx.fill();
+          // Glowing eyes
+          ctx.fillStyle = '#FB7185';
+          ctx.beginPath();
+          ctx.arc(-4.5, -30, 2, 0, Math.PI * 2);
+          ctx.arc(4.5, -30, 2, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // Ground contact shadow ellipse
+          if (fallRot === 0) {
+            ctx.fillStyle = 'rgba(0,0,0,0.34)';
             ctx.beginPath();
-            ctx.arc(0, -34, 34, 0, Math.PI * 2);
+            ctx.ellipse(0, 1, 18, 4.5, 0, 0, Math.PI * 2);
             ctx.fill();
           }
 
-          // Ragdoll Archers armored silhouette for player, crisp white/black for enemies
-          const limbColor = flash ? '#FFFFFF' : slowed ? '#38BDF8' : isPlayer ? '#D4D4D8' : '#F4F4F5';
-          ctx.strokeStyle = limbColor;
-          ctx.lineWidth = isPlayer ? 6.5 : 6;
-          ctx.lineCap = 'round';
+          // Flowing multi-point cape with wind wave
+          const wave1 = Math.sin(sim.time * 5.2 + x * 0.02) * 4;
+          const wave2 = Math.cos(sim.time * 4.4 + x * 0.03) * 5;
+          const capeDir = isPlayer ? -1 : 1;
+          ctx.fillStyle = capeColor;
           ctx.beginPath();
-          ctx.moveTo(0, -24); ctx.lineTo(-11, 0);
-          ctx.moveTo(0, -24); ctx.lineTo(11, 0);
-          ctx.moveTo(0, -24); ctx.lineTo(0, -52);
+          ctx.moveTo(capeDir * 4, -50);
+          ctx.quadraticCurveTo(capeDir * 24, -30 + wave1, capeDir * 28, -5 + wave2);
+          ctx.lineTo(capeDir * 10, -10 + wave1 * 0.6);
+          ctx.lineTo(capeDir * 3, -24);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+          ctx.lineWidth = 1;
           ctx.stroke();
 
-          // Torso plate
-          ctx.fillStyle = flash ? '#FFFFFF' : isPlayer ? '#A1A1AA' : '#E4E4E7';
+          // Burn aura
+          if (burning) {
+            const fg = ctx.createRadialGradient(0, -34, 6, 0, -34, 38);
+            fg.addColorStop(0, 'rgba(250,204,21,0.58)');
+            fg.addColorStop(0.55, 'rgba(249,115,22,0.36)');
+            fg.addColorStop(1, 'transparent');
+            ctx.fillStyle = fg;
+            ctx.beginPath();
+            ctx.arc(0, -34, 38, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Articulated legs (thigh + knee + calf + boot stance!)
+          const limbColor = flash ? '#FFFFFF' : slowed ? '#38BDF8' : isPlayer ? '#E4E4E7' : '#F4F4F5';
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.strokeStyle = limbColor;
+          ctx.lineWidth = 6.2;
+          // Back leg
           ctx.beginPath();
-          ctx.roundRect(-7, -50, 14, 24, 4);
+          ctx.moveTo(-2, -25);
+          ctx.lineTo(-10, -13);
+          ctx.lineTo(-13, -2);
+          ctx.stroke();
+          // Front leg
+          ctx.beginPath();
+          ctx.moveTo(2, -25);
+          ctx.lineTo(10, -12);
+          ctx.lineTo(13, -2);
+          ctx.stroke();
+          // Boots
+          ctx.fillStyle = '#18181B';
+          ctx.beginPath();
+          ctx.roundRect(-17, -4, 9, 5, 2);
+          ctx.roundRect(9, -4, 9, 5, 2);
           ctx.fill();
 
-          // Head / Armored Knight Helmet
-          ctx.fillStyle = flash ? '#FFFFFF' : isPlayer ? '#52525B' : '#FAFAFA';
+          // Tapered shaded torso with subtle belt
+          const torsoGrad = ctx.createLinearGradient(-9, -50, 9, -24);
+          if (flash) {
+            torsoGrad.addColorStop(0, '#FFFFFF');
+            torsoGrad.addColorStop(1, '#FFFFFF');
+          } else if (isPlayer) {
+            torsoGrad.addColorStop(0, '#D4D4D8');
+            torsoGrad.addColorStop(1, '#71717A');
+          } else {
+            torsoGrad.addColorStop(0, '#FAFAFA');
+            torsoGrad.addColorStop(1, '#CBD5E1');
+          }
+          ctx.fillStyle = torsoGrad;
           ctx.beginPath();
-          ctx.arc(0, -61, 10.5, 0, Math.PI * 2);
+          ctx.moveTo(-9, -50);
+          ctx.lineTo(9, -50);
+          ctx.lineTo(6.5, -24);
+          ctx.lineTo(-6.5, -24);
+          ctx.closePath();
           ctx.fill();
+          ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+
+          // Leather belt & gold buckle
+          ctx.fillStyle = '#27272A';
+          ctx.fillRect(-7, -28, 14, 4);
+          ctx.fillStyle = '#D6B98C';
+          ctx.fillRect(-2.5, -28, 5, 4);
+
+          // Shaded Head / Armored Knight Helmet
+          const headGrad = ctx.createRadialGradient(-3, -65, 2, 0, -61, 12);
+          if (flash) {
+            headGrad.addColorStop(0, '#FFFFFF');
+            headGrad.addColorStop(1, '#FFFFFF');
+          } else if (isPlayer) {
+            headGrad.addColorStop(0, '#A1A1AA');
+            headGrad.addColorStop(1, '#3F3F46');
+          } else {
+            headGrad.addColorStop(0, '#FFFFFF');
+            headGrad.addColorStop(1, '#CBD5E1');
+          }
+          ctx.fillStyle = headGrad;
+          ctx.beginPath();
+          ctx.arc(0, -61, 11, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
 
           if (isPlayer) {
             // Ragdoll Archers progressive piece-by-piece armor (exact wiki order!)
@@ -1884,87 +1972,136 @@ export default function StickmanArcherGame() {
             // Lv 0: Bare | Lv 1: Helmet | Lv 2: +Right Shoulder | Lv 3: +Left Shoulder | Lv 4: +Leggings | Lv 5: +Chestplate
             if (armorLv >= 1) {
               ctx.fillStyle = '#18181B';
-              ctx.fillRect(1, -64, 9, 5);
+              ctx.beginPath();
+              ctx.roundRect(1, -64.5, 10, 5.5, 2);
+              ctx.fill();
               ctx.fillStyle = '#EF4444';
-              ctx.fillRect(4, -62.5, 3, 2);
+              ctx.fillRect(4.5, -62.8, 3.2, 2.2);
+              // Helmet plume crest
               ctx.fillStyle = hatColor;
-              ctx.fillRect(-2, -74, 5, 6);
+              ctx.beginPath();
+              ctx.moveTo(-2, -72);
+              ctx.quadraticCurveTo(-8, -80, -14, -74);
+              ctx.quadraticCurveTo(-6, -72, 2, -72);
+              ctx.fill();
             }
             if (armorLv >= 2) {
-              // Right shoulder pad
               ctx.fillStyle = '#71717A';
-              ctx.beginPath(); ctx.arc(8, -46, 5.5, 0, Math.PI * 2); ctx.fill();
+              ctx.beginPath(); ctx.arc(8.5, -47, 5.8, 0, Math.PI * 2); ctx.fill();
+              ctx.strokeStyle = '#E4E4E7'; ctx.lineWidth = 1; ctx.stroke();
             }
             if (armorLv >= 3) {
-              // Left shoulder pad
               ctx.fillStyle = '#71717A';
-              ctx.beginPath(); ctx.arc(-8, -46, 5.5, 0, Math.PI * 2); ctx.fill();
+              ctx.beginPath(); ctx.arc(-8.5, -47, 5.8, 0, Math.PI * 2); ctx.fill();
+              ctx.strokeStyle = '#E4E4E7'; ctx.lineWidth = 1; ctx.stroke();
             }
             if (armorLv >= 4) {
-              // Leggings / greaves
               ctx.strokeStyle = '#71717A';
-              ctx.lineWidth = 8;
+              ctx.lineWidth = 8.2;
               ctx.beginPath();
-              ctx.moveTo(-4, -14); ctx.lineTo(-10, 0);
-              ctx.moveTo(4, -14); ctx.lineTo(10, 0);
+              ctx.moveTo(-4, -14); ctx.lineTo(-12, -2);
+              ctx.moveTo(4, -14); ctx.lineTo(12, -2);
               ctx.stroke();
             }
             if (armorLv >= 5) {
-              // Heavy chestplate + gold trim
               ctx.fillStyle = '#52525B';
-              ctx.beginPath(); ctx.roundRect(-9, -51, 18, 25, 4); ctx.fill();
+              ctx.beginPath(); ctx.roundRect(-9.5, -51, 19, 25, 4); ctx.fill();
               ctx.strokeStyle = '#D6B98C';
               ctx.lineWidth = 1.6;
               ctx.strokeRect(-7, -48, 14, 19);
             }
           } else {
-            // Colored Hat for enemies
+            // Enemy pointed hat + brim + glowing fierce eyes
             ctx.fillStyle = hatColor;
             ctx.beginPath();
-            ctx.moveTo(-15, -66);
-            ctx.lineTo(15, -66);
-            ctx.lineTo(0, -88);
+            ctx.moveTo(-16, -66);
+            ctx.lineTo(16, -66);
+            ctx.lineTo(0, -90);
             ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = 'rgba(0,0,0,0.28)';
+            ctx.fillRect(-16, -67, 32, 3);
+            ctx.fillStyle = scale > 1.2 ? '#FACC15' : '#FB7185';
+            ctx.beginPath();
+            ctx.arc(-5, -61, 2, 0, Math.PI * 2);
             ctx.fill();
           }
 
-          // Shield Bearer front tower shield
+          // Shield Bearer front tower shield with bevel
           if (isShield) {
-            ctx.fillStyle = '#64748B';
-            ctx.fillRect(-20, -52, 8, 30);
+            ctx.fillStyle = '#475569';
+            ctx.beginPath();
+            ctx.roundRect(-22, -54, 10, 34, 3);
+            ctx.fill();
             ctx.strokeStyle = '#E2E8F0';
             ctx.lineWidth = 2;
-            ctx.strokeRect(-20, -52, 8, 30);
+            ctx.stroke();
+            ctx.fillStyle = '#94A3B8';
+            ctx.fillRect(-18, -42, 3, 10);
           }
 
-          // Bow arm (golden curved bow with live drawstring pullback when dragging!)
+          // Articulated Bow + Draw Arms (live drawstring pullback!)
           ctx.save();
           ctx.translate(0, -46);
           ctx.rotate(angle);
           const pullBack =
             isPlayer && sim.dragging
-              ? Math.min(14, (Math.hypot(sim.dragVec.dx, sim.dragVec.dy) / CONFIG.maxPullPx) * 14)
-              : 2;
-          ctx.strokeStyle = '#F59E0B';
-          ctx.lineWidth = 3.5;
+              ? Math.min(15, (Math.hypot(sim.dragVec.dx, sim.dragVec.dy) / CONFIG.maxPullPx) * 15)
+              : 2.5;
+
+          // Front holding arm
+          ctx.strokeStyle = limbColor;
+          ctx.lineWidth = 5;
           ctx.beginPath();
-          ctx.arc(14, 0, 17, -1.25, 1.25);
+          ctx.moveTo(0, 0);
+          ctx.lineTo(24, 0);
           ctx.stroke();
+
+          // Drawstring pulling arm
+          ctx.strokeStyle = limbColor;
+          ctx.lineWidth = 4.6;
+          ctx.beginPath();
+          ctx.moveTo(-2, 0);
+          ctx.lineTo(12 - pullBack, 2);
+          ctx.stroke();
+
+          // Ornate curved golden recurve bow
+          ctx.strokeStyle = '#D97706';
+          ctx.lineWidth = 4.2;
+          ctx.beginPath();
+          ctx.arc(14, 0, 18, -1.28, 1.28);
+          ctx.stroke();
+          ctx.strokeStyle = '#FDE68A';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(14, 0, 18, -1.15, 1.15);
+          ctx.stroke();
+
+          // Bowstring
           ctx.strokeStyle = '#F4ECE4';
           ctx.lineWidth = 1.4;
           ctx.beginPath();
-          ctx.moveTo(19, -16);
+          ctx.moveTo(19, -17);
           ctx.lineTo(14 - pullBack, 0);
-          ctx.lineTo(19, 16);
+          ctx.lineTo(19, 17);
           ctx.stroke();
+
+          // Nocked arrow preview while dragging
           if (isPlayer && sim.dragging) {
             const arrowCol = sim.activeSpell === 'none' ? '#F4ECE4' : CONFIG.spells[sim.activeSpell].color;
             ctx.strokeStyle = arrowCol;
-            ctx.lineWidth = 2.5;
+            ctx.lineWidth = 2.6;
             ctx.beginPath();
             ctx.moveTo(14 - pullBack, 0);
-            ctx.lineTo(34 - pullBack, 0);
+            ctx.lineTo(35 - pullBack, 0);
             ctx.stroke();
+            ctx.fillStyle = arrowCol;
+            ctx.beginPath();
+            ctx.moveTo(40 - pullBack, 0);
+            ctx.lineTo(32 - pullBack, -4);
+            ctx.lineTo(32 - pullBack, 4);
+            ctx.closePath();
+            ctx.fill();
           }
           ctx.restore();
         }
