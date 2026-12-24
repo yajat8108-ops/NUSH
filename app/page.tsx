@@ -2,6 +2,7 @@
 
 import React from 'react';
 import dynamic from 'next/dynamic';
+import { MotionConfig } from 'framer-motion';
 
 // ── Above-fold & Persistent Controllers ─────────────────────────────
 import UniverseProgressHUD   from '@/components/UniverseProgressHUD';
@@ -90,7 +91,10 @@ export default function Home() {
   }, []);
 
   return (
-    <>
+    <MotionConfig
+      reducedMotion="user"
+      transition={{ ease: [0.23, 1, 0.32, 1], duration: 0.38 }}
+    >
       {/* 0. STEALTH & DISGUISE CAMOUFLAGE GATEWAYS */}
       <StealthGate />
       <PanicButton />
@@ -443,6 +447,6 @@ export default function Home() {
           2026 recap &middot; six months of pure magic &middot; forever to go ❤️🎶😭
         </footer>
       </main>
-    </>
+    </MotionConfig>
   );
 }

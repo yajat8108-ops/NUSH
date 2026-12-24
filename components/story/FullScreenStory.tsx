@@ -300,8 +300,9 @@ export default function FullScreenStory() {
               {brandDocked && (
                 <motion.button
                   layoutId="yajatNushBrandMorph"
+                  layout="position"
                   onClick={handleReplay}
-                  transition={{ type: 'spring', stiffness: 250, damping: 28 }}
+                  transition={{ type: 'spring', stiffness: 175, damping: 25, mass: 0.9 }}
                   className="font-caveat text-3xl sm:text-4xl font-bold leading-none cursor-pointer whitespace-nowrap"
                   style={{
                     color: 'var(--text-main)',
@@ -392,7 +393,8 @@ export default function FullScreenStory() {
                 {slide.isIntro ? (
                   <motion.h1
                     layoutId="yajatNushBrandMorph"
-                    transition={{ type: 'spring', stiffness: 250, damping: 28 }}
+                    layout="position"
+                    transition={{ type: 'spring', stiffness: 175, damping: 25, mass: 0.9 }}
                     className="font-caveat font-bold leading-[0.92] text-6xl sm:text-8xl md:text-[7.2rem]"
                     style={{
                       color: 'var(--text-main)',
@@ -522,7 +524,7 @@ export default function FullScreenStory() {
                 <div className="relative z-10 md:col-span-6 flex justify-center">
                   <motion.div
                     layoutId="storyPhotoFrame"
-                    transition={{ type: 'spring', stiffness: 260, damping: 28 }}
+                    transition={{ type: 'spring', stiffness: 190, damping: 26, mass: 0.85 }}
                     className="photo-glow-frame p-2.5 rounded-[30px] w-full max-w-[330px]"
                     style={{
                       background: 'var(--bg-main)',

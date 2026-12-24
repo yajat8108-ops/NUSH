@@ -424,14 +424,22 @@ export default function Recap2026Section() {
                     SoundEngine.click();
                     setFilter(f.id);
                   }}
-                  className="px-3.5 py-1.5 rounded-full text-xs font-mono font-bold transition-colors cursor-pointer"
+                  className="relative px-3.5 py-1.5 rounded-full text-xs font-mono font-bold transition-colors cursor-pointer"
                   style={{
-                    background: active ? 'var(--accent-strong)' : 'var(--surface)',
                     color: active ? 'var(--bg-main)' : 'var(--text-main)',
                     border: `1px solid ${active ? 'transparent' : 'var(--border-subtle)'}`,
+                    background: active ? 'transparent' : 'var(--surface)',
                   }}
                 >
-                  {f.label}
+                  {active && (
+                    <motion.span
+                      layoutId="recapActiveFilterPill"
+                      transition={{ type: 'spring', stiffness: 320, damping: 28 }}
+                      className="absolute inset-0 rounded-full z-0"
+                      style={{ background: 'var(--accent-strong)' }}
+                    />
+                  )}
+                  <span className="relative z-10">{f.label}</span>
                 </button>
               );
             })}
