@@ -309,7 +309,7 @@ export default function FullScreenStory() {
                   }}
                   title="Return to opening"
                 >
-                  Yajat &amp; Nush
+                  Yajat <span className="glow-letter">&amp;</span> Nush
                 </motion.button>
               )}
 
@@ -354,14 +354,13 @@ export default function FullScreenStory() {
               {/* Copy Side */}
               <div className={slide.photo ? 'md:col-span-6 space-y-5' : 'space-y-5'}>
                 <div
-                  className={`inline-flex items-center gap-2.5 px-3.5 py-1 rounded-full font-mono text-[10px] uppercase tracking-[0.22em] font-bold ${
+                  className={`glow-accent-pill inline-flex items-center gap-2.5 px-3.5 py-1 rounded-full font-mono text-[10px] uppercase tracking-[0.22em] font-bold ${
                     slide.photo ? '' : 'mx-auto'
                   }`}
                   style={{
                     background: 'var(--surface)',
                     color: 'var(--accent-strong)',
                     border: '1px solid var(--border-subtle)',
-                    boxShadow: '0 0 24px color-mix(in srgb, var(--accent-strong) 18%, transparent)',
                   }}
                 >
                   <span>{slide.label}</span>
@@ -380,7 +379,7 @@ export default function FullScreenStory() {
                       textShadow: '0 0 42px color-mix(in srgb, var(--accent-strong) 38%, transparent)',
                     }}
                   >
-                    Yajat &amp; Nush
+                    Yajat <span className="glow-letter">&amp;</span> Nush
                   </motion.h1>
                 ) : (
                   <h2
@@ -390,7 +389,8 @@ export default function FullScreenStory() {
                       textShadow: '0 0 32px color-mix(in srgb, var(--accent-strong) 26%, transparent)',
                     }}
                   >
-                    {slide.title}
+                    <span className="glow-letter">{slide.title.charAt(0)}</span>
+                    {slide.title.slice(1)}
                   </h2>
                 )}
 

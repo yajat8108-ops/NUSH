@@ -557,6 +557,82 @@ main h2.font-caveat {
   color: #7C4B5A !important;
 }
 
+/* ===== Glowing Letter & Accent Highlight System (Both Themes) ===== */
+@keyframes letterGlow {
+  0%, 100% {
+    text-shadow: 0 0 10px rgba(199, 64, 108, 0.55),
+                 0 0 26px rgba(199, 125, 145, 0.45),
+                 0 0 46px rgba(244, 213, 220, 0.5);
+    filter: brightness(1);
+  }
+  50% {
+    text-shadow: 0 0 16px rgba(199, 52, 98, 0.85),
+                 0 0 38px rgba(199, 125, 145, 0.68),
+                 0 0 64px rgba(199, 64, 108, 0.35);
+    filter: brightness(1.08);
+  }
+}
+
+@keyframes letterGlowDark {
+  0%, 100% {
+    text-shadow: 0 0 12px rgba(214, 185, 140, 0.55),
+                 0 0 30px rgba(214, 185, 140, 0.36);
+    filter: brightness(1);
+  }
+  50% {
+    text-shadow: 0 0 20px rgba(214, 185, 140, 0.92),
+                 0 0 46px rgba(214, 185, 140, 0.55);
+    filter: brightness(1.12);
+  }
+}
+
+.glow-letter {
+  display: inline-block;
+  color: #B84C6E;
+  animation: letterGlow 2.8s ease-in-out infinite;
+  will-change: filter;
+}
+
+[data-theme='dark'] .glow-letter {
+  color: #D6B98C;
+  animation: letterGlowDark 2.8s ease-in-out infinite;
+}
+
+/* Hover shimmer sweep for primary buttons */
+@keyframes shimmerBorder {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(199, 125, 145, 0.4), 0 10px 26px rgba(166, 72, 102, 0.2); }
+  50% { box-shadow: 0 0 0 1.5px rgba(199, 64, 108, 0.72), 0 14px 34px rgba(166, 72, 102, 0.34); }
+}
+
+@keyframes shimmerBorderDark {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(214, 185, 140, 0.35), 0 12px 30px rgba(0, 0, 0, 0.4); }
+  50% { box-shadow: 0 0 0 1.5px rgba(214, 185, 140, 0.75), 0 16px 38px rgba(214, 185, 140, 0.18); }
+}
+
+.glow-accent-pill {
+  animation: shimmerBorder 3.6s ease-in-out infinite;
+}
+
+[data-theme='dark'] .glow-accent-pill {
+  animation: shimmerBorderDark 3.6s ease-in-out infinite;
+}
+
+/* Smooth GPU-composited card entrance utility */
+@keyframes softRise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.anniversary-section > * {
+  animation: softRise 0.45s var(--ease-out) both;
+}
+
 /* ===== Smooth GPU-Composited Glow Cursor ===== */
 .glow-cursor-aura {
   position: fixed;

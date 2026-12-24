@@ -10,102 +10,74 @@ interface HeartGate3DProps {
   onEntered: () => void;
 }
 
-type GatePhase = 'aim' | 'arrow' | 'opening' | 'done';
+type GatePhase = 'target' | 'zoomOut' | 'opening' | 'enter';
 
 function createHeartHalfGeometry(side: 'left' | 'right'): THREE.ExtrudeGeometry {
   const s = side === 'right' ? 1 : -1;
   const shape = new THREE.Shape();
-  // Start at bottom tip (0, -1.35) -> curve up outer lobe -> curve back down to center cleft (0, 0.55)
-  shape.moveTo(0, -1.35);
-  shape.bezierCurveTo(
-    s * 0.42, -0.95,
-    s * 1.55, -0.25,
-    s * 1.52, 0.58
-  );
-  shape.bezierCurveTo(
-    s * 1.50, 1.32,
-    s * 0.65, 1.62,
-    s * 0.16, 1.05
-  );
-  shape.bezierCurveTo(
-    s * 0.06, 0.90,
-    s * 0.01, 0.72,
-    0, 0.58
-  );
-  shape.lineTo(0, -1.35);
+  shape.moveTo(0, -1.4);
+  shape.bezierCurveTo(s * 0.45, -0.98, s * 1.62, -0.25, s * 1.58, 0.62);
+  shape.bezierCurveTo(s * 1.56, 1.38, s * 0.68, 1.68, s * 0.16, 1.1);
+  shape.bezierCurveTo(s * 0.06, 0.94, s * 0.01, 0.74, 0, 0.6);
+  shape.lineTo(0, -1.4);
 
   const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: 0.34,
+    depth: 0.36,
     bevelEnabled: true,
-    bevelThickness: 0.12,
-    bevelSize: 0.09,
+    bevelThickness: 0.13,
+    bevelSize: 0.1,
     bevelSegments: 5,
     curveSegments: 28,
   });
-  // Center along Z depth so the pivot feels thick and sculpted
-  geo.translate(0, 0, -0.17);
+  geo.translate(0, 0, -0.18);
   return geo;
-}
-
-function createCupidArrow(): THREE.Group {
-  const arrow = new THREE.Group();
-  const goldMat = new THREE.MeshStandardMaterial({
-    color: 0xd6b98c,
-    emissive: 0xd6b98c,
-    emissiveIntensity: 0.45,
-    metalness: 0.85,
-    roughness: 0.22,
-  });
-  const tipMat = new THREE.MeshStandardMaterial({
-    color: 0xffe8c2,
-    emissive: 0xffd08a,
-    emissiveIntensity: 0.85,
-    metalness: 0.9,
-    roughness: 0.15,
-  });
-  const featherMat = new THREE.MeshStandardMaterial({
-    color: 0xc77d91,
-    emissive: 0x993556,
-    emissiveIntensity: 0.4,
-    roughness: 0.65,
-    side: THREE.DoubleSide,
-  });
-
-  // Shaft pointing along -Z (towards the heart)
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 2.4, 12), goldMat);
-  shaft.rotation.x = Math.PI / 2;
-  arrow.add(shaft);
-
-  // Heart/spear tip at front (-Z)
-  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.36, 4), tipMat);
-  tip.rotation.x = -Math.PI / 2;
-  tip.position.z = -1.32;
-  arrow.add(tip);
-
-  // Tail fletching feathers (+Z)
-  [0, Math.PI / 3, -Math.PI / 3].forEach((rot) => {
-    const fin = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 0.42), featherMat);
-    fin.rotation.y = Math.PI / 2;
-    fin.rotation.z = rot;
-    fin.position.z = 1.0;
-    arrow.add(fin);
-  });
-
-  return arrow;
 }
 
 export default function HeartGate3D({ onEntered }: HeartGate3DProps) {
   const mountRef = useRef<HTMLDivElement>(null);
-  const phaseRef = useRef<GatePhase>('aim');
-  const [phase, setPhase] = useState<GatePhase>('aim');
+  const phaseRef = useRef<GatePhase>('target');
+  const [phase, setPhase] = useState<GatePhase>('target');
+  const [hint, setHint] = useState('Aim & shoot the glowing heart in the top-right corner!');
+  const [shot, setShot] = useState<{ x: number; y: number; hit: boolean; key: number } | null>(null);
+  const [missCount, setMissCount] = useState(0);
   const onEnteredRef = useRef(onEntered);
   onEnteredRef.current = onEntered;
 
-  const fireArrow = () => {
-    if (phaseRef.current !== 'aim') return;
-    phaseRef.current = 'arrow';
-    setPhase('arrow');
-    SoundEngine.chime();
+  const triggerHitSequence = (clientX: number, clientY: number) => {
+    if (phaseRef.current !== 'target') return;
+    setShot({ x: clientX, y: clientY, hit: true, key: Date.now() });
+    phaseRef.current = 'zoomOut';
+    setPhase('zoomOut');
+    SoundEngine.confettiPop();
+    confetti({
+      particleCount: 110,
+      spread: 95,
+      origin: {
+        x: Math.min(0.95, Math.max(0.05, clientX / window.innerWidth)),
+        y: Math.min(0.95, Math.max(0.05, clientY / window.innerHeight)),
+      },
+      colors: ['#D6B98C', '#C77D91', '#F4D5DC', '#FFFFFF'],
+    });
+  };
+
+  const handleStageClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (phaseRef.current !== 'target') return;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    // Target center is in the top-right corner
+    const targetX = w * 0.87;
+    const targetY = h * 0.16;
+    const dist = Math.hypot(e.clientX - targetX, e.clientY - targetY);
+    const hitRadius = Math.max(92, Math.min(w, h) * 0.15);
+
+    if (dist <= hitRadius) {
+      triggerHitSequence(targetX, targetY);
+    } else {
+      SoundEngine.click();
+      setMissCount((c) => c + 1);
+      setShot({ x: e.clientX, y: e.clientY, hit: false, key: Date.now() });
+      setHint('Almost! Aim at the glowing heart in the top-right corner ↗');
+    }
   };
 
   useEffect(() => {
@@ -117,154 +89,138 @@ export default function HeartGate3D({ onEntered }: HeartGate3DProps) {
     const H = container.clientHeight || window.innerHeight;
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x211713, 0.07);
+    scene.fog = new THREE.FogExp2(0x211713, 0.045);
 
-    const camera = new THREE.PerspectiveCamera(46, W / H, 0.1, 60);
-    camera.position.set(0, 0.1, 6.2);
+    const camera = new THREE.PerspectiveCamera(46, W / H, 0.1, 80);
+    // Start VERY close inside the glowing atmosphere so hitting the target zooms OUT to reveal the 3D heart!
+    camera.position.set(0, 0.1, 1.35);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(W, H);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.2;
+    renderer.toneMappingExposure = 1.25;
     container.appendChild(renderer.domElement);
 
-    // Three-point Midnight Romance lighting
-    scene.add(new THREE.HemisphereLight(0xffe6cc, 0x2a1813, 1.3));
+    scene.add(new THREE.HemisphereLight(0xffe6cc, 0x2a1813, 1.45));
     const keyLight = new THREE.DirectionalLight(0xffdfb0, 2.8);
-    keyLight.position.set(3.5, 4.5, 5.5);
+    keyLight.position.set(3.8, 4.8, 6.2);
     scene.add(keyLight);
 
-    const rimLight = new THREE.PointLight(0xc77d91, 6.0, 12);
-    rimLight.position.set(-3.2, 1.5, -2.2);
+    const rimLight = new THREE.PointLight(0xc77d91, 6.5, 14);
+    rimLight.position.set(-3.2, 1.5, -2.5);
     scene.add(rimLight);
 
-    const portalLight = new THREE.PointLight(0xffdfb0, 0.0, 10);
-    portalLight.position.set(0, 0, -0.6);
+    const portalLight = new THREE.PointLight(0xffe4be, 2.0, 12);
+    portalLight.position.set(0, 0, -0.4);
     scene.add(portalLight);
 
-    // Sculpted 3D Heart Material
+    // Sculpted 3D Heart Doors
     const heartMat = new THREE.MeshPhysicalMaterial({
       color: 0xa63a5a,
-      emissive: 0x3b121e,
+      emissive: 0x451222,
       emissiveIntensity: 0.45,
-      roughness: 0.28,
-      metalness: 0.22,
-      clearcoat: 0.9,
-      clearcoatRoughness: 0.18,
+      roughness: 0.25,
+      metalness: 0.24,
+      clearcoat: 0.92,
+      clearcoatRoughness: 0.16,
     });
 
-    // Two hinged door pivots at the outer edges so the heart splits down the middle and swings open
     const leftPivot = new THREE.Group();
     leftPivot.position.set(-0.02, 0.1, 0);
-    const leftMesh = new THREE.Mesh(createHeartHalfGeometry('left'), heartMat);
-    leftPivot.add(leftMesh);
+    leftPivot.add(new THREE.Mesh(createHeartHalfGeometry('left'), heartMat));
     scene.add(leftPivot);
 
     const rightPivot = new THREE.Group();
     rightPivot.position.set(0.02, 0.1, 0);
-    const rightMesh = new THREE.Mesh(createHeartHalfGeometry('right'), heartMat);
-    rightPivot.add(rightMesh);
+    rightPivot.add(new THREE.Mesh(createHeartHalfGeometry('right'), heartMat));
     scene.add(rightPivot);
 
-    // Luminous inner portal ring revealed as the heart opens
+    // Inner glowing portal disc
     const portalDisc = new THREE.Mesh(
-      new THREE.CircleGeometry(1.75, 48),
+      new THREE.CircleGeometry(1.9, 48),
       new THREE.MeshBasicMaterial({
-        color: 0xffe4be,
+        color: 0xffe8c6,
         transparent: true,
         opacity: 0.0,
         blending: THREE.AdditiveBlending,
       })
     );
-    portalDisc.position.set(0, 0.1, -0.8);
+    portalDisc.position.set(0, 0.1, -0.85);
     scene.add(portalDisc);
 
-    // Champagne gold floating dust particles
-    const count = 90;
+    // Champagne Gold + Dusty Rose ambient star dust
+    const count = 110;
     const pPositions = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
-      pPositions[i * 3] = (Math.random() - 0.5) * 9;
-      pPositions[i * 3 + 1] = (Math.random() - 0.5) * 6;
-      pPositions[i * 3 + 2] = (Math.random() - 0.5) * 5;
+      pPositions[i * 3] = (Math.random() - 0.5) * 10;
+      pPositions[i * 3 + 1] = (Math.random() - 0.5) * 7;
+      pPositions[i * 3 + 2] = (Math.random() - 0.5) * 8;
     }
     const pGeo = new THREE.BufferGeometry();
     pGeo.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
     const particles = new THREE.Points(
       pGeo,
-      new THREE.PointsMaterial({ color: 0xd6b98c, size: 0.065, transparent: true, opacity: 0.78 })
+      new THREE.PointsMaterial({ color: 0xd6b98c, size: 0.07, transparent: true, opacity: 0.8 })
     );
     scene.add(particles);
 
-    // 3D Cupid Arrow (hidden behind camera until shot)
-    const arrow = createCupidArrow();
-    arrow.position.set(0, 0.1, 7.2);
-    arrow.visible = false;
-    scene.add(arrow);
-
     const clock = new THREE.Clock();
-    let hitDone = false;
-    let openStart = 0;
-    let finishTimer: number | null = null;
+    let stageStart = 0;
+    let entered = false;
 
     const animate = () => {
       animId = requestAnimationFrame(animate);
       const t = clock.getElapsedTime();
+      particles.rotation.y = t * 0.055;
 
-      particles.rotation.y = t * 0.06;
-
-      if (phaseRef.current === 'aim') {
-        const beat = 1 + Math.sin(t * 2.8) * 0.035;
+      const phaseNow = phaseRef.current;
+      if (phaseNow === 'target') {
+        // Gentle breathing behind the target game
+        const beat = 1 + Math.sin(t * 2.4) * 0.025;
         leftPivot.scale.setScalar(beat);
         rightPivot.scale.setScalar(beat);
-        leftPivot.rotation.y = Math.sin(t * 0.7) * 0.04;
-        rightPivot.rotation.y = Math.sin(t * 0.7) * 0.04;
-      } else if (phaseRef.current === 'arrow') {
-        arrow.visible = true;
-        arrow.position.z -= 0.42;
-        arrow.rotation.z += 0.18;
-        if (arrow.position.z <= 0.15 && !hitDone) {
-          hitDone = true;
-          openStart = t;
+        leftPivot.position.x = -0.02;
+        rightPivot.position.x = 0.02;
+        camera.position.z = 1.35 + Math.sin(t * 0.8) * 0.06;
+      } else if (phaseNow === 'zoomOut') {
+        if (stageStart === 0) stageStart = t;
+        const p = Math.min((t - stageStart) / 1.35, 1);
+        const eased = 1 - Math.pow(1 - p, 3);
+        // Zoom OUT smoothly to reveal the full giant sculpted 3D heart!
+        camera.position.z = 1.35 + eased * 5.35; // -> 6.7
+        if (p >= 1) {
+          stageStart = t;
           phaseRef.current = 'opening';
           setPhase('opening');
-          SoundEngine.confettiPop();
-          confetti({
-            particleCount: 150,
-            spread: 115,
-            origin: { x: 0.5, y: 0.5 },
-            colors: ['#D6B98C', '#C77D91', '#F4D5DC', '#FFFFFF'],
-          });
+          SoundEngine.chime();
         }
-      } else if (phaseRef.current === 'opening') {
-        const elapsed = t - openStart;
-        const p = Math.min(elapsed / 1.45, 1);
+      } else if (phaseNow === 'opening') {
+        const p = Math.min((t - stageStart) / 1.35, 1);
         const eased = 1 - Math.pow(1 - p, 3);
+        // Split & swing open the giant 3D heart like grand double doors
+        leftPivot.position.x = -0.02 - eased * 1.48;
+        rightPivot.position.x = 0.02 + eased * 1.48;
+        leftPivot.rotation.y = -eased * 1.6;
+        rightPivot.rotation.y = eased * 1.6;
 
-        // Arrow fades forward out of sight
-        arrow.position.z -= 0.25;
-        if (arrow.position.z < -4) arrow.visible = false;
+        portalLight.intensity = 2 + eased * 14;
+        (portalDisc.material as THREE.MeshBasicMaterial).opacity = eased * 0.88;
+        portalDisc.scale.setScalar(0.8 + eased * 1.6);
 
-        // Heart halves swing open smoothly like grand doors
-        leftPivot.position.x = -0.02 - eased * 1.35;
-        rightPivot.position.x = 0.02 + eased * 1.35;
-        leftPivot.rotation.y = -eased * 1.55;
-        rightPivot.rotation.y = eased * 1.55;
-
-        // Luminous warm portal expands
-        portalLight.intensity = eased * 14;
-        (portalDisc.material as THREE.MeshBasicMaterial).opacity = eased * 0.85;
-        portalDisc.scale.setScalar(0.8 + eased * 1.5);
-
-        // Camera zooms smoothly straight through the open heart into the website
-        camera.position.z = 6.2 - eased * 4.4;
-
-        if (p >= 1 && !finishTimer) {
-          phaseRef.current = 'done';
-          setPhase('done');
-          finishTimer = window.setTimeout(() => {
-            onEnteredRef.current();
-          }, 260);
+        if (p >= 1) {
+          stageStart = t;
+          phaseRef.current = 'enter';
+          setPhase('enter');
+        }
+      } else if (phaseNow === 'enter') {
+        const p = Math.min((t - stageStart) / 0.95, 1);
+        const eased = p * p * (3 - 2 * p);
+        // Zoom straight IN through the open heart into the website!
+        camera.position.z = 6.7 - eased * 6.9;
+        if (p >= 1 && !entered) {
+          entered = true;
+          onEnteredRef.current();
         }
       }
 
@@ -284,7 +240,6 @@ export default function HeartGate3D({ onEntered }: HeartGate3DProps) {
 
     return () => {
       cancelAnimationFrame(animId);
-      if (finishTimer) window.clearTimeout(finishTimer);
       window.removeEventListener('resize', onResize);
       renderer.dispose();
       pGeo.dispose();
@@ -298,71 +253,126 @@ export default function HeartGate3D({ onEntered }: HeartGate3DProps) {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.45 }}
-      onClick={fireArrow}
-      className="fixed inset-0 z-[1000000] flex flex-col items-center justify-between p-6 select-none cursor-crosshair overflow-hidden"
+      onClick={handleStageClick}
+      className="fixed inset-0 z-[1000000] select-none overflow-hidden cursor-crosshair"
       style={{
         background: 'radial-gradient(ellipse at center, #493027 0%, #211713 58%, #130c0a 100%)',
       }}
     >
-      {/* Fullscreen 3D Canvas */}
-      <div ref={mountRef} className="absolute inset-0" />
+      {/* Fullscreen 3D Heart Stage */}
+      <div ref={mountRef} className="absolute inset-0 pointer-events-none" />
 
-      {/* Top Subtle Eyebrow */}
-      <div className="relative z-10 text-center pt-4 pointer-events-none">
-        <p className="font-mono text-[11px] uppercase tracking-[0.26em] text-[#D6B98C] font-bold">
-          ✦ Secret Portal Unlocked ✦
-        </p>
-      </div>
-
-      {/* Bottom Interactive Prompt */}
-      <AnimatePresence mode="wait">
-        {phase === 'aim' && (
-          <motion.div
-            key="aim-cta"
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 10 }}
-            className="relative z-10 text-center pb-6 space-y-3"
+      {/* Top-Right Interactive Glowing Target Heart */}
+      <AnimatePresence>
+        {phase === 'target' && (
+          <motion.button
+            key="target-heart"
+            type="button"
+            initial={{ scale: 0.6, opacity: 0 }}
+            animate={{
+              scale: [1, 1.14, 1],
+              opacity: 1,
+              y: [0, -8, 0],
+            }}
+            exit={{ scale: 2.2, opacity: 0 }}
+            transition={{
+              scale: { repeat: Infinity, duration: 1.5, ease: 'easeInOut' },
+              y: { repeat: Infinity, duration: 2.6, ease: 'easeInOut' },
+            }}
+            onClick={(e) => {
+              e.stopPropagation();
+              triggerHitSequence(e.clientX, e.clientY);
+            }}
+            aria-label="Shoot the target heart"
+            className="absolute top-[10%] right-[8%] sm:right-[9%] z-20 flex flex-col items-center cursor-crosshair group"
           >
-            <h2 className="font-caveat text-4xl sm:text-5xl font-bold text-[#F4ECE4]">
-              Shoot Through My Heart
-            </h2>
-            <p className="font-mono text-xs text-[#CBB39B]">
-              Tap the heart or click below to open the gate into our universe
-            </p>
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                fireArrow();
-              }}
-              className="px-7 py-3 rounded-full font-mono text-xs font-bold shadow-xl transition-transform hover:scale-105 active:scale-95 cursor-pointer"
+            <div
+              className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-full flex items-center justify-center"
               style={{
-                background: '#D6B98C',
-                color: '#211713',
-                boxShadow: '0 8px 30px rgba(214, 185, 140, 0.35)',
+                border: '2px dashed rgba(214, 185, 140, 0.78)',
+                boxShadow: '0 0 36px rgba(199, 64, 108, 0.7), inset 0 0 22px rgba(214, 185, 140, 0.35)',
               }}
             >
-              💘 Shoot Arrow &amp; Enter
-            </button>
-          </motion.div>
+              <span className="text-3xl sm:text-4xl drop-shadow-[0_0_16px_rgba(255,140,175,0.95)] group-hover:scale-110 transition-transform">
+                💖
+              </span>
+            </div>
+            <span className="mt-2 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#D6B98C] drop-shadow">
+              Shoot Here ↗
+            </span>
+          </motion.button>
         )}
+      </AnimatePresence>
 
-        {(phase === 'arrow' || phase === 'opening' || phase === 'done') && (
+      {/* Flying Golden Arrow Animation from Bottom-Left toward Clicked Point */}
+      <AnimatePresence>
+        {shot && (
           <motion.div
-            key="opening-msg"
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="relative z-10 text-center pb-8 pointer-events-none"
+            key={shot.key}
+            initial={{ left: '10%', top: '86%', scale: 0.9, opacity: 1, rotate: -38 }}
+            animate={{
+              left: shot.x,
+              top: shot.y,
+              scale: shot.hit ? 1.25 : 0.7,
+              opacity: shot.hit ? 0 : 0.1,
+            }}
+            transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
+            className="fixed z-30 pointer-events-none text-4xl drop-shadow-[0_0_18px_rgba(214,185,140,0.95)]"
+            style={{ transform: 'translate(-50%, -50%)' }}
           >
-            <h2 className="font-caveat text-5xl sm:text-6xl font-bold text-[#F4ECE4]">
-              Welcome Home, Nushi
-            </h2>
-            <p className="font-mono text-xs text-[#D6B98C] mt-1 tracking-widest uppercase">
-              Opening the gate to our 2026 universe...
-            </p>
+            🏹
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Bottom-Left Bow Visual */}
+      {phase === 'target' && (
+        <div className="absolute bottom-8 left-8 z-10 pointer-events-none flex items-center gap-2 text-[#D6B98C] font-mono text-[11px] opacity-85">
+          <span className="text-3xl -rotate-45">🏹</span>
+          <span className="hidden sm:inline tracking-widest uppercase">Cupid Bow Ready</span>
+        </div>
+      )}
+
+      {/* Center Minimal Prompt / Sequence Caption */}
+      <div className="absolute inset-x-0 bottom-10 z-20 text-center px-6 pointer-events-none">
+        <AnimatePresence mode="wait">
+          {phase === 'target' && (
+            <motion.div
+              key={`hint-${missCount}`}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              className="space-y-1.5"
+            >
+              <h2 className="font-caveat text-4xl sm:text-5xl font-bold text-[#F4ECE4]">
+                Hit The Heart To Enter
+              </h2>
+              <p className="font-mono text-xs text-[#D6B98C]">{hint}</p>
+            </motion.div>
+          )}
+          {phase === 'zoomOut' && (
+            <motion.h2
+              key="zoomOut"
+              initial={{ opacity: 0, scale: 0.94 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0 }}
+              className="font-caveat text-4xl sm:text-5xl font-bold text-[#D6B98C]"
+            >
+              Direct Hit… Watch My Heart Reveal
+            </motion.h2>
+          )}
+          {(phase === 'opening' || phase === 'enter') && (
+            <motion.h2
+              key="enter"
+              initial={{ opacity: 0, scale: 0.94 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="font-caveat text-5xl sm:text-6xl font-bold text-[#F4ECE4]"
+            >
+              Welcome Home, Nushi
+            </motion.h2>
+          )}
+        </AnimatePresence>
+      </div>
     </motion.div>
   );
 }
