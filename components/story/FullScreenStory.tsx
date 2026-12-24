@@ -1,396 +1,558 @@
 'use client';
 
-import React from 'react';
-import { motion } from 'framer-motion';
-import { ArrowDown, Play, Download, Compass } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import {
+  Play,
+  Pause,
+  ChevronLeft,
+  ChevronRight,
+  Volume2,
+  VolumeX,
+  Download,
+  Compass,
+  RotateCcw,
+  Music2,
+} from 'lucide-react';
 import { useUniverseStore } from '@/lib/universeStore';
 import { SoundEngine } from '@/lib/audio';
+import { CHAPTER_TRACKS, storySoundtrack } from '@/lib/storySoundtrack';
 
-interface Chapter {
-  num: string;
+interface StorySlide {
+  id: string;
+  label: string;
   date: string;
   title: string;
   line: string;
   photo?: string;
   photoAlt?: string;
-  elevated?: boolean;
+  isIntro?: boolean;
+  isFinale?: boolean;
+  durationMs: number;
 }
 
-const CHAPTERS: Chapter[] = [
+const SLIDES: StorySlide[] = [
   {
-    num: '01',
+    id: 'intro',
+    label: 'Prologue',
+    date: 'June 22 — December 25, 2026',
+    title: 'Yajat & Nush',
+    line: 'Six quiet, chaotic, unforgettable months — played one chapter and one melody at a time.',
+    isIntro: true,
+    durationMs: 6500,
+  },
+  {
+    id: '01',
+    label: 'Chapter 01',
     date: 'June 2026',
     title: 'One Guitar & A Pact',
     line: 'A summer hackathon, late-night confessions, and one line that changed everything: “In boys, I don’t trust anyone but me.”',
     photo: '/photos/photo-1.jpg',
     photoAlt: 'Early memory together',
+    durationMs: 6500,
   },
   {
-    num: '02',
+    id: '02',
+    label: 'Chapter 02',
     date: 'July 23 · August 22, 2026',
     title: 'First Milestones',
     line: 'The first smooch on the 23rd, our first actual kiss just past AB-2, and staying on call till 4:23 AM watching you sleep safely.',
     photo: '/photos/late-night-call.png',
     photoAlt: 'All-night video call',
-    elevated: true,
+    durationMs: 6500,
   },
   {
-    num: '03',
+    id: '03',
+    label: 'Chapter 03',
     date: 'November 2–3, 2026',
     title: 'Through Thick & Thin',
     line: 'A scary accident on my way to pick you up — and the reminder that even on the roughest roads, I would still drive straight to you.',
+    durationMs: 6000,
   },
   {
-    num: '04',
+    id: '04',
+    label: 'Chapter 04',
     date: 'November 2026',
     title: 'Indore Hackathon Win',
     line: 'From coding online in summer to winning our very first hackathon together at Acropolis Institute (IEEE CIS), Indore.',
     photo: '/photos/recap2026/hackathon-squidgame.jpg',
     photoAlt: 'Indore hackathon win Squid Game photo',
-    elevated: true,
+    durationMs: 6500,
   },
   {
-    num: '05',
+    id: '05',
+    label: 'Chapter 05',
     date: 'November 2026 · Winter Break',
     title: 'Diwali From Afar',
     line: 'Both of us home for the break, miles apart — yet your photo in festive red outshined every diya on my screen.',
     photo: '/photos/recap2026/diwali-makeup.jpg',
     photoAlt: 'Diwali festive glow photo',
+    durationMs: 6500,
   },
   {
-    num: '06',
+    id: '06',
+    label: 'Chapter 06',
     date: 'November 26–27, 2026',
     title: 'Food Fest in Traditional',
     line: 'Kurtas, golden-hour glances, a decorated camel selfie, and two evenings that brought us closer than ever.',
     photo: '/photos/recap2026/foodfest-traditional-golden.jpg',
     photoAlt: 'Food Fest golden hour in traditional outfits',
-    elevated: true,
+    durationMs: 6500,
   },
   {
-    num: '07',
+    id: '07',
+    label: 'Chapter 07',
     date: 'December 2026',
     title: 'Samvitya Fairy Lights',
     line: 'Matching black jackets, goofy selfies, dancing under warm yellow lights, and kneeling just to hear you laugh.',
     photo: '/photos/recap2026/samvitya-fairylights-2.jpg',
     photoAlt: 'Samvitya under fairy lights',
+    durationMs: 6500,
+  },
+  {
+    id: '08',
+    label: 'Chapter 08 · Finale',
+    date: 'December 25, 2026',
+    title: 'Avengers: Doomsday',
+    line: 'Our very first solo outing — just the two of us stepping out together to close 2026.',
+    isFinale: true,
+    durationMs: 9000,
   },
 ];
 
 export default function FullScreenStory() {
   const { setActiveTab, setYearWrappedOpen } = useUniverseStore();
+  const [index, setIndex] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [started, setStarted] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [progress, setProgress] = useState(0);
 
-  const scrollToFirstChapter = () => {
+  const slide = SLIDES[index];
+  const track = CHAPTER_TRACKS[slide.id] || CHAPTER_TRACKS.intro;
+
+  const goNext = useCallback(() => {
+    setProgress(0);
+    setIndex((i) => (i < SLIDES.length - 1 ? i + 1 : i));
+  }, []);
+
+  const goPrev = useCallback(() => {
+    setProgress(0);
+    setIndex((i) => (i > 0 ? i - 1 : 0));
+  }, []);
+
+  const handleStart = () => {
     SoundEngine.click();
-    const el = document.getElementById('chapter-01');
-    el?.scrollIntoView({ behavior: 'smooth' });
+    setStarted(true);
+    setIsPlaying(true);
+    setMuted(false);
+    storySoundtrack.setMuted(false);
+    storySoundtrack.playTrack(slide.id);
+    if (index === 0) {
+      setIndex(1);
+      setProgress(0);
+    }
   };
 
+  const handleReplay = () => {
+    SoundEngine.click();
+    setIndex(0);
+    setProgress(0);
+    setStarted(true);
+    setIsPlaying(true);
+    storySoundtrack.playTrack('intro');
+  };
+
+  const handleTogglePlay = () => {
+    SoundEngine.click();
+    if (!started) {
+      setStarted(true);
+      storySoundtrack.playTrack(slide.id);
+      setIsPlaying(true);
+      return;
+    }
+    setIsPlaying((p) => {
+      const next = !p;
+      if (next) storySoundtrack.playTrack(slide.id);
+      else storySoundtrack.stop();
+      return next;
+    });
+  };
+
+  const handleToggleMute = () => {
+    setMuted((m) => {
+      const next = !m;
+      storySoundtrack.setMuted(next);
+      if (!next && isPlaying) storySoundtrack.playTrack(slide.id);
+      return next;
+    });
+  };
+
+  // Switch romantic soundtrack whenever chapter changes while playing
+  useEffect(() => {
+    if (started && isPlaying) {
+      storySoundtrack.playTrack(slide.id);
+    }
+  }, [slide.id, started, isPlaying]);
+
+  // Stop soundtrack on unmount
+  useEffect(() => {
+    return () => {
+      storySoundtrack.stop();
+    };
+  }, []);
+
+  // Auto-advance progress bar timer
+  useEffect(() => {
+    if (!isPlaying) return;
+    if (index === SLIDES.length - 1 && progress >= 100) {
+      setIsPlaying(false);
+      return;
+    }
+
+    const stepMs = 50;
+    const inc = (stepMs / slide.durationMs) * 100;
+    const id = window.setInterval(() => {
+      setProgress((prev) => {
+        if (prev + inc >= 100) {
+          if (index < SLIDES.length - 1) {
+            setIndex((curr) => curr + 1);
+            return 0;
+          }
+          setIsPlaying(false);
+          return 100;
+        }
+        return prev + inc;
+      });
+    }, stepMs);
+
+    return () => window.clearInterval(id);
+  }, [isPlaying, index, slide.durationMs, progress]);
+
+  // Keyboard shortcuts (Space = play/pause, Arrows = prev/next)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea') return;
+      if (e.key === 'ArrowRight') goNext();
+      else if (e.key === 'ArrowLeft') goPrev();
+      else if (e.key === ' ') {
+        e.preventDefault();
+        handleTogglePlay();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
   return (
-    <div
-      className="w-full"
-      style={{ background: 'var(--bg-main)', color: 'var(--text-main)' }}
+    <section
+      className="relative w-full min-h-[calc(100svh-88px)] flex flex-col justify-between overflow-hidden select-none"
+      style={{
+        background:
+          index % 2 === 1
+            ? 'radial-gradient(ellipse 80% 65% at 50% 45%, var(--surface) 0%, var(--bg-main) 82%)'
+            : 'radial-gradient(ellipse 75% 60% at 50% 40%, var(--surface) 0%, var(--bg-main) 78%)',
+        color: 'var(--text-main)',
+      }}
     >
-      {/* ── Screen 0: Rich Atmospheric Opening (60/30/10 Showcase) ── */}
-      <section
-        className="min-h-[calc(100svh-88px)] flex flex-col items-center justify-center px-6 py-16 text-center relative overflow-hidden"
-        style={{
-          background:
-            'radial-gradient(ellipse 75% 58% at 50% 42%, var(--surface) 0%, var(--bg-main) 78%)',
-        }}
-      >
-        {/* Outer editorial hairline frame using 10% accent */}
-        <div
-          className="absolute inset-5 sm:inset-8 rounded-[32px] pointer-events-none"
-          style={{ border: '1px solid var(--border-subtle)' }}
-        />
+      {/* Subtle outer hairline frame */}
+      <div
+        className="absolute inset-3 sm:inset-6 rounded-[28px] pointer-events-none"
+        style={{ border: '1px solid var(--border-subtle)' }}
+      />
 
-        <motion.div
-          initial={{ opacity: 0, y: 18 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, ease: [0.23, 1, 0.32, 1] }}
-          className="relative z-10 max-w-2xl space-y-6"
-        >
-          <div className="flex items-center justify-center gap-3">
-            <span className="h-[1px] w-10" style={{ background: 'var(--accent-strong)' }} />
-            <p
-              className="font-mono text-[11px] uppercase tracking-[0.28em] font-bold"
-              style={{ color: 'var(--accent-strong)' }}
-            >
-              June 22 — December 25, 2026
-            </p>
-            <span className="h-[1px] w-10" style={{ background: 'var(--accent-strong)' }} />
-          </div>
-
-          <h1
-            className="font-caveat text-6xl sm:text-8xl md:text-[7rem] font-bold leading-[0.92]"
-            style={{ color: 'var(--text-main)' }}
-          >
-            Yajat &amp; Nush
-          </h1>
-
-          <p
-            className="text-sm sm:text-base max-w-md mx-auto leading-relaxed"
-            style={{ color: 'var(--text-muted)' }}
-          >
-            Six quiet, chaotic, unforgettable months — told one full screen at a time.
-          </p>
-
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-4">
-            <button
-              onClick={scrollToFirstChapter}
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-full font-mono text-xs font-bold shadow-lg transition-transform hover:scale-[1.03] active:scale-95 cursor-pointer"
-              style={{
-                background: 'var(--accent-strong)',
-                color: 'var(--bg-main)',
-              }}
-            >
-              <span>Begin Our 2026 Story</span>
-              <ArrowDown className="w-3.5 h-3.5" />
-            </button>
-
-            <button
-              onClick={() => {
-                SoundEngine.chime();
-                setActiveTab('recap');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-full font-mono text-xs font-bold transition-transform hover:scale-[1.03] active:scale-95 cursor-pointer"
-              style={{
-                background: 'var(--surface)',
-                color: 'var(--text-main)',
-                border: '1px solid var(--accent-strong)',
-              }}
-            >
-              <span>2026 Recap &amp; Video</span>
-            </button>
-          </div>
-
-          {/* Subtle chapter dots cue */}
-          <div className="flex items-center justify-center gap-2 pt-8 opacity-75">
-            {CHAPTERS.map((c) => (
-              <span
-                key={c.num}
-                className="w-1.5 h-1.5 rounded-full"
-                style={{ background: 'var(--accent-strong)' }}
-              />
-            ))}
-          </div>
-        </motion.div>
-      </section>
-
-      {/* ── Screens 1–7: Alternating 60% / 30% Full-Screen Chapters with 10% Accent ── */}
-      {CHAPTERS.map((chapter, idx) => {
-        const hasPhoto = Boolean(chapter.photo);
-        const reverse = idx % 2 === 1;
-        return (
-          <section
-            key={chapter.num}
-            id={`chapter-${chapter.num}`}
-            className="min-h-[100svh] flex items-center justify-center px-6 py-20 border-t relative overflow-hidden"
-            style={{
-              background: chapter.elevated ? 'var(--surface)' : 'var(--bg-main)',
-              borderColor: 'var(--border-subtle)',
-            }}
-          >
-            {/* Oversized subtle chapter watermark in 10% accent */}
-            <span
-              aria-hidden="true"
-              className="absolute -top-6 right-6 sm:right-12 font-caveat font-bold text-[8rem] sm:text-[13rem] leading-none pointer-events-none select-none opacity-[0.07]"
-              style={{ color: 'var(--accent-strong)' }}
-            >
-              {chapter.num}
-            </span>
-
-            <motion.div
-              initial={{ opacity: 0, y: 24 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.3 }}
-              transition={{ duration: 0.65, ease: [0.23, 1, 0.32, 1] }}
-              className={`relative z-10 max-w-5xl w-full grid gap-10 md:gap-14 items-center ${
-                hasPhoto ? 'md:grid-cols-12' : 'text-center max-w-2xl'
-              }`}
-            >
-              {/* Text Column */}
-              <div
-                className={`${
-                  hasPhoto
-                    ? `md:col-span-6 space-y-5 ${reverse ? 'md:order-2' : 'md:order-1'}`
-                    : 'p-10 sm:p-14 rounded-3xl space-y-5 shadow-xl'
-                }`}
-                style={
-                  hasPhoto
-                    ? undefined
-                    : {
-                        background: 'var(--surface)',
-                        border: '1px solid var(--accent-strong)',
-                      }
-                }
+      {/* ── Top Story Progress Bars ── */}
+      <div className="relative z-20 max-w-4xl w-full mx-auto px-6 pt-7 sm:pt-9 space-y-3">
+        <div className="flex items-center gap-1.5">
+          {SLIDES.map((s, i) => {
+            const width = i < index ? '100%' : i === index ? `${progress}%` : '0%';
+            return (
+              <button
+                key={s.id}
+                onClick={() => {
+                  SoundEngine.click();
+                  setIndex(i);
+                  setProgress(0);
+                  setStarted(true);
+                  setIsPlaying(true);
+                  storySoundtrack.playTrack(s.id);
+                }}
+                aria-label={`Jump to ${s.label}`}
+                className="flex-1 h-1.5 rounded-full overflow-hidden cursor-pointer"
+                style={{ background: 'var(--border-subtle)' }}
               >
                 <div
-                  className={`inline-flex items-center gap-2.5 px-3.5 py-1 rounded-full font-mono text-[10px] uppercase tracking-[0.22em] font-bold ${
-                    hasPhoto ? '' : 'mx-auto'
-                  }`}
-                  style={{
-                    background: chapter.elevated ? 'var(--bg-main)' : 'var(--surface)',
-                    color: 'var(--accent-strong)',
-                    border: '1px solid var(--border-subtle)',
-                  }}
-                >
-                  <span>Chapter {chapter.num}</span>
-                  <span className="opacity-40">·</span>
-                  <span>{chapter.date}</span>
-                </div>
-
-                <h2
-                  className="font-caveat text-5xl sm:text-6xl font-bold leading-[1.02]"
-                  style={{ color: 'var(--text-main)' }}
-                >
-                  {chapter.title}
-                </h2>
-
-                <div
-                  className={`h-[2px] w-16 rounded-full ${hasPhoto ? '' : 'mx-auto'}`}
-                  style={{ background: 'var(--accent-strong)' }}
+                  className="h-full rounded-full transition-[width] duration-75 linear"
+                  style={{ width, background: 'var(--accent-strong)' }}
                 />
+              </button>
+            );
+          })}
+        </div>
 
-                <p
-                  className="text-base sm:text-lg leading-relaxed max-w-lg"
-                  style={{
-                    color: 'var(--text-muted)',
-                    marginInline: hasPhoto ? undefined : 'auto',
-                  }}
-                >
-                  {chapter.line}
-                </p>
+        {/* Minimal Now Playing Track Indicator */}
+        <div className="flex items-center justify-between text-[10px] sm:text-xs font-mono">
+          <div
+            className="inline-flex items-center gap-2 px-3 py-1 rounded-full"
+            style={{
+              background: 'var(--surface)',
+              border: '1px solid var(--border-subtle)',
+              color: 'var(--text-main)',
+            }}
+          >
+            <Music2
+              className={`w-3.5 h-3.5 ${isPlaying && !muted ? 'animate-pulse' : ''}`}
+              style={{ color: 'var(--accent-strong)' }}
+            />
+            <span className="font-bold">{track.title}</span>
+            <span className="hidden sm:inline opacity-65">· {track.mood}</span>
+          </div>
+
+          <span style={{ color: 'var(--accent-strong)' }} className="font-bold">
+            {index + 1} / {SLIDES.length}
+          </span>
+        </div>
+      </div>
+
+      {/* ── Animated Center Stage (One Chapter at a Time) ── */}
+      <div className="relative z-10 flex-1 flex items-center justify-center px-6 py-8">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={slide.id}
+            initial={{ opacity: 0, y: 20, scale: 0.985 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -16, scale: 0.985 }}
+            transition={{ duration: 0.5, ease: [0.23, 1, 0.32, 1] }}
+            className={`max-w-5xl w-full ${
+              slide.photo
+                ? 'grid md:grid-cols-12 gap-8 md:gap-12 items-center'
+                : 'text-center max-w-2xl mx-auto'
+            }`}
+          >
+            {/* Copy Side */}
+            <div className={slide.photo ? 'md:col-span-6 space-y-5' : 'space-y-5'}>
+              <div
+                className={`inline-flex items-center gap-2.5 px-3.5 py-1 rounded-full font-mono text-[10px] uppercase tracking-[0.22em] font-bold ${
+                  slide.photo ? '' : 'mx-auto'
+                }`}
+                style={{
+                  background: 'var(--surface)',
+                  color: 'var(--accent-strong)',
+                  border: '1px solid var(--border-subtle)',
+                }}
+              >
+                <span>{slide.label}</span>
+                <span className="opacity-40">·</span>
+                <span>{slide.date}</span>
               </div>
 
-              {/* Framed Photo Column with 10% Accent Double Border */}
-              {hasPhoto && (
-                <div
-                  className={`md:col-span-6 flex justify-center ${
-                    reverse ? 'md:order-1' : 'md:order-2'
-                  }`}
-                >
-                  <div
-                    className="p-2.5 rounded-[30px] shadow-2xl w-full max-w-sm"
+              <h1
+                className={`font-caveat font-bold leading-[0.96] ${
+                  slide.isIntro
+                    ? 'text-6xl sm:text-8xl md:text-[7rem]'
+                    : 'text-5xl sm:text-6xl md:text-7xl'
+                }`}
+                style={{ color: 'var(--text-main)' }}
+              >
+                {slide.title}
+              </h1>
+
+              <div
+                className={`h-[2px] w-16 rounded-full ${slide.photo ? '' : 'mx-auto'}`}
+                style={{ background: 'var(--accent-strong)' }}
+              />
+
+              <p
+                className="text-base sm:text-lg leading-relaxed max-w-lg"
+                style={{
+                  color: 'var(--text-muted)',
+                  marginInline: slide.photo ? undefined : 'auto',
+                }}
+              >
+                {slide.line}
+              </p>
+
+              {/* Opening CTA */}
+              {slide.isIntro && (
+                <div className="flex flex-wrap items-center justify-center gap-3 pt-4">
+                  <button
+                    onClick={handleStart}
+                    className="inline-flex items-center gap-2 px-6 py-3 rounded-full font-mono text-xs font-bold shadow-lg transition-transform hover:scale-[1.03] active:scale-95 cursor-pointer"
                     style={{
-                      background: chapter.elevated ? 'var(--bg-main)' : 'var(--surface)',
-                      border: '1.5px solid var(--accent-strong)',
+                      background: 'var(--accent-strong)',
+                      color: 'var(--bg-main)',
                     }}
                   >
-                    <div className="w-full aspect-[4/5] rounded-[22px] overflow-hidden group">
-                      <img
-                        src={chapter.photo}
-                        alt={chapter.photoAlt || chapter.title}
-                        loading="lazy"
-                        className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
-                      />
-                    </div>
-                  </div>
+                    <Play className="w-4 h-4" />
+                    <span>Play Our 2026 Story With Music</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      SoundEngine.click();
+                      setActiveTab('recap');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="inline-flex items-center gap-2 px-5 py-3 rounded-full font-mono text-xs font-bold transition-transform hover:scale-[1.03] active:scale-95 cursor-pointer"
+                    style={{
+                      background: 'var(--surface)',
+                      color: 'var(--text-main)',
+                      border: '1px solid var(--accent-strong)',
+                    }}
+                  >
+                    <span>2026 Recap &amp; Video</span>
+                  </button>
                 </div>
               )}
-            </motion.div>
-          </section>
-        );
-      })}
 
-      {/* ── Screen 8: Dec 25 Finale — Avengers: Doomsday ── */}
-      <section
-        id="chapter-08"
-        className="min-h-[100svh] flex flex-col items-center justify-center px-6 py-24 border-t text-center relative overflow-hidden"
-        style={{
-          borderColor: 'var(--accent-strong)',
-          background:
-            'radial-gradient(ellipse 70% 60% at 50% 50%, var(--surface) 0%, var(--bg-main) 80%)',
-        }}
-      >
-        <motion.div
-          initial={{ opacity: 0, y: 24 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.3 }}
-          transition={{ duration: 0.65, ease: [0.23, 1, 0.32, 1] }}
-          className="relative z-10 max-w-2xl w-full p-8 sm:p-14 rounded-[36px] space-y-6 shadow-2xl"
+              {/* Finale Actions */}
+              {slide.isFinale && (
+                <div className="flex flex-wrap items-center justify-center gap-3 pt-4">
+                  <a
+                    href="/videos/yajat-nush-2026-recap.mp4"
+                    download="Yajat-and-Nush-2026-Recap.mp4"
+                    onClick={() => SoundEngine.pop()}
+                    className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl font-mono text-xs font-bold shadow-lg transition-transform hover:scale-[1.02] active:scale-95"
+                    style={{
+                      background: 'var(--accent-strong)',
+                      color: 'var(--bg-main)',
+                    }}
+                  >
+                    <Download className="w-4 h-4" />
+                    Download 2026 Recap (9:16)
+                  </a>
+                  <button
+                    onClick={() => {
+                      SoundEngine.chime();
+                      setYearWrappedOpen(true);
+                    }}
+                    className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl font-mono text-xs font-bold transition-transform hover:scale-[1.02] active:scale-95 cursor-pointer"
+                    style={{
+                      background: 'var(--surface)',
+                      color: 'var(--text-main)',
+                      border: '1px solid var(--accent-strong)',
+                    }}
+                  >
+                    <Play className="w-4 h-4" style={{ color: 'var(--accent-strong)' }} />
+                    Wrapped Stories
+                  </button>
+                  <button
+                    onClick={() => {
+                      SoundEngine.click();
+                      setActiveTab('recap');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl font-mono text-xs font-bold transition-transform hover:scale-[1.02] active:scale-95 cursor-pointer"
+                    style={{
+                      background: 'transparent',
+                      color: 'var(--text-main)',
+                      border: '1px solid var(--border-subtle)',
+                    }}
+                  >
+                    <Compass className="w-4 h-4" style={{ color: 'var(--accent-strong)' }} />
+                    Open Recap Tab
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Framed Photo Side */}
+            {slide.photo && (
+              <div className="md:col-span-6 flex justify-center">
+                <div
+                  className="p-2.5 rounded-[30px] shadow-2xl w-full max-w-[330px]"
+                  style={{
+                    background: 'var(--surface)',
+                    border: '1.5px solid var(--accent-strong)',
+                  }}
+                >
+                  <div className="w-full aspect-[4/5] rounded-[22px] overflow-hidden">
+                    <img
+                      src={slide.photo}
+                      alt={slide.photoAlt || slide.title}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+          </motion.div>
+        </AnimatePresence>
+      </div>
+
+      {/* ── Bottom Transport Controls ── */}
+      <div className="relative z-20 max-w-4xl w-full mx-auto px-6 pb-8 flex items-center justify-between gap-3">
+        <button
+          onClick={goPrev}
+          disabled={index === 0}
+          aria-label="Previous chapter"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full font-mono text-xs font-bold disabled:opacity-35 transition-transform active:scale-95 cursor-pointer"
           style={{
             background: 'var(--surface)',
-            border: '1.5px solid var(--accent-strong)',
+            color: 'var(--text-main)',
+            border: '1px solid var(--border-subtle)',
           }}
         >
-          <p
-            className="font-mono text-[11px] uppercase tracking-[0.26em] font-bold"
-            style={{ color: 'var(--accent-strong)' }}
+          <ChevronLeft className="w-4 h-4" />
+          <span className="hidden sm:inline">Prev</span>
+        </button>
+
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleTogglePlay}
+            aria-label={isPlaying ? 'Pause story' : 'Play story'}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full font-mono text-xs font-bold shadow-md transition-transform hover:scale-105 active:scale-95 cursor-pointer"
+            style={{
+              background: 'var(--accent-strong)',
+              color: 'var(--bg-main)',
+            }}
           >
-            Chapter 08 · December 25, 2026
-          </p>
+            {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+            <span>{isPlaying ? 'Pause' : started ? 'Resume' : 'Play Story'}</span>
+          </button>
 
-          <h2
-            className="font-caveat text-6xl sm:text-7xl font-bold leading-[0.98]"
-            style={{ color: 'var(--text-main)' }}
+          <button
+            onClick={handleToggleMute}
+            aria-label={muted ? 'Unmute music' : 'Mute music'}
+            className="w-10 h-10 rounded-full flex items-center justify-center transition-transform hover:scale-105 active:scale-95 cursor-pointer"
+            style={{
+              background: 'var(--surface)',
+              color: 'var(--accent-strong)',
+              border: '1px solid var(--border-subtle)',
+            }}
           >
-            Avengers: Doomsday
-          </h2>
+            {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+          </button>
 
-          <div
-            className="h-[2px] w-20 mx-auto rounded-full"
-            style={{ background: 'var(--accent-strong)' }}
-          />
-
-          <p
-            className="text-base sm:text-lg leading-relaxed max-w-lg mx-auto"
-            style={{ color: 'var(--text-muted)' }}
+          <button
+            onClick={handleReplay}
+            aria-label="Replay story from start"
+            className="w-10 h-10 rounded-full flex items-center justify-center transition-transform hover:scale-105 active:scale-95 cursor-pointer"
+            style={{
+              background: 'var(--surface)',
+              color: 'var(--text-main)',
+              border: '1px solid var(--border-subtle)',
+            }}
           >
-            Our very first solo outing — just the two of us stepping out together to close 2026.
-          </p>
+            <RotateCcw className="w-4 h-4" />
+          </button>
+        </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-4">
-            <a
-              href="/videos/yajat-nush-2026-recap.mp4"
-              download="Yajat-and-Nush-2026-Recap.mp4"
-              onClick={() => SoundEngine.pop()}
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl font-mono text-xs font-bold shadow-lg transition-transform hover:scale-[1.02] active:scale-95"
-              style={{
-                background: 'var(--accent-strong)',
-                color: 'var(--bg-main)',
-              }}
-            >
-              <Download className="w-4 h-4" />
-              Download 2026 Recap (9:16 MP4)
-            </a>
-
-            <button
-              onClick={() => {
-                SoundEngine.chime();
-                setYearWrappedOpen(true);
-              }}
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl font-mono text-xs font-bold transition-transform hover:scale-[1.02] active:scale-95 cursor-pointer"
-              style={{
-                background: 'var(--bg-main)',
-                color: 'var(--text-main)',
-                border: '1px solid var(--border-subtle)',
-              }}
-            >
-              <Play className="w-4 h-4" style={{ color: 'var(--accent-strong)' }} />
-              Wrapped Stories
-            </button>
-
-            <button
-              onClick={() => {
-                SoundEngine.click();
-                setActiveTab('recap');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl font-mono text-xs font-bold transition-transform hover:scale-[1.02] active:scale-95 cursor-pointer"
-              style={{
-                background: 'transparent',
-                color: 'var(--text-main)',
-                border: '1px solid var(--accent-strong)',
-              }}
-            >
-              <Compass className="w-4 h-4" style={{ color: 'var(--accent-strong)' }} />
-              Open Full 2026 Recap
-            </button>
-          </div>
-        </motion.div>
-      </section>
-    </div>
+        <button
+          onClick={goNext}
+          disabled={index === SLIDES.length - 1}
+          aria-label="Next chapter"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full font-mono text-xs font-bold disabled:opacity-35 transition-transform active:scale-95 cursor-pointer"
+          style={{
+            background: 'var(--surface)',
+            color: 'var(--text-main)',
+            border: '1px solid var(--border-subtle)',
+          }}
+        >
+          <span className="hidden sm:inline">Next</span>
+          <ChevronRight className="w-4 h-4" />
+        </button>
+      </div>
+    </section>
   );
 }
