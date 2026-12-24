@@ -12,6 +12,18 @@ interface HeartGate3DProps {
 
 type GatePhase = 'target' | 'zoomOut' | 'opening' | 'enter';
 
+interface FlyingArrow {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  angle: number;
+}
+
+const GRAVITY = 860; // px / s^2
+const MIN_SPEED = 620; // px / s
+const MAX_SPEED = 1650; // px / s
+
 function createHeartHalfGeometry(side: 'left' | 'right'): THREE.ExtrudeGeometry {
   const s = side === 'right' ? 1 : -1;
   const shape = new THREE.Shape();
@@ -37,29 +49,23 @@ export default function HeartGate3D({ onEntered }: HeartGate3DProps) {
   const mountRef = useRef<HTMLDivElement>(null);
   const phaseRef = useRef<GatePhase>('target');
   const [phase, setPhase] = useState<GatePhase>('target');
-  const [hint, setHint] = useState('Move to aim · Hold & release (or click heart) to shoot ↗');
-  const [shot, setShot] = useState<{
-    sx: number;
-    sy: number;
-    ex: number;
-    ey: number;
-    angle: number;
-    hit: boolean;
-    key: number;
-  } | null>(null);
-  const [aim, setAim] = useState<{ x: number; y: number }>({ x: 900, y: 180 });
+  const [hint, setHint] = useState('Grab & pull BACK from the bow to aim · Release to shoot ↗');
+  const [dragVec, setDragVec] = useState<{ dx: number; dy: number }>({ dx: -120, dy: 92 }); // default aim toward top-right
   const [drawing, setDrawing] = useState(false);
-  const [pull, setPull] = useState(0); // 0 -> 1
-  const drawStartRef = useRef<number>(0);
-  const drawRafRef = useRef<number>(0);
+  const [flying, setFlying] = useState<FlyingArrow | null>(null);
+
+  const dragOriginRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const dragVecRef = useRef<{ dx: number; dy: number }>({ dx: -120, dy: 92 });
+  const flightRafRef = useRef<number>(0);
   const onEnteredRef = useRef(onEntered);
   onEnteredRef.current = onEntered;
 
-  // Bow anchor position in bottom-left viewport coordinates
+  const MAX_PULL_PX = 210;
+
   const getBowOrigin = () => {
     const w = typeof window !== 'undefined' ? window.innerWidth : 1200;
     const h = typeof window !== 'undefined' ? window.innerHeight : 800;
-    return { x: Math.max(82, w * 0.11), y: Math.min(h - 90, h * 0.82) };
+    return { x: Math.max(130, w * 0.16), y: Math.min(h - 140, h * 0.78) };
   };
 
   const getTargetCenter = () => {
@@ -68,24 +74,28 @@ export default function HeartGate3D({ onEntered }: HeartGate3DProps) {
     return { x: w * 0.88, y: h * 0.16 };
   };
 
-  // Initialize aim straight at target heart on mount
-  useEffect(() => {
-    setAim(getTargetCenter());
-  }, []);
+  // Convert pull vector (pointing backward) into forward launch angle & power
+  const getLaunchParams = (vec: { dx: number; dy: number }) => {
+    const len = Math.hypot(vec.dx, vec.dy);
+    const clamped = Math.min(len, MAX_PULL_PX);
+    const power = Math.max(0.18, clamped / MAX_PULL_PX);
+    // Slingshot: pulling DOWN-LEFT fires UP-RIGHT (-dx, -dy)
+    const angle = Math.atan2(-vec.dy, -vec.dx);
+    const speed = MIN_SPEED + power * (MAX_SPEED - MIN_SPEED);
+    return { angle, power, speed, clamped };
+  };
 
   const triggerHitSequence = (tx: number, ty: number) => {
     if (phaseRef.current !== 'target') return;
-    const bow = getBowOrigin();
-    const angle = (Math.atan2(ty - bow.y, tx - bow.x) * 180) / Math.PI;
-    setShot({ sx: bow.x, sy: bow.y, ex: tx, ey: ty, angle, hit: true, key: Date.now() });
+    cancelAnimationFrame(flightRafRef.current);
+    setFlying(null);
     phaseRef.current = 'zoomOut';
     setPhase('zoomOut');
     setDrawing(false);
-    setPull(0);
     SoundEngine.confettiPop();
     confetti({
-      particleCount: 120,
-      spread: 95,
+      particleCount: 125,
+      spread: 98,
       origin: {
         x: Math.min(0.95, Math.max(0.05, tx / window.innerWidth)),
         y: Math.min(0.95, Math.max(0.05, ty / window.innerHeight)),
@@ -94,57 +104,81 @@ export default function HeartGate3D({ onEntered }: HeartGate3DProps) {
     });
   };
 
-  const fireToward = (clientX: number, clientY: number) => {
-    if (phaseRef.current !== 'target') return;
+  const launchArrowWithGravity = (vec: { dx: number; dy: number }) => {
+    if (phaseRef.current !== 'target' || flying) return;
     const bow = getBowOrigin();
     const target = getTargetCenter();
-    const angle = (Math.atan2(clientY - bow.y, clientX - bow.x) * 180) / Math.PI;
+    const hitRadius = Math.max(68, Math.min(window.innerWidth, window.innerHeight) * 0.09);
 
-    // Check if click/aim lands close to the target heart OR arrow ray passes close to it
-    const directDist = Math.hypot(clientX - target.x, clientY - target.y);
-    const hitRadius = Math.max(96, Math.min(window.innerWidth, window.innerHeight) * 0.16);
+    const { angle, speed } = getLaunchParams(vec);
 
-    const dx = clientX - bow.x;
-    const dy = clientY - bow.y;
-    const lenSq = dx * dx + dy * dy || 1;
-    const tProj = Math.max(0, Math.min(1.3, ((target.x - bow.x) * dx + (target.y - bow.y) * dy) / lenSq));
-    const projX = bow.x + dx * tProj;
-    const projY = bow.y + dy * tProj;
-    const rayDist = Math.hypot(projX - target.x, projY - target.y);
+    let x = bow.x;
+    let y = bow.y;
+    let vx = Math.cos(angle) * speed;
+    let vy = Math.sin(angle) * speed;
+    let lastTime = performance.now();
 
-    if (directDist <= hitRadius || rayDist <= 68) {
-      triggerHitSequence(target.x, target.y);
-    } else {
-      SoundEngine.click();
-      setShot({ sx: bow.x, sy: bow.y, ex: clientX, ey: clientY, angle, hit: false, key: Date.now() });
-      setHint('Draw again & aim straight at the glowing heart in the top-right ↗');
-    }
+    SoundEngine.click();
+
+    const step = (now: number) => {
+      const dt = Math.min((now - lastTime) / 1000, 0.033);
+      lastTime = now;
+
+      vy += GRAVITY * dt;
+      x += vx * dt;
+      y += vy * dt;
+
+      const flyAngle = (Math.atan2(vy, vx) * 180) / Math.PI;
+      setFlying({ x, y, vx, vy, angle: flyAngle });
+
+      // Real-time collision check against top-right glowing heart target
+      const dist = Math.hypot(x - target.x, y - target.y);
+      if (dist <= hitRadius) {
+        triggerHitSequence(target.x, target.y);
+        return;
+      }
+
+      if (x > window.innerWidth + 120 || x < -120 || y > window.innerHeight + 120) {
+        setFlying(null);
+        if (y > target.y + 40 && x > target.x * 0.5) {
+          setHint('Dropped low! Pull back FURTHER & LOWER to arc higher ↗');
+        } else {
+          setHint('Missed! Grab & pull back opposite the target heart ↗');
+        }
+        return;
+      }
+
+      flightRafRef.current = requestAnimationFrame(step);
+    };
+
+    flightRafRef.current = requestAnimationFrame(step);
   };
 
   const startDraw = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (phaseRef.current !== 'target') return;
-    setAim({ x: e.clientX, y: e.clientY });
+    if (phaseRef.current !== 'target' || flying) return;
+    dragOriginRef.current = { x: e.clientX, y: e.clientY };
     setDrawing(true);
-    drawStartRef.current = performance.now();
-    const tick = () => {
-      const p = Math.min((performance.now() - drawStartRef.current) / 480, 1);
-      setPull(p);
-      if (p < 1) drawRafRef.current = requestAnimationFrame(tick);
-    };
-    drawRafRef.current = requestAnimationFrame(tick);
+    const initialVec = { dx: -75, dy: 55 };
+    dragVecRef.current = initialVec;
+    setDragVec(initialVec);
   };
 
   const moveAim = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (phaseRef.current !== 'target') return;
-    setAim({ x: e.clientX, y: e.clientY });
+    if (!drawing || phaseRef.current !== 'target') return;
+    const dx = e.clientX - dragOriginRef.current.x;
+    const dy = e.clientY - dragOriginRef.current.y;
+    const len = Math.hypot(dx, dy);
+    if (len < 12) return;
+    const clampedLen = Math.min(len, MAX_PULL_PX);
+    const vec = { dx: (dx / len) * clampedLen, dy: (dy / len) * clampedLen };
+    dragVecRef.current = vec;
+    setDragVec(vec);
   };
 
-  const releaseShot = (e: React.PointerEvent<HTMLDivElement>) => {
+  const releaseShot = () => {
     if (!drawing) return;
-    cancelAnimationFrame(drawRafRef.current);
     setDrawing(false);
-    setPull(0);
-    fireToward(e.clientX, e.clientY);
+    launchArrowWithGravity(dragVecRef.current);
   };
 
   // Three.js sculpted 3D heart scene (zoom-out reveal -> doors open -> zoom-in entry)
@@ -298,7 +332,7 @@ export default function HeartGate3D({ onEntered }: HeartGate3DProps) {
 
     return () => {
       cancelAnimationFrame(animId);
-      cancelAnimationFrame(drawRafRef.current);
+      cancelAnimationFrame(flightRafRef.current);
       window.removeEventListener('resize', onResize);
       renderer.dispose();
       pGeo.dispose();
@@ -307,8 +341,22 @@ export default function HeartGate3D({ onEntered }: HeartGate3DProps) {
   }, []);
 
   const bow = getBowOrigin();
-  const bowAngleDeg = (Math.atan2(aim.y - bow.y, aim.x - bow.x) * 180) / Math.PI;
-  const pullPx = pull * 28;
+  const { angle: launchAngle, power: previewPower, speed: previewSpeed } = getLaunchParams(dragVec);
+  const bowAngleDeg = (launchAngle * 180) / Math.PI;
+  const pullPx = (drawing ? previewPower : 0.35) * 34;
+
+  // Calculate exact parabolic trajectory preview dots matching launch physics
+  const pvx = Math.cos(launchAngle) * previewSpeed;
+  const pvy = Math.sin(launchAngle) * previewSpeed;
+  const arcDots = Array.from({ length: 14 }).map((_, i) => {
+    const t = (i + 1) * 0.085;
+    return {
+      x: bow.x + pvx * t,
+      y: bow.y + pvy * t + 0.5 * GRAVITY * t * t,
+      opacity: Math.max(0.12, 0.9 - i * 0.06),
+      r: Math.max(2.2, 4.6 - i * 0.18),
+    };
+  });
 
   return (
     <motion.div
@@ -327,54 +375,39 @@ export default function HeartGate3D({ onEntered }: HeartGate3DProps) {
       {/* Fullscreen 3D Heart Stage */}
       <div ref={mountRef} className="absolute inset-0 pointer-events-none" />
 
-      {/* Dotted Aiming Trajectory Line from Bow to Cursor */}
-      {phase === 'target' && (
+      {/* Live Parabolic Gravity Trajectory Preview */}
+      {phase === 'target' && !flying && (
         <svg className="fixed inset-0 w-full h-full pointer-events-none z-10">
-          <line
-            x1={bow.x}
-            y1={bow.y}
-            x2={aim.x}
-            y2={aim.y}
-            stroke={drawing ? '#D6B98C' : 'rgba(214, 185, 140, 0.38)'}
-            strokeWidth={drawing ? 2.5 : 1.5}
-            strokeDasharray="6 10"
-            strokeLinecap="round"
-          />
-          <circle
-            cx={aim.x}
-            cy={aim.y}
-            r={drawing ? 8 : 5}
-            fill="none"
-            stroke="#D6B98C"
-            strokeWidth="1.8"
-          />
+          {arcDots.map((dot, idx) => (
+            <circle
+              key={idx}
+              cx={dot.x}
+              cy={dot.y}
+              r={drawing ? dot.r : dot.r * 0.8}
+              fill="#D6B98C"
+              opacity={drawing ? dot.opacity : dot.opacity * 0.45}
+            />
+          ))}
         </svg>
       )}
 
-      {/* Top-Right Interactive Glowing Target Heart */}
+      {/* Top-Right Glowing Target Heart (visual target — hit it by pulling & releasing the bow!) */}
       <AnimatePresence>
         {phase === 'target' && (
-          <motion.button
+          <motion.div
             key="target-heart"
-            type="button"
             initial={{ scale: 0.6, opacity: 0 }}
             animate={{
-              scale: [1, 1.14, 1],
+              scale: [1, 1.12, 1],
               opacity: 1,
-              y: [0, -8, 0],
+              y: [0, -7, 0],
             }}
             exit={{ scale: 2.2, opacity: 0 }}
             transition={{
               scale: { repeat: Infinity, duration: 1.5, ease: 'easeInOut' },
               y: { repeat: Infinity, duration: 2.6, ease: 'easeInOut' },
             }}
-            onClick={(e) => {
-              e.stopPropagation();
-              const t = getTargetCenter();
-              triggerHitSequence(t.x, t.y);
-            }}
-            aria-label="Shoot the target heart"
-            className="absolute top-[10%] right-[8%] sm:right-[9%] z-20 flex flex-col items-center cursor-crosshair group"
+            className="absolute top-[10%] right-[8%] sm:right-[9%] z-20 flex flex-col items-center pointer-events-none"
           >
             <div
               className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-full flex items-center justify-center"
@@ -383,14 +416,14 @@ export default function HeartGate3D({ onEntered }: HeartGate3DProps) {
                 boxShadow: '0 0 38px rgba(199, 64, 108, 0.72), inset 0 0 22px rgba(214, 185, 140, 0.35)',
               }}
             >
-              <span className="text-3xl sm:text-4xl drop-shadow-[0_0_16px_rgba(255,140,175,0.95)] group-hover:scale-110 transition-transform">
+              <span className="text-3xl sm:text-4xl drop-shadow-[0_0_16px_rgba(255,140,175,0.95)]">
                 💖
               </span>
             </div>
             <span className="mt-2 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#D6B98C] drop-shadow">
-              Target ↗
+              Hit With Bow ↗
             </span>
-          </motion.button>
+          </motion.div>
         )}
       </AnimatePresence>
 
@@ -405,14 +438,12 @@ export default function HeartGate3D({ onEntered }: HeartGate3DProps) {
           }}
         >
           <svg width="132" height="132" viewBox="-66 -66 132 132" className="overflow-visible drop-shadow-[0_0_14px_rgba(214,185,140,0.65)]">
-            {/* Dynamic Bowstring bending backward on draw */}
             <path
               d={`M -6 -48 Q ${-14 - pullPx * 1.15} 0 -6 48`}
               fill="none"
               stroke="#F4ECE4"
               strokeWidth="2"
             />
-            {/* Sculpted Champagne Gold & Dusty Rose Bow Limbs */}
             <path
               d="M -6 -48 C 28 -36, 36 -14, 24 0 C 36 14, 28 36, -6 48"
               fill="none"
@@ -420,45 +451,53 @@ export default function HeartGate3D({ onEntered }: HeartGate3DProps) {
               strokeWidth="7"
               strokeLinecap="round"
             />
-            <path
-              d="M 21 -8 L 21 8"
-              stroke="#C77D91"
-              strokeWidth="9"
-              strokeLinecap="round"
-            />
-            {/* Nocked Golden Arrow sliding back as you draw */}
-            <g transform={`translate(${-pullPx}, 0)`}>
-              <line x1="-18" y1="0" x2="54" y2="0" stroke="#F4ECE4" strokeWidth="3.2" strokeLinecap="round" />
-              {/* Arrowhead */}
-              <polygon points="62,0 48,-7 51,0 48,7" fill="#D6B98C" />
-              {/* Dusty Rose Feather Fletching */}
-              <path d="M -18 0 L -28 -7 L -22 0 L -28 7 Z" fill="#C77D91" />
-            </g>
+            <path d="M 21 -8 L 21 8" stroke="#C77D91" strokeWidth="9" strokeLinecap="round" />
+            {!flying && (
+              <g transform={`translate(${-pullPx}, 0)`}>
+                <line x1="-18" y1="0" x2="54" y2="0" stroke="#F4ECE4" strokeWidth="3.2" strokeLinecap="round" />
+                <polygon points="62,0 48,-7 51,0 48,7" fill="#D6B98C" />
+                <path d="M -18 0 L -28 -7 L -22 0 L -28 7 Z" fill="#C77D91" />
+              </g>
+            )}
           </svg>
         </div>
       )}
 
-      {/* Flying Launched Golden Arrow */}
-      <AnimatePresence>
-        {shot && (
-          <motion.div
-            key={shot.key}
-            initial={{ left: shot.sx, top: shot.sy, opacity: 1, scale: 1 }}
-            animate={{ left: shot.ex, top: shot.ey, opacity: shot.hit ? 0 : 0.15, scale: shot.hit ? 1.3 : 0.85 }}
-            transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed z-30 pointer-events-none"
-            style={{
-              transform: `translate(-50%, -50%) rotate(${shot.angle}deg)`,
-            }}
-          >
-            <svg width="78" height="22" viewBox="-40 -11 78 22" className="drop-shadow-[0_0_14px_rgba(214,185,140,0.95)]">
-              <line x1="-30" y1="0" x2="26" y2="0" stroke="#F4ECE4" strokeWidth="3.2" strokeLinecap="round" />
-              <polygon points="36,0 20,-7 24,0 20,7" fill="#D6B98C" />
-              <path d="M -30 0 L -40 -7 L -34 0 L -40 7 Z" fill="#C77D91" />
-            </svg>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* Live Gravity Power Meter Bar */}
+      {phase === 'target' && (
+        <div className="fixed bottom-8 left-24 sm:left-32 z-20 pointer-events-none flex flex-col gap-1">
+          <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#D6B98C]">
+            Power {Math.round(previewPower * 100)}%
+          </span>
+          <div className="w-28 h-2 rounded-full bg-white/15 overflow-hidden border border-[#D6B98C]/40">
+            <div
+              className="h-full rounded-full transition-[width] duration-75"
+              style={{
+                width: `${previewPower * 100}%`,
+                background: 'linear-gradient(90deg, #C77D91, #D6B98C)',
+              }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Physics-Simulated Flying Golden Arrow */}
+      {flying && (
+        <div
+          className="fixed z-30 pointer-events-none"
+          style={{
+            left: flying.x,
+            top: flying.y,
+            transform: `translate(-50%, -50%) rotate(${flying.angle}deg)`,
+          }}
+        >
+          <svg width="78" height="22" viewBox="-40 -11 78 22" className="drop-shadow-[0_0_14px_rgba(214,185,140,0.95)]">
+            <line x1="-30" y1="0" x2="26" y2="0" stroke="#F4ECE4" strokeWidth="3.2" strokeLinecap="round" />
+            <polygon points="36,0 20,-7 24,0 20,7" fill="#D6B98C" />
+            <path d="M -30 0 L -40 -7 L -34 0 L -40 7 Z" fill="#C77D91" />
+          </svg>
+        </div>
+      )}
 
       {/* Center Minimal Prompt / Sequence Caption */}
       <div className="absolute inset-x-0 bottom-8 z-20 text-center px-6 pointer-events-none">
@@ -472,7 +511,7 @@ export default function HeartGate3D({ onEntered }: HeartGate3DProps) {
               className="space-y-1.5"
             >
               <h2 className="font-caveat text-4xl sm:text-5xl font-bold text-[#F4ECE4]">
-                Draw Your Bow &amp; Hit The Heart
+                Draw, Beat Gravity &amp; Hit The Heart
               </h2>
               <p className="font-mono text-xs text-[#D6B98C]">{hint}</p>
             </motion.div>
