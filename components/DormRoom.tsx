@@ -150,9 +150,9 @@ function buildFairyLights(scene: THREE.Scene) {
     const b = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), bulbMat);
     b.position.set(x, y, z);
     scene.add(b);
-    if (i % 4 === 0) {
-      const glow = new THREE.PointLight(0xffdd88, 0.6, 1.2);
-      glow.position.set(x, y, z + 0.12);
+    if (i === 5 || i === 16) {
+      const glow = new THREE.PointLight(0xd6b98c, 2.2, 4.8);
+      glow.position.set(x, y - 0.08, z + 0.35);
       scene.add(glow);
     }
   }
@@ -169,16 +169,11 @@ interface PhotoItem {
 }
 
 const PHOTO_DATA: PhotoItem[] = [
-  // photo-new-1: 899x1599 (9:16 portrait)
-  { url: '/photos/photo-new-1.jpg', w: 0.28, h: 0.46, caption: 'The way you look at me 💖' },
-  // photo-new-2: 1080x1920 (9:16 portrait)
-  { url: '/photos/photo-new-2.jpg', w: 0.28, h: 0.46, caption: 'Your radiant smile that lights up my whole universe ✨' },
-  // photo-new-3: 1200x1600 (3:4 portrait)
-  { url: '/photos/photo-new-3.jpg', w: 0.34, h: 0.45, caption: 'Carrying my Queen in my arms forever 👑🥰' },
-  // photo-2: 675x900 (3:4 portrait)
-  { url: '/photos/photo-2.jpg',     w: 0.34, h: 0.45, caption: 'That unforgettable spark on Day 1 💫' },
-  // photo-6: 675x900 (3:4 portrait, Anushka with Teddy Yajat!)
-  { url: '/photos/photo-6.jpg',     w: 0.34, h: 0.45, caption: 'Hugging Teddy Yajat tightly in campus 🧸🤍' },
+  { url: '/photos/recap2026/hackathon-squidgame.jpg',     w: 0.34, h: 0.45, caption: 'First Hackathon Win in Indore 🏆💻' },
+  { url: '/photos/recap2026/diwali-makeup.jpg',           w: 0.34, h: 0.45, caption: 'Diwali glow from home · Winter break 🪔' },
+  { url: '/photos/recap2026/foodfest-traditional-golden.jpg', w: 0.34, h: 0.45, caption: 'Food Fest golden hour · Nov 26–27 ✨' },
+  { url: '/photos/recap2026/samvitya-fairylights-2.jpg',  w: 0.34, h: 0.45, caption: 'Samvitya under the fairy lights 🎡' },
+  { url: '/photos/recap2026/samvitya-embrace.jpg',        w: 0.34, h: 0.45, caption: 'Home in your arms · Forever 2026 🤎' },
 ];
 
 function buildPhotoFrames(scene: THREE.Scene): THREE.Mesh[] {
@@ -314,30 +309,29 @@ function buildSorryBanner(scene: THREE.Scene): { group: THREE.Group; hitMesh: TH
     ctx.fillText('🤍', 4096 - 160, 1024 - 150);
 
     // Top eyebrow line
-    ctx.fillStyle = '#A03868';
+    ctx.fillStyle = '#C77D91';
     ctx.font = 'bold 56px Quicksand, sans-serif';
     ctx.textAlign = 'center';
     ctx.letterSpacing = '12px';
-    ctx.fillText('✦  FOUR MONTHS OF US  ✦', 2048, 200);
+    ctx.fillText('✦  JUNE — DECEMBER 2026  ✦', 2048, 200);
 
-    // Main romantic headline — ultra bold, dark contrast plum/burgundy (#2A0824)
-    // No white glare/shine, perfectly legible in all room lighting
-    ctx.fillStyle = '#2A0824';
-    ctx.font = '900 138px Quicksand, "Arial Black", sans-serif';
-    ctx.letterSpacing = '3px';
-    ctx.fillText("HAPPY 4RTH ANIVERSARY NUSH 💖", 2048, 490);
+    // Main romantic headline — deep espresso contrast
+    ctx.fillStyle = '#211713';
+    ctx.font = '900 142px Quicksand, "Arial Black", sans-serif';
+    ctx.letterSpacing = '4px';
+    ctx.fillText('OUR 2026 RECAP · YAJAT & NUSH', 2048, 490);
 
-    // Subtitle promise — dark deep rose-plum (#5E183E)
-    ctx.fillStyle = '#5E183E';
-    ctx.font = 'italic 700 82px Nunito, sans-serif';
+    // Subtitle promise — rich cocoa brown
+    ctx.fillStyle = '#493027';
+    ctx.font = 'italic 700 80px Nunito, sans-serif';
     ctx.letterSpacing = '1px';
-    ctx.fillText('Four whole months of pure magic & loving you — always & forever ✨', 2048, 730);
+    ctx.fillText('Indore win · Food Fest · Samvitya · Dec 25 Doomsday ✨', 2048, 730);
 
     // Bottom garland divider
-    ctx.fillStyle = '#C84C7A';
+    ctx.fillStyle = '#C77D91';
     ctx.font = 'bold 50px sans-serif';
     ctx.letterSpacing = '18px';
-    ctx.fillText('♡  •  ♡  •  ♡  •  ♡  •  ♡  •  ♡  •  ♡', 2048, 880);
+    ctx.fillText('✦  •  ♡  •  ✦  •  ♡  •  ✦  •  ♡  •  ✦', 2048, 880);
   }
 
   const texture = new THREE.CanvasTexture(canvas);
@@ -494,45 +488,43 @@ export default function DormRoom() {
     controls.enableZoom      = false; // allow mouse wheel to scroll the page naturally!
     renderer.domElement.style.touchAction = 'pan-y'; // allow mobile page scrolling through canvas!
 
-    // ── Lights ──────────────────────────────────────────────────────────────
-    // Global ambient
-    scene.add(new THREE.AmbientLight(0x4a3566, 2.2));
+    // ── Lights (Midnight Romance Three-Point + Warm Hemisphere Fill) ────────
+    scene.add(new THREE.HemisphereLight(0xffe9d1, 0x3a241c, 1.35));
 
-    // Main directional (moon / cool window light)
-    const moonDir = new THREE.DirectionalLight(0x9ab4ff, 2.0);
-    moonDir.position.set(-2, 6, 2);
+    // Main directional key (soft moonlight / champagne bounce)
+    const moonDir = new THREE.DirectionalLight(0xf6dec1, 2.1);
+    moonDir.position.set(-2.5, 6.2, 2.8);
     moonDir.castShadow = true;
-    moonDir.shadow.mapSize.set(2048, 2048);
+    moonDir.shadow.mapSize.set(1024, 1024);
     moonDir.shadow.camera.left  = -6; moonDir.shadow.camera.right = 6;
     moonDir.shadow.camera.top   =  6; moonDir.shadow.camera.bottom = -6;
     moonDir.shadow.bias = -0.001;
     scene.add(moonDir);
 
-    // Warm pink bedside
-    const pinkGlow = new THREE.PointLight(0xff4d8a, 4.2, 4.5);
-    pinkGlow.position.set(0.6, 1.2, -0.6);
+    // Dusty rose bedside accent glow
+    const pinkGlow = new THREE.PointLight(0xc77d91, 4.5, 5.2);
+    pinkGlow.position.set(0.6, 1.25, -0.6);
     scene.add(pinkGlow);
 
-    // Purple fill
-    const purpleFill = new THREE.PointLight(0x9b5de5, 1.6, 7);
+    // Warm cocoa fill light
+    const purpleFill = new THREE.PointLight(0x896653, 2.0, 7.5);
     purpleFill.position.set(-3, 2.8, 0.5);
     scene.add(purpleFill);
 
-    // Desk warm
-    const deskWarm = new THREE.PointLight(0xffcd7a, 2.5, 3);
+    // Desk champagne gold lamp
+    const deskWarm = new THREE.PointLight(0xd6b98c, 3.4, 3.8);
     deskWarm.position.set(1.8, 1.3, -1.8);
     scene.add(deskWarm);
 
-    // ★ Teddy spotlight — always lit
-    const tSpot = new THREE.SpotLight(0xffcce0, 4.5, 4.5, Math.PI / 6, 0.45, 1.0);
+    // ★ Teddy spotlight — always lit in warm champagne
+    const tSpot = new THREE.SpotLight(0xffe7c9, 4.8, 4.8, Math.PI / 6, 0.5, 1.0);
     tSpot.position.set(-0.35, 2.6, 0.2);
     tSpot.target.position.set(-0.35, 0.48, -1.25);
     scene.add(tSpot);
     scene.add(tSpot.target);
 
-    // ── Room Shell ──────────────────────────────────────────────────────────
-    // Floor
-    const floorMat = new THREE.MeshStandardMaterial({ color: 0x18102a, roughness: 0.92 });
+    // ── Room Shell (Deep Espresso Floor & Cozy Walls) ───────────────────────
+    const floorMat = new THREE.MeshStandardMaterial({ color: 0x211713, roughness: 0.88, metalness: 0.04 });
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), floorMat);
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
@@ -865,7 +857,7 @@ export default function DormRoom() {
             >
               <div className="text-5xl mb-3 animate-bounce">👑💖</div>
               <h3 className="text-xl sm:text-2xl font-bold font-quicksand text-white mb-2">
-                Happy 4th Anniversary, Nush! 💖
+                Our 2026 Recap · Yajat &amp; Nush 🤎✨
               </h3>
               <p className="text-pink-200/90 font-nunito text-sm sm:text-base leading-relaxed mb-6">
                 Four whole months of pure magic, our all-night calls, library dates, laughter, and building our entire universe together. You are my whole world, my favourite person, and my forever choice.

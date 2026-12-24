@@ -62,11 +62,21 @@ export default function DreamSanctuaryRoom() {
         subtitle="an interactive cozy space built just for us. Strum Yajat’s acoustic guitar, hug Teddy Yajat, or leave sticky notes on the wall."
       />
 
-      <div className="mt-8 p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-[#181124] to-[#251538] border-2 border-pink-500/30 shadow-2xl relative">
+      <div
+        className="mt-8 p-6 sm:p-8 rounded-3xl shadow-2xl relative"
+        style={{
+          background: 'var(--surface)',
+          border: '1.5px solid var(--accent-strong)',
+          color: 'var(--text-main)',
+        }}
+      >
         {/* Interactive Room Grid */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {/* Card 1: The Bed & Teddy Bear "Yajat" */}
-          <div className="p-6 rounded-3xl bg-black/40 border border-white/10 flex flex-col items-center justify-between text-center relative overflow-hidden group">
+          <div
+            className="editorial-card p-6 rounded-3xl flex flex-col items-center justify-between text-center relative overflow-hidden group"
+            style={{ background: 'var(--bg-main)', color: 'var(--text-main)' }}
+          >
             <span className="text-[10px] font-mono uppercase tracking-widest text-amber-300 font-bold mb-2">
               The Cozy Plush Bed
             </span>
@@ -110,7 +120,10 @@ export default function DreamSanctuaryRoom() {
           </div>
 
           {/* Card 2: The Acoustic Guitar Stand */}
-          <div className="p-6 rounded-3xl bg-black/40 border border-white/10 flex flex-col items-center justify-between text-center group">
+          <div
+            className="editorial-card p-6 rounded-3xl flex flex-col items-center justify-between text-center group"
+            style={{ background: 'var(--bg-main)', color: 'var(--text-main)' }}
+          >
             <span className="text-[10px] font-mono uppercase tracking-widest text-pink-300 font-bold mb-2">
               Music Corner &middot; The First Meet
             </span>
@@ -140,7 +153,10 @@ export default function DreamSanctuaryRoom() {
           </div>
 
           {/* Card 3: The 2 AM Kitchenette */}
-          <div className="p-6 rounded-3xl bg-black/40 border border-white/10 flex flex-col items-center justify-between text-center group">
+          <div
+            className="editorial-card p-6 rounded-3xl flex flex-col items-center justify-between text-center group"
+            style={{ background: 'var(--bg-main)', color: 'var(--text-main)' }}
+          >
             <span className="text-[10px] font-mono uppercase tracking-widest text-emerald-300 font-bold mb-2">
               Late-Night Kitchenette
             </span>
