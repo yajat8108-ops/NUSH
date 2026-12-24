@@ -403,51 +403,52 @@ main h2.font-caveat {
   border-top: 1px solid var(--border-subtle) !important;
 }
 
-/* Light Theme — Blush Romance: Clear 60% #FFF5F5 / 30% #F4D5DC / 10% #C77D91 Separation */
+/* Light Theme — Blush Romance: Replicate Dark-Mode Luminous Glow Falloff */
 [data-theme='light'] .anniversary-body {
   background:
-    radial-gradient(ellipse 68% 50% at 50% 16%, rgba(199, 125, 145, 0.36) 0%, rgba(244, 213, 220, 0.58) 42%, transparent 74%),
-    radial-gradient(ellipse 52% 44% at 12% 82%, rgba(199, 125, 145, 0.28) 0%, transparent 66%),
-    radial-gradient(ellipse 52% 44% at 88% 72%, rgba(244, 213, 220, 0.72) 0%, transparent 68%),
-    #FFF5F5;
+    radial-gradient(ellipse 52% 46% at 50% 42%, rgba(255, 245, 245, 0.96) 0%, rgba(244, 213, 220, 0.85) 52%, rgba(199, 125, 145, 0.38) 100%),
+    radial-gradient(circle at 18% 20%, rgba(199, 125, 145, 0.32), transparent 48%),
+    radial-gradient(circle at 82% 80%, rgba(199, 125, 145, 0.30), transparent 50%),
+    #EED0D8;
   background-attachment: fixed;
 }
 
 [data-theme='light'] .editorial-card {
-  background: #F4D5DC;
-  border: 1.5px solid rgba(199, 125, 145, 0.62);
-  box-shadow: 0 18px 40px -12px rgba(154, 66, 94, 0.24),
-              inset 0 1px 0 rgba(255, 245, 245, 0.75);
+  background: #FFF5F5;
+  border: 1.5px solid rgba(199, 125, 145, 0.65);
+  box-shadow: 0 22px 52px -14px rgba(154, 66, 94, 0.28),
+              0 0 38px rgba(199, 125, 145, 0.28),
+              inset 0 1px 0 rgba(255, 255, 255, 0.85);
   color: #3E1A26;
 }
 
 [data-theme='light'] .editorial-card:hover {
   border-color: #C77D91;
-  background: #F7DDE3;
-  box-shadow: 0 24px 52px -12px rgba(154, 66, 94, 0.34),
-              0 0 0 2px rgba(199, 125, 145, 0.35);
+  box-shadow: 0 26px 60px -12px rgba(154, 66, 94, 0.36),
+              0 0 52px rgba(199, 125, 145, 0.42);
 }
 
-/* Give nested inner blocks inside Powder Pink cards a crisp Porcelain Blush contrast */
+/* Give nested inner blocks inside cards a soft Powder Pink contrast */
 [data-theme='light'] .editorial-card .editorial-card {
-  background: #FFF5F5;
-  border-color: rgba(199, 125, 145, 0.45);
+  background: #F4D5DC;
+  border-color: rgba(199, 125, 145, 0.5);
 }
 
 [data-theme='light'] .global-glow-orb-primary {
   background: radial-gradient(
     ellipse at center,
-    rgba(199, 125, 145, 0.44) 0%,
-    rgba(244, 213, 220, 0.56) 40%,
-    transparent 76%
+    rgba(255, 250, 250, 0.92) 0%,
+    rgba(199, 125, 145, 0.42) 38%,
+    rgba(244, 213, 220, 0.26) 62%,
+    transparent 78%
   );
 }
 
 [data-theme='light'] .global-glow-orb-secondary {
   background: radial-gradient(
     ellipse at center,
-    rgba(182, 82, 112, 0.30) 0%,
-    rgba(244, 213, 220, 0.42) 48%,
+    rgba(199, 100, 128, 0.38) 0%,
+    rgba(244, 213, 220, 0.26) 46%,
     transparent 76%
   );
 }
@@ -455,9 +456,10 @@ main h2.font-caveat {
 [data-theme='light'] .ambient-halo {
   background: radial-gradient(
     ellipse at center,
-    rgba(199, 125, 145, 0.42) 0%,
-    rgba(244, 213, 220, 0.58) 42%,
-    transparent 74%
+    rgba(255, 248, 248, 0.95) 0%,
+    rgba(199, 125, 145, 0.48) 38%,
+    rgba(244, 213, 220, 0.28) 62%,
+    transparent 78%
   );
 }
 
