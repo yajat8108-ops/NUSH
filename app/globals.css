@@ -126,9 +126,9 @@ body {
   --surface-elevated: #F4D5DC;
   --accent-soft: #C77D91;
   --accent-strong: #C77D91;
-  --text-main: #3E1A26;
-  --text-muted: #6E3F4F;
-  --border-subtle: rgba(199, 125, 145, 0.48);
+  --text-main: #5E2B39;
+  --text-muted: #8A4D5E;
+  --border-subtle: rgba(199, 125, 145, 0.52);
 
   /* Mapped legacy variables so every existing component automatically shifts */
   --cream: #FFF5F5;
@@ -556,19 +556,19 @@ main h2.font-caveat {
   color: #6E3F4F !important;
 }
 
-/* ===== Glowing Letter & Accent Highlight System (Both Themes) ===== */
+/* ===== Glowing Letter & Accent Highlight System (Strictly Palette-Matched) ===== */
 @keyframes letterGlow {
   0%, 100% {
-    text-shadow: 0 0 10px rgba(199, 64, 108, 0.55),
-                 0 0 26px rgba(199, 125, 145, 0.45),
-                 0 0 46px rgba(244, 213, 220, 0.5);
+    text-shadow: 0 0 10px rgba(199, 125, 145, 0.55),
+                 0 0 26px rgba(199, 125, 145, 0.40),
+                 0 0 42px rgba(244, 213, 220, 0.65);
     filter: brightness(1);
   }
   50% {
-    text-shadow: 0 0 16px rgba(199, 52, 98, 0.85),
-                 0 0 38px rgba(199, 125, 145, 0.68),
-                 0 0 64px rgba(199, 64, 108, 0.35);
-    filter: brightness(1.08);
+    text-shadow: 0 0 16px rgba(199, 125, 145, 0.85),
+                 0 0 36px rgba(199, 125, 145, 0.60),
+                 0 0 58px rgba(244, 213, 220, 0.80);
+    filter: brightness(1.06);
   }
 }
 
@@ -587,7 +587,7 @@ main h2.font-caveat {
 
 .glow-letter {
   display: inline-block;
-  color: #B84C6E;
+  color: #C77D91;
   animation: letterGlow 2.8s ease-in-out infinite;
   will-change: filter;
 }
