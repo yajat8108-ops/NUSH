@@ -14,6 +14,8 @@ import {
   Shield,
   Skull,
   Home,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react';
 import { SoundEngine } from '@/lib/audio';
 
@@ -349,11 +351,47 @@ interface Shockwave {
 }
 
 export default function StickmanArcherGame() {
+  const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [save, setSave] = useState<SaveData>(DEFAULT_SAVE);
   const [screen, setScreen] = useState<ScreenState>('home');
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [lastDeathSummary, setLastDeathSummary] = useState<{ wave: number; kills: number; reason: string } | null>(null);
   const [selectedStartSpell, setSelectedStartSpell] = useState<SpellId>('ember');
+
+  const enterFullscreen = useCallback(() => {
+    setIsFullscreen(true);
+    try {
+      const el = containerRef.current;
+      if (el && el.requestFullscreen && !document.fullscreenElement) {
+        el.requestFullscreen().catch(() => {});
+      }
+    } catch {}
+  }, []);
+
+  const exitFullscreen = useCallback(() => {
+    setIsFullscreen(false);
+    try {
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+    } catch {}
+  }, []);
+
+  const toggleFullscreen = useCallback(() => {
+    if (isFullscreen) exitFullscreen();
+    else enterFullscreen();
+  }, [isFullscreen, enterFullscreen, exitFullscreen]);
+
+  useEffect(() => {
+    const onFsChange = () => {
+      if (!document.fullscreenElement) {
+        setIsFullscreen((prev) => (prev ? false : prev));
+      }
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
 
   const [hud, setHud] = useState({
     hp: CONFIG.playerBaseHp,
@@ -727,7 +765,8 @@ export default function StickmanArcherGame() {
     setLastDeathSummary(null);
     buildWave(1);
     setScreen('playing');
-  }, [buildWave, selectedStartSpell]);
+    enterFullscreen();
+  }, [buildWave, selectedStartSpell, enterFullscreen]);
 
   const returnHome = useCallback(() => {
     const sim = simRef.current;
@@ -2401,8 +2440,17 @@ export default function StickmanArcherGame() {
 
   return (
     <div
-      className="editorial-card rounded-3xl p-3 sm:p-4 space-y-3 select-none"
-      style={{ background: 'var(--surface)', border: '1.5px solid var(--accent-strong)' }}
+      ref={containerRef}
+      className={
+        isFullscreen
+          ? 'fixed inset-0 z-[120] bg-[#0B0816] flex flex-col p-2 sm:p-4 gap-2 select-none overflow-hidden'
+          : 'editorial-card rounded-3xl p-3 sm:p-4 space-y-3 select-none'
+      }
+      style={
+        isFullscreen
+          ? undefined
+          : { background: 'var(--surface)', border: '1.5px solid var(--accent-strong)' }
+      }
     >
       {/* Top Gameplay HUD (compact while playing) */}
       {screen !== 'home' && (
@@ -2455,6 +2503,22 @@ export default function StickmanArcherGame() {
               {hud.cdRapid > 0 ? `B:${hud.cdRapid.toFixed(0)}s` : 'Rapid [B]'}
             </button>
             <button
+              onClick={returnHome}
+              className="p-2 rounded-xl cursor-pointer bg-white/10 text-white hover:bg-white/20"
+              title="Upgrades & Menu"
+              aria-label="Home Menu"
+            >
+              <Home className="w-3.5 h-3.5" />
+            </button>
+            <button
+              onClick={toggleFullscreen}
+              className="p-2 rounded-xl cursor-pointer bg-white/10 text-white hover:bg-white/20"
+              title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+              aria-label="Toggle Fullscreen"
+            >
+              {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            </button>
+            <button
               onClick={togglePause}
               className="p-2 rounded-xl cursor-pointer"
               style={{ background: 'var(--bg-main)', color: 'var(--text-main)' }}
@@ -2480,7 +2544,12 @@ export default function StickmanArcherGame() {
       )}
 
       {/* Main Responsive Canvas */}
-      <div className="relative rounded-2xl overflow-hidden border" style={{ borderColor: 'var(--accent-strong)' }}>
+      <div
+        className={`relative rounded-2xl overflow-hidden border ${
+          isFullscreen ? 'flex-1 flex items-center justify-center bg-[#0B0816]' : ''
+        }`}
+        style={{ borderColor: 'var(--accent-strong)' }}
+      >
         <canvas
           ref={canvasRef}
           width={CONFIG.worldW}
@@ -2488,7 +2557,11 @@ export default function StickmanArcherGame() {
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
-          className="w-full h-auto block cursor-crosshair touch-none"
+          className={
+            isFullscreen
+              ? 'max-w-full max-h-full w-auto h-auto aspect-[1120/600] block cursor-crosshair touch-none'
+              : 'w-full h-auto block cursor-crosshair touch-none'
+          }
         />
 
         {/* Floating Wave Banner (non-blocking, NO menu popup between waves!) */}
