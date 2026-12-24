@@ -424,6 +424,7 @@ export default function StickmanArcherGame() {
     // World entities
     platforms: [] as Platform[],
     enemies: [] as Enemy[],
+    enemyQueue: [] as Enemy[],
     pickups: [] as Pickup[],
     arrows: [] as Arrow[],
     orbs: [] as HomingOrb[],
@@ -507,6 +508,7 @@ export default function StickmanArcherGame() {
     sim.arrows = [];
     sim.orbs = [];
     sim.enemies = [];
+    sim.enemyQueue = [];
     sim.pickups = [];
     sim.waveAppleCount = 0;
     sim.waveMaggiCount = 0;
@@ -529,7 +531,7 @@ export default function StickmanArcherGame() {
       const py = 405;
       const pw = 210;
       sim.platforms.push({ x: px - pw / 2, y: py, w: pw });
-      const bossHp = 320 + w * 60;
+      const bossHp = 240 + w * 48;
       sim.enemies.push({
         id: sim.enemyId++,
         kind: 'boss',
@@ -544,8 +546,8 @@ export default function StickmanArcherGame() {
         fallRot: 0,
         hp: bossHp,
         maxHp: bossHp,
-        atkCooldown: 1.4,
-        atkInterval: Math.max(1.25, 2.2 - w * 0.04),
+        atkCooldown: 2.3,
+        atkInterval: Math.max(1.5, 2.75 - w * 0.04),
         patternFlip: 0,
         drawAngle: Math.PI - 0.35,
         burnTicks: 0,
@@ -558,14 +560,14 @@ export default function StickmanArcherGame() {
         stuckArrows: [],
       });
 
-      // Spawn a floating bomb + winged apple on boss wave right away
+      // Spawn a floating winged apple + bomb on boss wave right away
       spawnPickupInternal('apple');
       spawnPickupInternal('bomb');
 
       if (w >= 5) {
         const bx = 590;
         const by = 195;
-        sim.enemies.push({
+        sim.enemyQueue.push({
           id: sim.enemyId++,
           kind: 'bat',
           x: bx,
@@ -577,10 +579,10 @@ export default function StickmanArcherGame() {
           platW: 0,
           falling: false,
           fallRot: 0,
-          hp: 65 + w * 10,
-          maxHp: 65 + w * 10,
-          atkCooldown: 2.0,
-          atkInterval: 2.5,
+          hp: 48 + w * 8,
+          maxHp: 48 + w * 8,
+          atkCooldown: 2.6,
+          atkInterval: 3.1,
           patternFlip: 0,
           drawAngle: Math.PI,
           burnTicks: 0,
@@ -594,40 +596,38 @@ export default function StickmanArcherGame() {
         });
       }
     } else {
-      // Longer, richer waves (2 to 5 enemies)
+      // Staggered wave queue: waves 1–2 spawn strictly ONE BY ONE!
       const count = Math.min(5, 2 + Math.floor(w / 2));
       const slots = [
-        { x: 560, y: 445 },
-        { x: 760, y: 315 },
-        { x: 935, y: 430 },
-        { x: 675, y: 215 },
-        { x: 865, y: 210 },
+        { x: 640, y: 430 },
+        { x: 785, y: 315 },
+        { x: 925, y: 425 },
+        { x: 685, y: 225 },
+        { x: 865, y: 220 },
       ];
 
       for (let i = 0; i < count; i++) {
         const slot = slots[i % slots.length];
-        const jitterX = (Math.random() - 0.5) * 48;
-        const jitterY = (Math.random() - 0.5) * 32;
+        const jitterX = (Math.random() - 0.5) * 44;
+        const jitterY = (Math.random() - 0.5) * 28;
         const ex = slot.x + jitterX;
-        const ey = Math.max(175, Math.min(478, slot.y + jitterY));
+        const ey = Math.max(185, Math.min(475, slot.y + jitterY));
 
         let kind: EnemyKind = 'archer';
         const r = Math.random();
-        if (w >= 2 && r > 0.76) kind = 'bat';
-        else if (w >= 2 && r > 0.5) kind = 'shield';
-        else if (w >= 3 && r > 0.28 && i === count - 1) kind = 'mage';
+        if (w >= 2 && r > 0.78) kind = 'bat';
+        else if (w >= 2 && r > 0.52) kind = 'shield';
+        else if (w >= 3 && r > 0.3 && i === count - 1) kind = 'mage';
 
-        const pw = kind === 'shield' ? 112 : 100;
+        const pw = kind === 'shield' ? 114 : 102;
         const platX = ex - pw / 2;
-        if (kind !== 'bat') {
-          sim.platforms.push({ x: platX, y: ey, w: pw });
-        }
 
+        // Easier early-wave HP scaling
         const hpBase =
-          kind === 'shield' ? 115 : kind === 'mage' ? 88 : kind === 'bat' ? 62 : 82;
-        const hp = Math.round(hpBase + (w - 1) * 18);
+          kind === 'shield' ? 84 : kind === 'mage' ? 64 : kind === 'bat' ? 44 : 58;
+        const hp = Math.round(hpBase + (w - 1) * 14);
 
-        sim.enemies.push({
+        const enemy: Enemy = {
           id: sim.enemyId++,
           kind,
           x: ex,
@@ -641,8 +641,8 @@ export default function StickmanArcherGame() {
           fallRot: 0,
           hp,
           maxHp: hp,
-          atkCooldown: 1.5 + i * 0.65 + Math.random() * 0.8,
-          atkInterval: Math.max(1.45, 2.95 - w * 0.09),
+          atkCooldown: 2.4 + Math.random() * 1.1,
+          atkInterval: Math.max(1.85, 3.85 - (w - 1) * 0.22),
           patternFlip: 0,
           drawAngle: Math.PI - 0.35,
           burnTicks: 0,
@@ -653,18 +653,26 @@ export default function StickmanArcherGame() {
           hatColor: kind === 'mage' ? '#38BDF8' : kind === 'shield' ? '#94A3B8' : '#E11D48',
           capeColor: kind === 'mage' ? '#1E3A8A' : kind === 'shield' ? '#475569' : '#881337',
           stuckArrows: [],
-        });
+        };
+
+        // First enemy enters immediately; remaining wait in queue!
+        if (i === 0) {
+          if (enemy.kind !== 'bat') {
+            sim.platforms.push({ x: enemy.platX, y: enemy.y, w: enemy.platW });
+          }
+          sim.enemies.push(enemy);
+        } else {
+          sim.enemyQueue.push(enemy);
+        }
       }
 
       // Immediately guarantee an apple & bomb appear early so the wave feels alive
       spawnPickupInternal('apple');
-      if (w >= 1) {
-        setTimeout(() => {
-          if (simRef.current.screen === 'playing' && simRef.current.wave === w) {
-            spawnPickupInternal('bomb');
-          }
-        }, 2800);
-      }
+      setTimeout(() => {
+        if (simRef.current.screen === 'playing' && simRef.current.wave === w) {
+          spawnPickupInternal('bomb');
+        }
+      }, 2800);
     }
 
     sim.waveBannerText = isBoss ? `WAVE ${w} · BOSS!` : `WAVE ${w}`;
@@ -1261,37 +1269,41 @@ export default function StickmanArcherGame() {
             }
           }
 
-          // Enemy attacks
+          // Enemy attacks (intentionally imperfect AI accuracy so they miss too!)
           const speedScale = e.slowTimer > 0 ? CONFIG.spells.frost.slowFactor : 1;
           e.atkCooldown -= dt * speedScale;
           if (e.atkCooldown <= 0 && e.hp > 0 && !sim.playerFalling) {
-            e.atkCooldown = e.atkInterval + Math.random() * 0.6;
+            e.atkCooldown = e.atkInterval + Math.random() * 0.9;
             const dx = sim.playerX - e.x;
             const dy = (sim.playerY - 42) - (e.y - 42);
-            const flightT = Math.max(0.8, Math.min(1.55, Math.abs(dx) / 530));
-            const inaccuracy = Math.max(14, 78 - sim.wave * 4.8);
-            const vx = dx / flightT + (Math.random() - 0.5) * inaccuracy;
-            const vy = (dy - 0.5 * CONFIG.gravity * flightT * flightT) / flightT + (Math.random() - 0.5) * inaccuracy;
+            const flightT = Math.max(0.85, Math.min(1.6, Math.abs(dx) / 520));
+            // Early waves have generous inaccuracy + occasional wild miss
+            const baseInaccuracy = Math.max(58, 195 - (sim.wave - 1) * 18);
+            const missChance = Math.max(0.14, 0.44 - (sim.wave - 1) * 0.04);
+            const isWildMiss = Math.random() < missChance;
+            const spreadMult = isWildMiss ? 1.85 : 1.0;
+            const vx = dx / flightT + (Math.random() - 0.5) * baseInaccuracy * spreadMult;
+            const vy = (dy - 0.5 * CONFIG.gravity * flightT * flightT) / flightT + (Math.random() - 0.5) * baseInaccuracy * spreadMult;
             e.drawAngle = Math.atan2(vy, vx);
 
             if (e.kind === 'mage') {
-              sim.orbs.push({ x: e.x, y: e.y - 46, vx: -165, vy: -30, dmg: 14 + sim.wave * 2, life: 0, color: '#38BDF8' });
+              sim.orbs.push({ x: e.x, y: e.y - 46, vx: -155, vy: -30, dmg: 10 + sim.wave * 1.6, life: 0, color: '#38BDF8' });
             } else if (e.kind === 'boss') {
               e.patternFlip = (e.patternFlip + 1) % 2;
               if (e.patternFlip === 0) {
-                [-0.08, 0, 0.08].forEach((offset) => {
+                [-0.12, 0, 0.12].forEach((offset) => {
                   const ang = Math.atan2(vy, vx) + offset;
                   const spd = Math.hypot(vx, vy);
-                  sim.arrows.push({ x: e.x, y: e.y - 54, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, owner: 'enemy', spell: 'ember', dmg: 16 + sim.wave * 2, life: 0, trail: [] });
+                  sim.arrows.push({ x: e.x, y: e.y - 54, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, owner: 'enemy', spell: 'ember', dmg: 12 + sim.wave * 1.6, life: 0, trail: [] });
                 });
               } else {
                 sim.orbs.push(
-                  { x: e.x, y: e.y - 68, vx: -155, vy: -85, dmg: 18 + sim.wave * 2, life: 0, color: '#F97316' },
-                  { x: e.x, y: e.y - 26, vx: -155, vy: 50, dmg: 18 + sim.wave * 2, life: 0, color: '#E11D48' }
+                  { x: e.x, y: e.y - 68, vx: -145, vy: -85, dmg: 13 + sim.wave * 1.7, life: 0, color: '#F97316' },
+                  { x: e.x, y: e.y - 26, vx: -145, vy: 50, dmg: 13 + sim.wave * 1.7, life: 0, color: '#E11D48' }
                 );
               }
             } else {
-              sim.arrows.push({ x: e.x, y: e.y - 44, vx, vy, owner: 'enemy', spell: 'none', dmg: 11 + sim.wave * 1.9, life: 0, trail: [] });
+              sim.arrows.push({ x: e.x, y: e.y - 44, vx, vy, owner: 'enemy', spell: 'none', dmg: 6 + sim.wave * 1.6, life: 0, trail: [] });
             }
           }
         }
@@ -1424,9 +1436,30 @@ export default function StickmanArcherGame() {
           }
         }
 
-        // Remove dead enemies & seamless wave transition (NO popup menu mid-run!)
+        // Remove dead enemies & staggered spawning from queue!
         sim.enemies = sim.enemies.filter((e) => e.hp > 0);
-        if (sim.enemies.length === 0 && !sim.playerFalling) {
+        if (sim.enemyQueue.length > 0 && !sim.playerFalling) {
+          // Waves 1–2: strictly one-by-one. Wave 3+: next spawns when an enemy dies OR drops below HP threshold.
+          const maxActive = sim.wave <= 2 ? 1 : sim.wave <= 4 ? 2 : 3;
+          const hpTriggerRatio = sim.wave <= 2 ? 0 : Math.min(0.6, 0.3 + (sim.wave - 3) * 0.12);
+          const anyLowHp =
+            hpTriggerRatio > 0 &&
+            sim.enemies.some((e) => e.hp / Math.max(1, e.maxHp) <= hpTriggerRatio);
+
+          if (sim.enemies.length === 0 || (sim.enemies.length < maxActive && anyLowHp)) {
+            const nextEnemy = sim.enemyQueue.shift()!;
+            if (nextEnemy.kind !== 'bat') {
+              sim.platforms.push({ x: nextEnemy.platX, y: nextEnemy.y, w: nextEnemy.platW });
+            }
+            nextEnemy.atkCooldown = 2.0 + Math.random() * 0.8; // fair grace period on spawn
+            sim.enemies.push(nextEnemy);
+            spawnBurst(nextEnemy.x, nextEnemy.y - 40, nextEnemy.hatColor, 14, 150, 0.2);
+            spawnText(nextEnemy.x, nextEnemy.y - 88, 'NEW CHALLENGER!', nextEnemy.hatColor);
+          }
+        }
+
+        // Seamless wave transition once BOTH active & queued enemies are cleared
+        if (sim.enemies.length === 0 && sim.enemyQueue.length === 0 && !sim.playerFalling) {
           if (sim.waveClearTimer <= 0) {
             sim.waveClearTimer = 1.65;
             sim.waveBannerText = `WAVE ${sim.wave} CLEARED!`;
@@ -1461,7 +1494,7 @@ export default function StickmanArcherGame() {
             wave: sim.wave,
             coins: saveRef.current.coins,
             kills: sim.kills,
-            enemiesLeft: sim.enemies.length,
+            enemiesLeft: sim.enemies.length + sim.enemyQueue.length,
             activeSpell: sim.activeSpell,
             cdEmber: sim.cdEmber,
             cdFrost: sim.cdFrost,
