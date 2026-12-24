@@ -433,6 +433,7 @@ export default function DormRoom() {
   const [sorryBannerModal, setSorryBannerModal] = useState(false);
   const [quoteIdx, setIdx]     = useState(0);
   const [loading,  setLoading] = useState(true);
+  const [manualMode, setManualMode] = useState<'auto' | 'day' | 'night'>('auto');
 
   const tapTeddy = (particles: Particle[], scene: THREE.Scene, origin: THREE.Vector3) => {
     setQuote(TEDDY_QUOTES[quoteIdx % TEDDY_QUOTES.length]);
@@ -444,8 +445,8 @@ export default function DormRoom() {
   };
 
   const hour    = new Date().getHours();
-  const isNight = hour < 6 || hour >= 20;
-  const timeLbl = isNight ? '🌙 Night mode' : '☀️ Day mode';
+  const isNight = manualMode === 'auto' ? (hour < 6 || hour >= 20) : manualMode === 'night';
+  const timeLbl = isNight ? '🌙 Night · Asteroids' : '☀️ Day · Sunrays';
 
   useEffect(() => {
     const container = mountRef.current;
@@ -456,7 +457,7 @@ export default function DormRoom() {
 
     // ── Scene ──────────────────────────────────────────────────────────────
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x0c0817, 0.038);
+    scene.fog = new THREE.FogExp2(isNight ? 0x160e0b : 0x5d4537, isNight ? 0.032 : 0.022);
 
     // ── Camera ─────────────────────────────────────────────────────────────
     const camera = new THREE.PerspectiveCamera(48, W / H, 0.1, 60);
@@ -488,36 +489,49 @@ export default function DormRoom() {
     controls.enableZoom      = false; // allow mouse wheel to scroll the page naturally!
     renderer.domElement.style.touchAction = 'pan-y'; // allow mobile page scrolling through canvas!
 
-    // ── Lights (Midnight Romance Three-Point + Warm Hemisphere Fill) ────────
-    scene.add(new THREE.HemisphereLight(0xffe9d1, 0x3a241c, 1.35));
+    // ── Lights (Dynamic Day Sunlit vs Night Midnight Romance) ──────────────
+    scene.add(
+      new THREE.HemisphereLight(
+        isNight ? 0xffe0c4 : 0xfff3d9,
+        isNight ? 0x2b1b15 : 0x7a5948,
+        isNight ? 1.15 : 2.2
+      )
+    );
 
-    // Main directional key (soft moonlight / champagne bounce)
-    const moonDir = new THREE.DirectionalLight(0xf6dec1, 2.1);
-    moonDir.position.set(-2.5, 6.2, 2.8);
+    // Main directional key — in Day mode shines straight IN from the left window!
+    const moonDir = new THREE.DirectionalLight(isNight ? 0xcfdcff : 0xffe4b0, isNight ? 1.5 : 3.4);
+    moonDir.position.set(isNight ? -2.5 : -5.6, isNight ? 6.2 : 3.8, isNight ? 2.8 : -0.9);
+    moonDir.target.position.set(0.4, 0.4, -1.25);
     moonDir.castShadow = true;
     moonDir.shadow.mapSize.set(1024, 1024);
     moonDir.shadow.camera.left  = -6; moonDir.shadow.camera.right = 6;
     moonDir.shadow.camera.top   =  6; moonDir.shadow.camera.bottom = -6;
     moonDir.shadow.bias = -0.001;
+    scene.add(moonDir.target);
     scene.add(moonDir);
 
     // Dusty rose bedside accent glow
-    const pinkGlow = new THREE.PointLight(0xc77d91, 4.5, 5.2);
+    const pinkGlow = new THREE.PointLight(0xc77d91, isNight ? 4.8 : 1.6, 5.2);
     pinkGlow.position.set(0.6, 1.25, -0.6);
     scene.add(pinkGlow);
 
     // Warm cocoa fill light
-    const purpleFill = new THREE.PointLight(0x896653, 2.0, 7.5);
+    const purpleFill = new THREE.PointLight(0x896653, isNight ? 1.8 : 2.4, 7.5);
     purpleFill.position.set(-3, 2.8, 0.5);
     scene.add(purpleFill);
 
     // Desk champagne gold lamp
-    const deskWarm = new THREE.PointLight(0xd6b98c, 3.4, 3.8);
+    const deskWarm = new THREE.PointLight(0xd6b98c, isNight ? 3.8 : 1.2, 3.8);
     deskWarm.position.set(1.8, 1.3, -1.8);
     scene.add(deskWarm);
 
-    // ★ Teddy spotlight — always lit in warm champagne
-    const tSpot = new THREE.SpotLight(0xffe7c9, 4.8, 4.8, Math.PI / 6, 0.5, 1.0);
+    // Window bounce light (bright warm sun in day, gentle moonlight at night)
+    const winBounce = new THREE.PointLight(isNight ? 0xaec6ff : 0xffebb8, isNight ? 1.6 : 5.5, 6.2);
+    winBounce.position.set(-2.35, 1.85, -1.25);
+    scene.add(winBounce);
+
+    // ★ Teddy spotlight
+    const tSpot = new THREE.SpotLight(0xffe7c9, isNight ? 4.8 : 2.4, 4.8, Math.PI / 6, 0.5, 1.0);
     tSpot.position.set(-0.35, 2.6, 0.2);
     tSpot.target.position.set(-0.35, 0.48, -1.25);
     scene.add(tSpot);
@@ -622,44 +636,122 @@ export default function DormRoom() {
     const frameThick = 0.09;
     const frameDepth = 0.08;
 
-    // Night-sky canvas texture with crescent moon & warm twinkling stars
+    // Dynamic Day Sky (clouds + sun) OR Night Sky (stars + moon + animated asteroid shower!)
     const skyCanvas = document.createElement('canvas');
     skyCanvas.width = 512;
     skyCanvas.height = 512;
     const sctx = skyCanvas.getContext('2d');
-    if (sctx) {
-      const grad = sctx.createLinearGradient(0, 0, 0, 512);
-      grad.addColorStop(0, '#0f0c1f');
-      grad.addColorStop(0.55, '#1d1633');
-      grad.addColorStop(1, '#3b242c');
-      sctx.fillStyle = grad;
-      sctx.fillRect(0, 0, 512, 512);
 
-      // Stars
-      for (let i = 0; i < 65; i++) {
-        const sx = (i * 97) % 490 + 11;
-        const sy = (i * 61) % 390 + 12;
-        const sr = i % 5 === 0 ? 2.5 : 1.3;
-        sctx.fillStyle = i % 3 === 0 ? '#ffe8b8' : '#ffffff';
+    const asteroids = Array.from({ length: 6 }).map((_, idx) => ({
+      x: (idx * 110) % 520,
+      y: (idx * 72) % 340,
+      speed: 220 + (idx % 3) * 85,
+      len: 75 + (idx % 2) * 45,
+      delay: idx * 1.15,
+    }));
+
+    const drawWindowSky = (elapsed: number) => {
+      if (!sctx) return;
+      if (!isNight) {
+        // Warm golden morning / daytime sky
+        const grad = sctx.createLinearGradient(0, 0, 0, 512);
+        grad.addColorStop(0, '#6db6f2');
+        grad.addColorStop(0.55, '#b8ddf8');
+        grad.addColorStop(1, '#ffe8c2');
+        sctx.fillStyle = grad;
+        sctx.fillRect(0, 0, 512, 512);
+
+        // Soft glowing sun orb
+        const sunGrad = sctx.createRadialGradient(130, 120, 18, 130, 120, 150);
+        sunGrad.addColorStop(0, 'rgba(255,250,220,0.98)');
+        sunGrad.addColorStop(0.35, 'rgba(255,228,155,0.65)');
+        sunGrad.addColorStop(1, 'rgba(255,228,155,0)');
+        sctx.fillStyle = sunGrad;
         sctx.beginPath();
-        sctx.arc(sx, sy, sr, 0, Math.PI * 2);
+        sctx.arc(130, 120, 150, 0, Math.PI * 2);
         sctx.fill();
-      }
 
-      // Warm glowing crescent moon
-      sctx.save();
-      sctx.fillStyle = '#fde6b8';
-      sctx.shadowColor = '#d6b98c';
-      sctx.shadowBlur = 24;
-      sctx.beginPath();
-      sctx.arc(365, 118, 42, 0, Math.PI * 2);
-      sctx.fill();
-      sctx.restore();
-      sctx.fillStyle = '#151027';
-      sctx.beginPath();
-      sctx.arc(383, 108, 36, 0, Math.PI * 2);
-      sctx.fill();
-    }
+        // Soft drifting clouds
+        const drift = (elapsed * 14) % 640;
+        sctx.fillStyle = 'rgba(255,250,245,0.82)';
+        [
+          { cx: (160 + drift) % 620 - 60, cy: 230, r: 46 },
+          { cx: (410 + drift * 0.65) % 620 - 60, cy: 170, r: 38 },
+        ].forEach(({ cx, cy, r }) => {
+          sctx.beginPath();
+          sctx.arc(cx, cy, r, 0, Math.PI * 2);
+          sctx.arc(cx + r * 0.85, cy + 6, r * 0.78, 0, Math.PI * 2);
+          sctx.arc(cx - r * 0.8, cy + 10, r * 0.72, 0, Math.PI * 2);
+          sctx.fill();
+        });
+      } else {
+        // Deep starry night sky + crescent moon
+        const grad = sctx.createLinearGradient(0, 0, 0, 512);
+        grad.addColorStop(0, '#090717');
+        grad.addColorStop(0.55, '#191330');
+        grad.addColorStop(1, '#3b242c');
+        sctx.fillStyle = grad;
+        sctx.fillRect(0, 0, 512, 512);
+
+        // Twinkling stars
+        for (let i = 0; i < 72; i++) {
+          const sx = (i * 97) % 490 + 11;
+          const sy = (i * 61) % 390 + 12;
+          const sr = i % 5 === 0 ? 2.6 : 1.3;
+          const twinkle = 0.55 + 0.45 * Math.sin(elapsed * 2.5 + i);
+          sctx.fillStyle = i % 3 === 0 ? `rgba(255,232,184,${twinkle})` : `rgba(255,255,255,${twinkle})`;
+          sctx.beginPath();
+          sctx.arc(sx, sy, sr, 0, Math.PI * 2);
+          sctx.fill();
+        }
+
+        // Warm glowing crescent moon
+        sctx.save();
+        sctx.fillStyle = '#fde6b8';
+        sctx.shadowColor = '#d6b98c';
+        sctx.shadowBlur = 24;
+        sctx.beginPath();
+        sctx.arc(375, 118, 42, 0, Math.PI * 2);
+        sctx.fill();
+        sctx.restore();
+        sctx.fillStyle = '#140f25';
+        sctx.beginPath();
+        sctx.arc(393, 108, 36, 0, Math.PI * 2);
+        sctx.fill();
+
+        // Live Asteroid / Shooting-Star Shower streaking across the window!
+        asteroids.forEach((a) => {
+          const cycle = (elapsed + a.delay) % 3.6;
+          if (cycle > 1.7) return;
+          const p = cycle / 1.7;
+          const headX = -40 + p * 600 + (a.x * 0.25);
+          const headY = (a.y * 0.4) + p * 340;
+          const tailX = headX - a.len;
+          const tailY = headY - a.len * 0.58;
+          const alpha = Math.sin(p * Math.PI);
+
+          const mGrad = sctx.createLinearGradient(tailX, tailY, headX, headY);
+          mGrad.addColorStop(0, 'rgba(214,185,140,0)');
+          mGrad.addColorStop(0.6, `rgba(255,220,165,${alpha * 0.65})`);
+          mGrad.addColorStop(1, `rgba(255,252,240,${alpha})`);
+
+          sctx.strokeStyle = mGrad;
+          sctx.lineWidth = 3.5;
+          sctx.lineCap = 'round';
+          sctx.beginPath();
+          sctx.moveTo(tailX, tailY);
+          sctx.lineTo(headX, headY);
+          sctx.stroke();
+
+          // Glowing asteroid head
+          sctx.fillStyle = `rgba(255,248,225,${alpha})`;
+          sctx.beginPath();
+          sctx.arc(headX, headY, 3.8, 0, Math.PI * 2);
+          sctx.fill();
+        });
+      }
+    };
+    drawWindowSky(0);
     const skyTex = new THREE.CanvasTexture(skyCanvas);
     skyTex.colorSpace = THREE.SRGBColorSpace;
 
@@ -704,6 +796,28 @@ export default function DormRoom() {
       winGroup.add(curtain);
     });
     scene.add(winGroup);
+
+    // ── Day Mode: Volumetric Sunray Shafts Streaming Through Window ────────
+    const sunRays: THREE.Mesh[] = [];
+    if (!isNight) {
+      const rayGeo = new THREE.PlaneGeometry(4.4, 0.92);
+      const rayMat = new THREE.MeshBasicMaterial({
+        color: 0xffe8b0,
+        transparent: true,
+        opacity: 0.13,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      [-0.28, 0.08, 0.42].forEach((zOff) => {
+        const ray = new THREE.Mesh(rayGeo, rayMat.clone());
+        ray.position.set(-1.35, 1.35, -1.25 + zOff);
+        ray.rotation.z = -0.34;
+        ray.rotation.y = 0.08;
+        scene.add(ray);
+        sunRays.push(ray);
+      });
+    }
 
     // ── Floating Plant Shelf — Right Wall (no collision with window!) ──────
     const shelf = new THREE.Mesh(
@@ -937,8 +1051,22 @@ export default function DormRoom() {
       sorryBanner.group.rotation.z = Math.sin(t * 1.2) * 0.012;
       sorryBanner.group.position.y = sorryBanner.baseY + Math.sin(t * 1.2) * 0.004;
 
-      // Pulse pink glow
-      pinkGlow.intensity = 3.8 + Math.sin(t * 1.7) * 0.55;
+      // Pulse dusty-rose bedside glow
+      pinkGlow.intensity = (isNight ? 4.2 : 1.5) + Math.sin(t * 1.7) * 0.4;
+
+      // Refresh window sky canvas (~30fps for smooth clouds & asteroid shower)
+      if (Math.floor(t * 30) !== Math.floor((t - 0.016) * 30)) {
+        drawWindowSky(t);
+        skyTex.needsUpdate = true;
+      }
+
+      // Gently breathe sunray shafts in Day mode
+      if (sunRays.length > 0) {
+        sunRays.forEach((ray, idx) => {
+          (ray.material as THREE.MeshBasicMaterial).opacity =
+            0.10 + 0.05 * Math.sin(t * 0.8 + idx * 1.1);
+        });
+      }
 
       // Fairy flicker
       scene.children.forEach(c => {
@@ -1024,9 +1152,18 @@ export default function DormRoom() {
           <span className="w-1.5 h-1.5 rounded-full bg-pink-400 animate-pulse" />
           <span>Interactive 3D Sanctuary</span>
         </div>
-        <div className="absolute top-4 right-4 bg-black/50 backdrop-blur-md px-3 py-1.5 rounded-full border border-white/10 text-[10px] font-mono text-pink-300 pointer-events-none">
-          {timeLbl}
-        </div>
+        <button
+          onClick={() => setManualMode(isNight ? 'day' : 'night')}
+          className="absolute top-4 right-4 px-3.5 py-1.5 rounded-full text-[11px] font-mono font-bold transition-transform hover:scale-105 active:scale-95 cursor-pointer"
+          style={{
+            background: isNight ? 'rgba(33,23,19,0.85)' : 'rgba(255,245,245,0.9)',
+            color: isNight ? '#D6B98C' : '#4A2430',
+            border: '1px solid rgba(214,185,140,0.55)',
+          }}
+          title="Toggle Day (sunrays) / Night (asteroid shower)"
+        >
+          {timeLbl} · Switch
+        </button>
 
         {/* Loading */}
         <AnimatePresence>
