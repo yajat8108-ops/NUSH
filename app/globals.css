@@ -526,6 +526,57 @@ main h2.font-caveat {
   color: #7C4B5A !important;
 }
 
+/* ===== Smooth GPU-Composited Glow Cursor ===== */
+.glow-cursor-aura {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 240px;
+  height: 240px;
+  border-radius: 999px;
+  pointer-events: none;
+  z-index: 99990;
+  opacity: 0;
+  will-change: transform, opacity;
+  transition: opacity 0.25s ease;
+  background: radial-gradient(
+    circle,
+    rgba(205, 58, 104, 0.22) 0%,
+    rgba(199, 125, 145, 0.12) 42%,
+    transparent 72%
+  );
+}
+
+.glow-cursor-dot {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  pointer-events: none;
+  z-index: 99991;
+  opacity: 0;
+  will-change: transform, opacity;
+  transition: opacity 0.2s ease;
+  background: #C7406C;
+  box-shadow: 0 0 14px rgba(199, 64, 108, 0.75);
+}
+
+[data-theme='dark'] .glow-cursor-aura {
+  background: radial-gradient(
+    circle,
+    rgba(214, 185, 140, 0.20) 0%,
+    rgba(199, 125, 145, 0.08) 44%,
+    transparent 72%
+  );
+}
+
+[data-theme='dark'] .glow-cursor-dot {
+  background: #D6B98C;
+  box-shadow: 0 0 16px rgba(214, 185, 140, 0.85);
+}
+
 /* Secret animation helpers (GPU-composited only) */
 @keyframes orbitSlow {
   from { transform: rotate(0deg); }

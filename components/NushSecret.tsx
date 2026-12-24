@@ -557,19 +557,18 @@ export default function NushSecret() {
               />
             ))}
 
-            {/* Ambient Floating Hearts */}
-            {Array.from({ length: 22 }).map((_, i) => (
+            {/* Ambient Floating Hearts (reduced & GPU-composited for silky 60fps) */}
+            {Array.from({ length: 12 }).map((_, i) => (
               <motion.div
                 key={`bg-heart-${i}`}
-                className="absolute text-3xl opacity-30 select-none pointer-events-none"
-                style={{ left: `${5 + i * 4.4}%`, top: `${8 + (i % 4) * 22}%` }}
+                className="absolute text-2xl sm:text-3xl opacity-35 select-none pointer-events-none"
+                style={{ left: `${6 + i * 7.8}%`, top: `${12 + (i % 4) * 20}%`, willChange: 'transform, opacity' }}
                 animate={{
-                  y: [0, -45, 0],
-                  x: [0, i % 2 === 0 ? 20 : -20, 0],
-                  opacity: [0.15, 0.5, 0.15],
-                  scale: [0.8, 1.3, 0.8],
+                  y: [0, -32, 0],
+                  opacity: [0.18, 0.55, 0.18],
+                  scale: [0.9, 1.18, 0.9],
                 }}
-                transition={{ repeat: Infinity, duration: 3 + (i % 3), delay: i * 0.15 }}
+                transition={{ repeat: Infinity, duration: 3.2 + (i % 3) * 0.6, delay: i * 0.18, ease: 'easeInOut' }}
               >
                 {['💖', '🩷', '💕', '💗', '🌸', '✨'][i % 6]}
               </motion.div>
@@ -679,10 +678,9 @@ export default function NushSecret() {
                   <div
                     className="p-8 md:p-10 rounded-3xl flex flex-col items-center text-center shadow-2xl"
                     style={{
-                      background: 'linear-gradient(135deg, rgba(255,92,142,0.25), rgba(185,174,245,0.25), rgba(255,221,140,0.18))',
-                      backdropFilter: 'blur(35px)',
-                      border: '2px solid rgba(255,158,201,0.5)',
-                      boxShadow: '0 0 100px rgba(255,92,142,0.35), inset 0 0 50px rgba(255,158,201,0.15)',
+                      background: 'linear-gradient(145deg, rgba(46,30,24,0.92), rgba(73,48,39,0.92))',
+                      border: '1.5px solid rgba(214,185,140,0.55)',
+                      boxShadow: '0 24px 70px rgba(0,0,0,0.5), 0 0 50px rgba(214,185,140,0.2)',
                     }}
                   >
                     <motion.div
@@ -742,7 +740,7 @@ export default function NushSecret() {
             >
               Close ✕
             </button>
-            {Array.from({ length: 42 }).map((_, i) => (
+            {Array.from({ length: 24 }).map((_, i) => (
               <motion.div
                 key={`teddy-${i}`}
                 className="absolute text-5xl md:text-7xl filter drop-shadow-xl pointer-events-auto cursor-pointer"

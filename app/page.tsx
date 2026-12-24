@@ -70,6 +70,7 @@ const CassetteRadio        = dynamic(() => import('@/components/audio/CassetteRa
 const MemoryOfTheDay       = dynamic(() => import('@/components/MemoryOfTheDay'),               { ssr: false });
 const DormRoom             = dynamic(() => import('@/components/DormRoom'),                      { ssr: false });
 const PresenceOverlay      = dynamic(() => import('@/components/presence/PresenceOverlay'),      { ssr: false });
+const GlowCursor           = dynamic(() => import('@/components/GlowCursor'),                    { ssr: false });
 
 import { useUniverseStore } from '@/lib/universeStore';
 
@@ -111,6 +112,7 @@ export default function Home() {
       )}
 
       <ThemeToggle />
+      <GlowCursor />
       <CamcorderViewfinder />
       {activeTab !== 'story' && <FloatingBottomDock />}
 

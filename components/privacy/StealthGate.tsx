@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import Calculator from '@/components/Calculator';
 import { useUniverseStore } from '@/lib/universeStore';
 import { SoundEngine } from '@/lib/audio';
-import confetti from 'canvas-confetti';
+import HeartGate3D from '@/components/privacy/HeartGate3D';
 
 export default function StealthGate() {
   const { isStealthMode, setStealthMode, unlockAchievement } = useUniverseStore();
@@ -42,21 +42,14 @@ export default function StealthGate() {
 
   const triggerUnlockSuccess = () => {
     setIsWarping(true);
-    SoundEngine.confettiPop();
-    confetti({
-      particleCount: 120,
-      spread: 100,
-      origin: { x: 0.5, y: 0.5 },
-      colors: ['#FF5C8E', '#FFDD8C', '#B9AEF5', '#FF9EC9', '#ffffff'],
-    });
-
+    SoundEngine.chime();
     unlockAchievement('stealth_agent');
+  };
 
-    setTimeout(() => {
-      setStealthMode(false);
-      setIsWarping(false);
-      setPasscode('');
-    }, 1100);
+  const handleHeartGateEntered = () => {
+    setStealthMode(false);
+    setIsWarping(false);
+    setPasscode('');
   };
 
   const checkSecretCode = (code: string) => {
@@ -82,30 +75,9 @@ export default function StealthGate() {
         transition={{ duration: 0.6 }}
         className="fixed inset-0 z-[999999] bg-[#0c0c0e] text-white flex flex-col items-center justify-between p-4 overflow-y-auto font-mono select-none"
       >
-        {/* Cosmic Warp Overlay when unlocking */}
+        {/* Interactive 3D Heart Gate — Shoot the arrow to part the heart & enter */}
         <AnimatePresence>
-          {isWarping && (
-            <motion.div
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1.1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 z-[1000000] bg-gradient-to-tr from-pink-600/40 via-purple-600/30 to-amber-500/20 backdrop-blur-2xl flex flex-col items-center justify-center pointer-events-none text-center p-6"
-            >
-              <motion.div
-                animate={{ scale: [1, 1.4, 1], rotate: [0, 180, 360] }}
-                transition={{ duration: 1, ease: 'easeInOut' }}
-                className="text-6xl mb-4"
-              >
-                🌌
-              </motion.div>
-              <h2 className="text-2xl sm:text-3xl font-bold font-mono text-white tracking-widest uppercase">
-                Welcome Home, Nushi 👑💖
-              </h2>
-              <p className="text-xs font-mono text-pink-200 mt-2">
-                Unsealing Our Private Universe...
-              </p>
-            </motion.div>
-          )}
+          {isWarping && <HeartGate3D onEntered={handleHeartGateEntered} />}
         </AnimatePresence>
 
         {/* Innocent Academic Header Bar */}
