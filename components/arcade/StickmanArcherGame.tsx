@@ -2097,10 +2097,23 @@ export default function StickmanArcherGame() {
           ctx.stroke();
 
           // On-tower stacked HP (red) & Stamina (blue) bars matching Ragdoll Archers!
+          // In 2P Online, render each player's OWN stats on their OWN tower.
+          const isRemoteTower =
+            sim.isPvp &&
+            ((sim.netRole === 'host' && p.x > CONFIG.worldW / 2) ||
+              (sim.netRole === 'guest' && p.x < CONFIG.worldW / 2));
+          const towerHp = isRemoteTower ? sim.remotePlayer.hp : sim.playerHp;
+          const towerMaxHp = isRemoteTower ? sim.remotePlayer.maxHp : sim.playerMaxHp;
+          const towerStam = isRemoteTower ? sim.remotePlayer.stamina : sim.playerStamina;
+          const towerMaxStam = isRemoteTower ? CONFIG.playerBaseStamina : sim.playerMaxStamina;
+          const towerArmor = isRemoteTower
+            ? CONFIG.playerBaseArmor + sim.remotePlayer.armorLv * 4
+            : getStats(saveRef.current).armor;
+
           const barW = p.w - 44;
           const barX = p.x + 22;
-          const hpPct = Math.max(0, sim.playerHp / Math.max(1, sim.playerMaxHp));
-          const stPct = Math.max(0, sim.playerStamina / Math.max(1, sim.playerMaxStamina));
+          const hpPct = Math.max(0, Math.min(1, towerHp / Math.max(1, towerMaxHp)));
+          const stPct = Math.max(0, Math.min(1, towerStam / Math.max(1, towerMaxStam)));
 
           // HP bar
           ctx.fillStyle = '#3F1D1D';
@@ -2110,7 +2123,7 @@ export default function StickmanArcherGame() {
           ctx.fillStyle = '#FFFFFF';
           ctx.font = 'bold 10px monospace';
           ctx.textAlign = 'center';
-          ctx.fillText(`${Math.round(sim.playerHp)}`, barX + barW / 2, p.y + 34.5);
+          ctx.fillText(`${Math.round(towerHp)}`, barX + barW / 2, p.y + 34.5);
 
           // Stamina bar
           ctx.fillStyle = '#1E3A5F';
@@ -2118,13 +2131,12 @@ export default function StickmanArcherGame() {
           ctx.fillStyle = '#3B82F6';
           ctx.fillRect(barX, p.y + 44, barW * stPct, 14);
           ctx.fillStyle = '#FFFFFF';
-          ctx.fillText(`${Math.round(sim.playerStamina)}`, barX + barW / 2, p.y + 54.5);
+          ctx.fillText(`${Math.round(towerStam)}`, barX + barW / 2, p.y + 54.5);
 
           // Small armor shield badge below bars
-          const stNow = getStats(saveRef.current);
           ctx.fillStyle = '#E4E4E7';
           ctx.font = 'bold 10px monospace';
-          ctx.fillText(`🛡 ${stNow.armor}`, barX + barW / 2, p.y + 74);
+          ctx.fillText(`🛡 ${towerArmor}`, barX + barW / 2, p.y + 74);
         } else {
           // Segmented 3-block floating stone ledge (classic Ragdoll Archers style)
           const gap = 3;
