@@ -527,6 +527,7 @@ export default function StickmanArcherGame() {
     netRole: 'host' as NetRole,
     netSyncTimer: 0,
     remotePlayer: {
+      hasState: false,
       x: 955,
       y: CONFIG.playerPlatY,
       vx: 0,
@@ -540,6 +541,7 @@ export default function StickmanArcherGame() {
       hitFlash: 0,
       dragging: false,
       pullRatio: 0,
+      stuckArrows: [] as StuckArrow[],
     },
     moveLeft: false,
     moveRight: false,
@@ -575,22 +577,29 @@ export default function StickmanArcherGame() {
     else sim.waveBombCount += 1;
 
     // Spawn inside frame (rises up gently, hovers 3–4 seconds, then floats back up & out!)
+    // In 2P Online, only Host spawns and broadcasts so both screens stay in sync.
+    if (sim.isPvp && sim.netRole !== 'host') return;
     const x = 340 + Math.random() * 520;
     const targetY = kind === 'bomb' ? 245 + Math.random() * 145 : 145 + Math.random() * 140;
     const holdDuration = 3.2 + Math.random() * 0.9; // 3.2s – 4.1s on screen
+    const vx = (Math.random() - 0.5) * 18;
+    const id = sim.pickupId++;
 
     sim.pickups.push({
-      id: sim.pickupId++,
+      id,
       kind,
       x,
       y: CONFIG.worldH + 45,
       baseY: targetY,
-      vx: (Math.random() - 0.5) * 18,
+      vx,
       phase: Math.random() * Math.PI * 2,
       life: 0,
       maxLife: 0.75 + holdDuration + 0.9,
       holdDuration,
     });
+    if (sim.isPvp && sim.netRole === 'host') {
+      netRef.current?.send({ type: 'pickup', id, kind, x, targetY, vx, holdDuration });
+    }
   }, []);
 
   const buildWave = useCallback((w: number) => {
@@ -856,20 +865,38 @@ export default function StickmanArcherGame() {
     sim.targetAngle = role === 'host' ? -0.38 : Math.PI + 0.38;
     sim.playerAngle = sim.targetAngle;
     sim.remotePlayer = {
+      hasState: false,
       x: role === 'host' ? CONFIG.worldW - CONFIG.playerX : CONFIG.playerX,
       y: CONFIG.playerPlatY,
       vx: 0,
       angle: role === 'host' ? Math.PI + 0.38 : -0.38,
-      hp: st.maxHp,
-      maxHp: st.maxHp,
-      stamina: st.maxStamina,
-      maxStamina: st.maxStamina,
+      hp: CONFIG.playerBaseHp,
+      maxHp: CONFIG.playerBaseHp,
+      stamina: CONFIG.playerBaseStamina,
+      maxStamina: CONFIG.playerBaseStamina,
       armorLv: 0,
       walkPhase: 0,
       hitFlash: 0,
       dragging: false,
       pullRatio: 0,
+      stuckArrows: [],
     };
+    // Immediately push OUR real upgraded stats to Firebase so opponent never sees placeholder HP!
+    netRef.current?.sendImmediateState({
+      type: 'state',
+      x: sim.playerX,
+      y: sim.playerY,
+      vx: 0,
+      angle: sim.playerAngle,
+      hp: sim.playerHp,
+      maxHp: sim.playerMaxHp,
+      stamina: sim.playerStamina,
+      maxStamina: sim.playerMaxStamina,
+      armorLv: saveRef.current.levels.armor,
+      walkPhase: 0,
+      dragging: false,
+      pullRatio: 0,
+    });
     sim.platforms = [
       { x: CONFIG.playerX - CONFIG.playerPlatW / 2, y: CONFIG.playerPlatY, w: CONFIG.playerPlatW, isPlayerTower: true },
       { x: CONFIG.worldW - CONFIG.playerX - CONFIG.playerPlatW / 2, y: CONFIG.playerPlatY, w: CONFIG.playerPlatW, isPlayerTower: true },
@@ -895,14 +922,15 @@ export default function StickmanArcherGame() {
       (pkt: DuelPacket) => {
         const sim = simRef.current;
         if (pkt.type === 'state') {
+          sim.remotePlayer.hasState = true;
           sim.remotePlayer.x = pkt.x;
           sim.remotePlayer.y = pkt.y;
           sim.remotePlayer.vx = pkt.vx;
           sim.remotePlayer.angle = pkt.angle;
           sim.remotePlayer.hp = pkt.hp;
-          sim.remotePlayer.maxHp = pkt.maxHp;
+          sim.remotePlayer.maxHp = Math.max(1, pkt.maxHp);
           sim.remotePlayer.stamina = pkt.stamina;
-          sim.remotePlayer.maxStamina = pkt.maxStamina || CONFIG.playerBaseStamina;
+          sim.remotePlayer.maxStamina = Math.max(1, pkt.maxStamina || CONFIG.playerBaseStamina);
           sim.remotePlayer.armorLv = pkt.armorLv;
           sim.remotePlayer.walkPhase = pkt.walkPhase;
           sim.remotePlayer.dragging = pkt.dragging;
@@ -920,7 +948,72 @@ export default function StickmanArcherGame() {
             trail: [],
           });
         } else if (pkt.type === 'hit') {
-          sim.remotePlayer.hitFlash = 0.18;
+          // Authoritative PvP hit received on defender — apply real damage reduced by MY OWN armor!
+          const stNow = getStats(saveRef.current);
+          const reduced = Math.max(4, Math.round(pkt.dmg - stNow.armor * 0.75));
+          sim.playerHp = Math.max(0, sim.playerHp - reduced);
+          sim.playerHitFlash = 0.22;
+          sim.shake = pkt.isHead ? CONFIG.headshotShake : 7;
+          const kbDir = pkt.spell === 'hook' ? (sim.netRole === 'host' ? 1 : -1) : pkt.knockDir;
+          sim.playerVx += kbDir * pkt.knockForce * CONFIG.playerKnockbackScale;
+          const spellCol =
+            pkt.spell && pkt.spell !== 'none' && pkt.spell in CONFIG.spells
+              ? CONFIG.spells[pkt.spell as Exclude<SpellId, 'none'>].color
+              : '#E11D48';
+          sim.playerStuck.push({
+            ox: pkt.ox ?? 0,
+            oy: pkt.oy ?? -40,
+            angle: pkt.angle ?? 0,
+            color: spellCol,
+          });
+          if (sim.playerStuck.length > 6) sim.playerStuck.shift();
+          sim.texts.push({
+            x: sim.playerX,
+            y: sim.playerY - 88,
+            text: pkt.isHead ? `HEADSHOT -${reduced}` : `-${reduced}`,
+            color: pkt.isHead ? '#FACC15' : '#F87171',
+            life: 0,
+            maxLife: 1.0,
+            big: pkt.isHead,
+          });
+          // Send updated real HP immediately back to attacker!
+          netRef.current?.sendImmediateState({
+            type: 'state',
+            x: sim.playerX,
+            y: sim.playerY,
+            vx: sim.playerVx,
+            angle: sim.playerAngle,
+            hp: sim.playerHp,
+            maxHp: sim.playerMaxHp,
+            stamina: sim.playerStamina,
+            maxStamina: sim.playerMaxStamina,
+            armorLv: saveRef.current.levels.armor,
+            walkPhase: sim.walkPhase,
+            dragging: sim.dragging,
+            pullRatio: sim.dragging ? Math.min(1, Math.hypot(sim.dragVec.dx, sim.dragVec.dy) / CONFIG.maxPullPx) : 0,
+          });
+          if (sim.playerHp <= 0) {
+            const winner: NetRole = role === 'host' ? 'guest' : 'host';
+            netRef.current?.send({ type: 'ko', winner, reason: 'Opponent defeated you!' });
+            setLastDeathSummary({ wave: 1, kills: 0, reason: 'DEFEAT · Knocked out in duel!' });
+            netRef.current?.close();
+            sim.isPvp = false;
+            sim.screen = 'home';
+            setScreen('home');
+          }
+        } else if (pkt.type === 'pickup' && role === 'guest') {
+          sim.pickups.push({
+            id: pkt.id,
+            kind: pkt.kind,
+            x: pkt.x,
+            y: CONFIG.worldH + 45,
+            baseY: pkt.targetY,
+            vx: pkt.vx,
+            phase: 0,
+            life: 0,
+            maxLife: 0.75 + pkt.holdDuration + 0.9,
+            holdDuration: pkt.holdDuration,
+          });
         } else if (pkt.type === 'ko') {
           const iWon = pkt.winner === role;
           setLastDeathSummary({
@@ -928,6 +1021,7 @@ export default function StickmanArcherGame() {
             kills: iWon ? 1 : 0,
             reason: iWon ? 'VICTORY! You won the duel!' : pkt.reason,
           });
+          netRef.current?.close();
           sim.isPvp = false;
           sim.screen = 'home';
           setScreen('home');
@@ -942,13 +1036,22 @@ export default function StickmanArcherGame() {
   }, [roomCode, launchPvpMatch]);
 
   useEffect(() => {
+    const onUnload = () => netRef.current?.close();
+    window.addEventListener('beforeunload', onUnload);
     return () => {
+      window.removeEventListener('beforeunload', onUnload);
       netRef.current?.close();
     };
   }, []);
 
   const returnHome = useCallback(() => {
     const sim = simRef.current;
+    if (sim.isPvp) {
+      const winner: NetRole = sim.netRole === 'host' ? 'guest' : 'host';
+      netRef.current?.send({ type: 'ko', winner, reason: 'Opponent left the match' });
+      netRef.current?.close();
+      sim.isPvp = false;
+    }
     sim.screen = 'home';
     setScreen('home');
   }, []);
@@ -1760,6 +1863,16 @@ export default function StickmanArcherGame() {
                 } else {
                   spawnBurst(a.x, a.y, '#D6B98C', 11);
                 }
+                const hitOx = Math.max(-14, Math.min(14, a.x - rp.x));
+                const hitOy = Math.max(-68, Math.min(-6, a.y - rp.y));
+                const hitAng = Math.atan2(a.vy, a.vx);
+                rp.stuckArrows.push({
+                  ox: hitOx,
+                  oy: hitOy,
+                  angle: hitAng,
+                  color: a.spell === 'none' ? '#D6B98C' : CONFIG.spells[a.spell].color,
+                });
+                if (rp.stuckArrows.length > 6) rp.stuckArrows.shift();
                 SoundEngine.pop();
                 netRef.current?.send({
                   type: 'hit',
@@ -1768,6 +1881,9 @@ export default function StickmanArcherGame() {
                   knockForce: isHead ? 255 : 190,
                   isHead,
                   spell: a.spell,
+                  ox: hitOx,
+                  oy: hitOy,
+                  angle: hitAng,
                 });
                 remove = true;
               }
@@ -1827,8 +1943,8 @@ export default function StickmanArcherGame() {
                 }
               }
             }
-          } else {
-            // Enemy arrow hitting player (with knockback!)
+          } else if (!sim.isPvp) {
+            // In 1P vs AI: enemy arrow hits player locally. (In 2P Online, attacker's `hit` packet is authoritative!)
             const headDist = Math.hypot(a.x - sim.playerX, a.y - (sim.playerY - 60));
             const bodyHit = Math.abs(a.x - sim.playerX) < 17 && a.y >= sim.playerY - 52 && a.y <= sim.playerY;
             if (headDist < 15 || bodyHit) {
@@ -2114,33 +2230,34 @@ export default function StickmanArcherGame() {
             ? CONFIG.playerBaseArmor + sim.remotePlayer.armorLv * 4
             : getStats(saveRef.current).armor;
 
+          const towerReady = !isRemoteTower || sim.remotePlayer.hasState;
           const barW = p.w - 44;
           const barX = p.x + 22;
-          const hpPct = Math.max(0, Math.min(1, towerHp / Math.max(1, towerMaxHp)));
-          const stPct = Math.max(0, Math.min(1, towerStam / Math.max(1, towerMaxStam)));
+          const hpPct = towerReady ? Math.max(0, Math.min(1, towerHp / Math.max(1, towerMaxHp))) : 1;
+          const stPct = towerReady ? Math.max(0, Math.min(1, towerStam / Math.max(1, towerMaxStam))) : 1;
 
           // HP bar
           ctx.fillStyle = '#3F1D1D';
           ctx.fillRect(barX, p.y + 24, barW, 14);
-          ctx.fillStyle = '#EF4444';
+          ctx.fillStyle = towerReady ? '#EF4444' : '#71717A';
           ctx.fillRect(barX, p.y + 24, barW * hpPct, 14);
           ctx.fillStyle = '#FFFFFF';
           ctx.font = 'bold 10px monospace';
           ctx.textAlign = 'center';
-          ctx.fillText(`${Math.round(towerHp)}`, barX + barW / 2, p.y + 34.5);
+          ctx.fillText(towerReady ? `${Math.round(towerHp)}` : '...', barX + barW / 2, p.y + 34.5);
 
           // Stamina bar
           ctx.fillStyle = '#1E3A5F';
           ctx.fillRect(barX, p.y + 44, barW, 14);
-          ctx.fillStyle = '#3B82F6';
+          ctx.fillStyle = towerReady ? '#3B82F6' : '#52525B';
           ctx.fillRect(barX, p.y + 44, barW * stPct, 14);
           ctx.fillStyle = '#FFFFFF';
-          ctx.fillText(`${Math.round(towerStam)}`, barX + barW / 2, p.y + 54.5);
+          ctx.fillText(towerReady ? `${Math.round(towerStam)}` : '...', barX + barW / 2, p.y + 54.5);
 
           // Small armor shield badge below bars
           ctx.fillStyle = '#E4E4E7';
           ctx.font = 'bold 10px monospace';
-          ctx.fillText(`🛡 ${towerArmor}`, barX + barW / 2, p.y + 74);
+          ctx.fillText(towerReady ? `🛡 ${towerArmor}` : '🛡 ...', barX + barW / 2, p.y + 74);
         } else {
           // Segmented 3-block floating stone ledge (classic Ragdoll Archers style)
           const gap = 3;
@@ -2630,7 +2747,7 @@ export default function StickmanArcherGame() {
           false,
           false,
           0,
-          [],
+          rp.stuckArrows,
           true,
           rp.vx,
           rp.armorLv,

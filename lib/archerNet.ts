@@ -28,7 +28,26 @@ export type DuelPacket =
       spell: string;
       dmg: number;
     }
-  | { type: 'hit'; dmg: number; knockDir: number; knockForce: number; isHead: boolean; spell: string }
+  | {
+      type: 'hit';
+      dmg: number;
+      knockDir: number;
+      knockForce: number;
+      isHead: boolean;
+      spell: string;
+      ox?: number;
+      oy?: number;
+      angle?: number;
+    }
+  | {
+      type: 'pickup';
+      id: number;
+      kind: 'apple' | 'maggi' | 'bomb';
+      x: number;
+      targetY: number;
+      vx: number;
+      holdDuration: number;
+    }
   | { type: 'ko'; winner: NetRole; reason: string }
   | { type: 'rematch' };
 
@@ -36,6 +55,8 @@ export type DuelPacket =
 // Zero extra npm packages, zero NAT/UDP blocks, zero 429 limits on Spark free tier.
 const DEFAULT_RTDB_URL =
   'https://nush-app-d6465-default-rtdb.asia-southeast1.firebasedatabase.app';
+
+const STALE_ROOM_MS = 30 * 1000;
 
 function getRtdbBase(): string {
   const raw =
@@ -97,11 +118,16 @@ export class ArcherNetSession {
     if (ev.ts && ev.ts < this.startedAt - 2000) return; // ignore old events from previous match
     if (this.seenEvents.has(id)) return;
     this.seenEvents.add(id);
-    if (this.seenEvents.size > 200) {
+    if (this.seenEvents.size > 240) {
       const first = this.seenEvents.values().next().value;
       if (first) this.seenEvents.delete(first);
     }
     this.onPacket(ev.pkt);
+  }
+
+  private isFresh(updatedAt?: number): boolean {
+    if (!updatedAt) return false;
+    return Date.now() - updatedAt < STALE_ROOM_MS;
   }
 
   private applyRoomSnapshot(data: RtdbRoomSnapshot | null) {
@@ -110,11 +136,11 @@ export class ArcherNetSession {
     const otherRole: NetRole = this.role === 'host' ? 'guest' : 'host';
     const other = data[otherRole];
 
-    if (other?.ready && (!other.updatedAt || Date.now() - other.updatedAt < 5 * 60 * 1000)) {
+    if (other?.ready && this.isFresh(other.updatedAt)) {
       this.markConnected();
-    }
-    if (other?.state) {
-      this.onPacket(other.state);
+      if (other.state) {
+        this.onPacket(other.state);
+      }
     }
     if (data.events && typeof data.events === 'object') {
       for (const [id, ev] of Object.entries(data.events)) {
@@ -124,7 +150,7 @@ export class ArcherNetSession {
   }
 
   private applyPatchAtPath(path: string, value: unknown) {
-    const clean = path.replace(/^\/+/, '');
+    const clean = path.replace(/^\/+|\/+$/g, '');
     if (!clean) {
       this.applyRoomSnapshot((value as RtdbRoomSnapshot) || null);
       return;
@@ -136,17 +162,38 @@ export class ArcherNetSession {
     if (parts[0] === otherRole) {
       const prev: RtdbPlayerNode = this.roomData[otherRole] || {};
       if (parts.length === 1) {
-        const next = (value as RtdbPlayerNode) || {};
+        const next = (value as RtdbPlayerNode) || null;
+        if (!next) {
+          delete this.roomData[otherRole];
+          return;
+        }
         this.roomData[otherRole] = next;
-        if (next.ready) this.markConnected();
-        if (next.state) this.onPacket(next.state);
-      } else if (parts[1] === 'state' && value) {
-        const st = value as Extract<DuelPacket, { type: 'state' }>;
-        this.roomData[otherRole] = { ...prev, state: st };
-        this.onPacket(st);
+        if (next.ready && (!next.updatedAt || this.isFresh(next.updatedAt))) {
+          this.markConnected();
+        }
+        if (next.state && (!next.updatedAt || this.isFresh(next.updatedAt))) {
+          this.onPacket(next.state);
+        }
+      } else if (parts[1] === 'state') {
+        if (parts.length === 2 && value && typeof value === 'object') {
+          const st = value as Extract<DuelPacket, { type: 'state' }>;
+          this.roomData[otherRole] = { ...prev, state: st, updatedAt: Date.now() };
+          this.onPacket(st);
+        } else if (parts.length >= 3 && prev.state) {
+          // Handle nested SSE patches like /guest/state/hp
+          const field = parts[2] as keyof Extract<DuelPacket, { type: 'state' }>;
+          const updatedState = { ...prev.state, [field]: value } as Extract<
+            DuelPacket,
+            { type: 'state' }
+          >;
+          this.roomData[otherRole] = { ...prev, state: updatedState, updatedAt: Date.now() };
+          this.onPacket(updatedState);
+        }
       } else if (parts[1] === 'ready' && value === true) {
-        this.roomData[otherRole] = { ...prev, ready: true };
+        this.roomData[otherRole] = { ...prev, ready: true, updatedAt: Date.now() };
         this.markConnected();
+      } else if (parts[1] === 'updatedAt' && typeof value === 'number') {
+        this.roomData[otherRole] = { ...prev, updatedAt: value };
       }
       return;
     }
@@ -162,12 +209,23 @@ export class ArcherNetSession {
     }
   }
 
+  sendImmediateState(pkt: Extract<DuelPacket, { type: 'state' }>) {
+    if (this.closed) return;
+    const now = Date.now();
+    this.lastStateSentAt = now;
+    fetch(this.roomUrl(`/${this.role}`), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ready: true, sid: this.sid, state: pkt, updatedAt: now }),
+    }).catch(() => {});
+  }
+
   send(pkt: DuelPacket) {
     if (this.closed || !this.connected) return;
     const now = Date.now();
 
     if (pkt.type === 'state') {
-      // Smooth ~12 Hz live position/bow sync on Firebase RTDB (no rate limits!)
+      // Smooth ~12 Hz live position/bow/HP sync on Firebase RTDB
       if (now - this.lastStateSentAt < 80) return;
       this.lastStateSentAt = now;
       fetch(this.roomUrl(`/${this.role}`), {
@@ -178,7 +236,7 @@ export class ArcherNetSession {
       return;
     }
 
-    // Discrete instant events: fire, hit, ko, rematch
+    // Discrete instant events: fire, hit, pickup, ko, rematch
     const id = `${this.role}-${now}-${Math.random().toString(36).slice(2, 6)}`;
     const payload: RtdbEventPayload = { id, from: this.role, ts: now, pkt };
     this.seenEvents.add(id);
@@ -203,7 +261,7 @@ export class ArcherNetSession {
     this.onStatus(role === 'host' ? 'creating' : 'joining', `Opening room ${this.room}...`);
 
     try {
-      // Host clears old stale match events on fresh room open
+      // Host clears old stale events and stale guest node on fresh room open
       if (role === 'host') {
         const delRes = await fetch(this.roomUrl('/events'), { method: 'DELETE' });
         if (delRes.status === 404) {
@@ -216,6 +274,14 @@ export class ArcherNetSession {
         if (delRes.status === 401 || delRes.status === 403) {
           this.onStatus('error', 'Firebase RTDB rules denied — publish archerRooms read/write rules!');
           return;
+        }
+        // Clear any stale previous guest if older than 30s
+        const gRes = await fetch(this.roomUrl('/guest'));
+        if (gRes.ok) {
+          const gData = (await gRes.json()) as RtdbPlayerNode | null;
+          if (gData && !this.isFresh(gData.updatedAt)) {
+            await fetch(this.roomUrl('/guest'), { method: 'DELETE' }).catch(() => {});
+          }
         }
       }
 
@@ -289,10 +355,16 @@ export class ArcherNetSession {
     this.connect('guest', roomCode);
   }
 
-  close() {
+  close(clearNode = true) {
+    const wasActive = !this.closed && this.sid !== '';
+    const roleToClear = this.role;
+    const clearUrl = this.roomUrl(`/${roleToClear}`);
     this.closed = true;
     this.connected = false;
     try { this.es?.close(); } catch {}
     this.es = null;
+    if (clearNode && wasActive) {
+      fetch(clearUrl, { method: 'DELETE', keepalive: true }).catch(() => {});
+    }
   }
 }
