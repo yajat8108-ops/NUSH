@@ -37,12 +37,17 @@ type RelayMsg =
   | { k: 'go'; from: NetRole; sid: string }
   | { k: 'p'; from: NetRole; pkt: DuelPacket };
 
-function publishMsg(topic: string, msg: RelayMsg) {
-  return fetch(`https://ntfy.sh/${topic}`, {
-    method: 'POST',
-    body: JSON.stringify(msg),
-    headers: { 'Content-Type': 'text/plain' },
-  }).catch(() => {});
+async function publishMsg(topic: string, msg: RelayMsg): Promise<{ ok: boolean; status: number }> {
+  try {
+    const res = await fetch(`https://ntfy.sh/${topic}`, {
+      method: 'POST',
+      body: JSON.stringify(msg),
+      headers: { 'Content-Type': 'text/plain' },
+    });
+    return { ok: res.ok, status: res.status };
+  } catch {
+    return { ok: false, status: 0 };
+  }
 }
 
 export class ArcherNetSession {
@@ -109,24 +114,32 @@ export class ArcherNetSession {
 
     this.onStatus(role === 'host' ? 'creating' : 'joining', `Opening room ${this.room}...`);
 
-    const ws = new WebSocket(`wss://ntfy.sh/${listenTopic}/ws`);
+    // ?since=30s catches any `ready` sent right before our socket finished opening!
+    const ws = new WebSocket(`wss://ntfy.sh/${listenTopic}/ws?since=30s`);
     this.ws = ws;
 
-    ws.onopen = () => {
+    const sendReady = async () => {
       const readyMsg: RelayMsg = { k: 'ready', from: role, sid: this.sid };
-      publishMsg(sendTopic, readyMsg);
+      const r = await publishMsg(sendTopic, readyMsg);
+      if (!this.closed && !this.connected && !r.ok) {
+        this.onStatus('error', `Relay POST failed (HTTP ${r.status || 'blocked'}) — check adblock/network`);
+      }
+    };
+
+    ws.onopen = () => {
+      sendReady();
       this.onStatus(
         'waiting',
         role === 'host'
           ? `Room ${this.room} ready — ask Nush to tap Join!`
           : `Waiting for Host in room ${this.room}...`
       );
-      // Tiny 35-byte heartbeat every 1.4s until the other player answers!
+      // Gentle heartbeat every 2.5s until the other player answers (avoids 429 rate limits)
       this.retryTimer = setInterval(() => {
         if (!this.closed && !this.connected) {
-          publishMsg(sendTopic, readyMsg);
+          sendReady();
         }
-      }, 1400);
+      }, 2500);
     };
 
     ws.onmessage = (ev) => {
