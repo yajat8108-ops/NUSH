@@ -5,6 +5,7 @@ export const revalidate = 0;
 
 interface RoomSignal {
   room: string;
+  sessionId: string;
   offer?: unknown;
   answer?: unknown;
   hostCandidates?: unknown[];
@@ -23,126 +24,156 @@ const GITHUB_TOKEN =
 const OWNER = 'yajat8108-ops';
 const REPO = 'NUSH';
 const BRANCH = 'data-sync';
-const FILE_PATH = 'sync/archer-rooms.json';
 
-// Fast in-memory cache so same-instance polls are instant
-const roomsCache = new Map<string, RoomSignal>();
-let lastSha: string | null = null;
+// Per-room in-memory cache (instant on warm instances)
+const roomsCache = new Map<string, { signal: RoomSignal; sha: string | null }>();
 
 function cleanRoom(raw: string | null | undefined): string {
   return (raw || 'NUSH').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'NUSH';
 }
 
-async function readRoomsFromGitHub(): Promise<Record<string, RoomSignal>> {
+function filePathFor(room: string): string {
+  return `sync/archer-${room}.json`;
+}
+
+async function readRoomFromGitHub(room: string): Promise<{ signal: RoomSignal | null; sha: string | null }> {
   try {
+    const path = filePathFor(room);
     const res = await fetch(
-      `https://api.github.com/repos/${OWNER}/${REPO}/contents/${FILE_PATH}?ref=${BRANCH}&t=${Date.now()}`,
+      `https://api.github.com/repos/${OWNER}/${REPO}/contents/${path}?ref=${BRANCH}&cb=${Date.now()}`,
       {
         headers: {
           Authorization: `Bearer ${GITHUB_TOKEN}`,
           Accept: 'application/vnd.github.v3+json',
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
         },
         cache: 'no-store',
       }
     );
-    if (!res.ok) return {};
+    if (!res.ok) return { signal: null, sha: null };
     const data = await res.json();
-    lastSha = data.sha || null;
+    const sha: string | null = data.sha || null;
     const decoded = Buffer.from(data.content || '', 'base64').toString('utf8');
-    const parsed = JSON.parse(decoded);
-    return parsed && typeof parsed === 'object' ? parsed : {};
+    const parsed = JSON.parse(decoded) as RoomSignal;
+    if (parsed && typeof parsed === 'object') {
+      roomsCache.set(room, { signal: parsed, sha });
+      return { signal: parsed, sha };
+    }
+    return { signal: null, sha };
   } catch {
-    return {};
+    return { signal: roomsCache.get(room)?.signal || null, sha: roomsCache.get(room)?.sha || null };
   }
 }
 
-async function writeRoomsToGitHub(rooms: Record<string, RoomSignal>): Promise<void> {
-  try {
-    // Prune stale rooms older than 30 minutes
-    const cutoff = Date.now() - 30 * 60 * 1000;
-    const pruned: Record<string, RoomSignal> = {};
-    for (const [k, v] of Object.entries(rooms)) {
-      if (v && v.updatedAt > cutoff) pruned[k] = v;
-    }
-    const content = Buffer.from(JSON.stringify(pruned, null, 2), 'utf8').toString('base64');
-    const body: Record<string, unknown> = {
-      message: 'chore: update archer duel signaling',
-      content,
-      branch: BRANCH,
-    };
-    if (lastSha) body.sha = lastSha;
+async function writeRoomToGitHub(room: string, signal: RoomSignal, initialSha: string | null): Promise<boolean> {
+  const path = filePathFor(room);
+  const content = Buffer.from(JSON.stringify(signal), 'utf8').toString('base64');
 
-    const res = await fetch(
-      `https://api.github.com/repos/${OWNER}/${REPO}/contents/${FILE_PATH}`,
-      {
-        method: 'PUT',
-        headers: {
-          Authorization: `Bearer ${GITHUB_TOKEN}`,
-          Accept: 'application/vnd.github.v3+json',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(body),
+  // Retry once on 409 conflict with fresh SHA
+  let sha = initialSha;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const body: Record<string, unknown> = {
+        message: `chore: archer signal ${room}`,
+        content,
+        branch: BRANCH,
+      };
+      if (sha) body.sha = sha;
+
+      const res = await fetch(
+        `https://api.github.com/repos/${OWNER}/${REPO}/contents/${path}`,
+        {
+          method: 'PUT',
+          headers: {
+            Authorization: `Bearer ${GITHUB_TOKEN}`,
+            Accept: 'application/vnd.github.v3+json',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(body),
+          cache: 'no-store',
+        }
+      );
+
+      if (res.ok) {
+        const json = await res.json();
+        roomsCache.set(room, { signal, sha: json?.content?.sha || sha });
+        return true;
       }
-    );
-    if (res.ok) {
-      const json = await res.json();
-      lastSha = json?.content?.sha || lastSha;
+
+      if (res.status === 409 || res.status === 422) {
+        const fresh = await readRoomFromGitHub(room);
+        sha = fresh.sha;
+        continue;
+      }
+      return false;
+    } catch {
+      return false;
     }
-  } catch {
-    // Ignore transient GitHub write failures; cache still serves local requests
   }
+  return false;
 }
 
 export async function GET(req: NextRequest) {
   const room = cleanRoom(req.nextUrl.searchParams.get('room'));
-  const fresh = req.nextUrl.searchParams.get('fresh') === '1';
+  const cached = roomsCache.get(room);
 
-  let signal = roomsCache.get(room) || null;
-  if (!signal || fresh) {
-    const all = await readRoomsFromGitHub();
-    if (all[room]) {
-      signal = all[room];
-      roomsCache.set(room, signal);
+  // Read fresh from GitHub so cross-instance serverless polling always sees updates
+  const { signal } = await readRoomFromGitHub(room);
+  const finalSignal = signal || cached?.signal || null;
+
+  // Treat stale rooms older than 10 minutes as expired so fresh hosts never collide
+  const expired = finalSignal && Date.now() - finalSignal.updatedAt > 10 * 60 * 1000;
+
+  return NextResponse.json(
+    { room, signal: expired ? null : finalSignal },
+    {
+      headers: {
+        'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+      },
     }
-  }
-
-  return NextResponse.json({ room, signal });
+  );
 }
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const room = cleanRoom(body?.room);
-    const action = body?.action as string;
+    const action = String(body?.action || '');
 
-    const all = await readRoomsFromGitHub();
-    const existing: RoomSignal = all[room] || roomsCache.get(room) || {
-      room,
-      updatedAt: Date.now(),
-    };
+    const { signal: existing, sha } = await readRoomFromGitHub(room);
 
+    let next: RoomSignal;
     if (action === 'offer') {
-      existing.offer = body.offer;
-      existing.answer = undefined;
-      existing.hostCandidates = Array.isArray(body.candidates) ? body.candidates : [];
-      existing.guestCandidates = [];
-      existing.updatedAt = Date.now();
+      next = {
+        room,
+        sessionId: String(body.sessionId || Date.now()),
+        offer: body.offer,
+        answer: undefined,
+        hostCandidates: Array.isArray(body.candidates) ? body.candidates : [],
+        guestCandidates: [],
+        updatedAt: Date.now(),
+      };
     } else if (action === 'answer') {
-      existing.answer = body.answer;
-      existing.guestCandidates = Array.isArray(body.candidates) ? body.candidates : [];
-      existing.updatedAt = Date.now();
-    } else if (action === 'clear') {
-      delete all[room];
-      roomsCache.delete(room);
-      await writeRoomsToGitHub(all);
+      next = {
+        room,
+        sessionId: existing?.sessionId || String(body.sessionId || Date.now()),
+        offer: existing?.offer,
+        answer: body.answer,
+        hostCandidates: existing?.hostCandidates || [],
+        guestCandidates: Array.isArray(body.candidates) ? body.candidates : [],
+        updatedAt: Date.now(),
+      };
+    } else {
       return NextResponse.json({ ok: true, room });
     }
 
-    all[room] = existing;
-    roomsCache.set(room, existing);
-    await writeRoomsToGitHub(all);
+    roomsCache.set(room, { signal: next, sha });
+    const persisted = await writeRoomToGitHub(room, next, sha);
 
-    return NextResponse.json({ ok: true, room, signal: existing });
+    return NextResponse.json(
+      { ok: true, persisted, room, signal: next },
+      { headers: { 'Cache-Control': 'no-store' } }
+    );
   } catch (err) {
     return NextResponse.json({ ok: false, error: String(err) }, { status: 400 });
   }
