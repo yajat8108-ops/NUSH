@@ -252,6 +252,7 @@ interface RagdollPart {
   len: number;
   color: string;
   isHead?: boolean;
+  isShield?: boolean;
 }
 
 interface Enemy {
@@ -268,6 +269,10 @@ interface Enemy {
   fallRot: number;
   hp: number;
   maxHp: number;
+  armorHp?: number;
+  maxArmorHp?: number;
+  shieldHp?: number;
+  maxShieldHp?: number;
   atkCooldown: number;
   atkInterval: number;
   patternFlip: number;
@@ -614,6 +619,7 @@ export default function StickmanArcherGame() {
       const bossId = sim.enemyId++;
       sim.platforms.push({ x: px - pw / 2, y: py, w: pw, ownerId: bossId });
       const bossHp = 240 + w * 48;
+      const bossArmor = 90 + w * 18;
       sim.enemies.push({
         id: bossId,
         kind: 'boss',
@@ -628,6 +634,8 @@ export default function StickmanArcherGame() {
         fallRot: 0,
         hp: bossHp,
         maxHp: bossHp,
+        armorHp: bossArmor,
+        maxArmorHp: bossArmor,
         atkCooldown: 2.3,
         atkInterval: Math.max(1.5, 2.75 - w * 0.04),
         patternFlip: 0,
@@ -708,6 +716,9 @@ export default function StickmanArcherGame() {
         const hpBase =
           kind === 'shield' ? 84 : kind === 'mage' ? 64 : kind === 'bat' ? 44 : 58;
         const hp = Math.round(hpBase + (w - 1) * 14);
+        const maxShieldHp = kind === 'shield' ? Math.round(65 + w * 16) : 0;
+        const maxArmorHp =
+          kind === 'shield' ? Math.round(28 + w * 10) : w >= 2 && kind !== 'bat' ? Math.round(20 + (w - 1) * 10) : 0;
 
         const enemy: Enemy = {
           id: sim.enemyId++,
@@ -723,6 +734,10 @@ export default function StickmanArcherGame() {
           fallRot: 0,
           hp,
           maxHp: hp,
+          armorHp: maxArmorHp,
+          maxArmorHp,
+          shieldHp: maxShieldHp,
+          maxShieldHp,
           atkCooldown: 2.4 + Math.random() * 1.1,
           atkInterval: Math.max(1.85, 3.85 - (w - 1) * 0.22),
           patternFlip: 0,
@@ -1199,7 +1214,22 @@ export default function StickmanArcherGame() {
     ) => {
       if (e.hp <= 0) return;
       const sim = simRef.current;
-      const d = Math.max(1, Math.round(rawDmg));
+      const rawD = Math.max(1, Math.round(rawDmg));
+      let d = rawD;
+      // Armor absorbs damage first (unless headshot bypasses slightly!)
+      if (!isHead && (e.armorHp ?? 0) > 0) {
+        const armorPool = e.armorHp ?? 0;
+        const absorbed = Math.min(armorPool, Math.round(rawD * 0.85));
+        e.armorHp = Math.max(0, armorPool - absorbed);
+        d = Math.max(0, rawD - absorbed);
+        spawnBurst(e.x, e.y - 42, '#FACC15', 8);
+        if (e.armorHp === 0) {
+          spawnText(e.x, e.y - 114, 'ARMOR BROKEN! 🛡️', '#FACC15', true);
+          spawnBurst(e.x, e.y - 42, '#D6B98C', 18);
+        } else if (d === 0) {
+          spawnText(e.x, e.y - 76, `🛡 -${absorbed}`, '#FDE68A');
+        }
+      }
       e.hp = Math.max(0, e.hp - d);
       e.hitFlash = 0.16;
       e.stuckArrows.push({
@@ -1729,11 +1759,31 @@ export default function StickmanArcherGame() {
                 const inBody = Math.abs(a.x - e.x) < 18 * scale && a.y >= e.y - 50 * scale && a.y <= e.y - 22 * scale;
                 const inLegs = Math.abs(a.x - e.x) < 19 * scale && a.y > e.y - 22 * scale && a.y <= e.y + 4;
 
-                if (e.kind === 'shield' && inBody && a.vx > 0 && a.spell !== 'chainsaw') {
-                  e.vx += 130; // Even blocked arrows slide the shield bearer back!
-                  spawnText(e.x - 16, e.y - 44, 'BLOCKED', '#CBD5E1');
-                  spawnBurst(a.x, a.y, '#CBD5E1', 7);
-                  SoundEngine.click();
+                if (e.kind === 'shield' && (e.shieldHp ?? 0) > 0 && inBody && a.vx > 0) {
+                  const shieldDmg = Math.round(a.dmg * (a.spell === 'chainsaw' ? 2.0 : 1.0));
+                  e.shieldHp = Math.max(0, (e.shieldHp ?? 0) - shieldDmg);
+                  e.vx += 145; // Blocked arrows slide the shield bearer back!
+                  if (e.shieldHp === 0) {
+                    spawnText(e.x, e.y - 108, 'SHIELD BROKEN! 💥', '#38BDF8', true);
+                    spawnBurst(e.x - 14, e.y - 40, '#94A3B8', 22, 230, 0.45);
+                    // Broken shield tumbles off and falls straight into the void!
+                    sim.ragdolls.push({
+                      x: e.x - 18,
+                      y: e.y - 38,
+                      vx: -115 + Math.random() * 40,
+                      vy: -220,
+                      angle: 0,
+                      va: -6.8,
+                      len: 32,
+                      color: '#475569',
+                      isShield: true,
+                    });
+                    SoundEngine.confettiPop();
+                  } else {
+                    spawnText(e.x - 16, e.y - 44, `BLOCK -${shieldDmg}`, '#93C5FD');
+                    spawnBurst(a.x, a.y, '#CBD5E1', 9);
+                    SoundEngine.click();
+                  }
                   remove = true;
                   break;
                 }
@@ -2156,7 +2206,11 @@ export default function StickmanArcherGame() {
         fallRot: number,
         stuck: StuckArrow[],
         isPlayer = false,
-        vxTilt = 0
+        vxTilt = 0,
+        armorHp = 0,
+        maxArmorHp = 0,
+        shieldHp = 0,
+        maxShieldHp = 0
       ) => {
           // Spring-based ragdoll body whip recoil on hit!
           const hitRecoil = flash ? Math.sin(sim.time * 42) * 0.22 : 0;
@@ -2379,13 +2433,13 @@ export default function StickmanArcherGame() {
             ctx.fill();
           }
 
-          // Shield Bearer front tower shield with bevel
-          if (isShield) {
+          // Shield Bearer front tower shield (only visible while shieldHp > 0!)
+          if (isShield && (maxShieldHp === 0 || shieldHp > 0)) {
             ctx.fillStyle = '#475569';
             ctx.beginPath();
             ctx.roundRect(-22, -54, 10, 34, 3);
             ctx.fill();
-            ctx.strokeStyle = '#E2E8F0';
+            ctx.strokeStyle = shieldHp < maxShieldHp * 0.45 ? '#F87171' : '#E2E8F0';
             ctx.lineWidth = 2;
             ctx.stroke();
             ctx.fillStyle = '#94A3B8';
@@ -2472,12 +2526,30 @@ export default function StickmanArcherGame() {
           ctx.restore();
         });
 
-        // Overhead HP bar
+        // Overhead HP + Armor (gold) + Shield (cyan-blue) bars
+        const barTop = isBat ? -56 : -104;
         const pct = Math.max(0, hp / Math.max(1, maxHp));
-        ctx.fillStyle = 'rgba(0,0,0,0.58)';
-        ctx.fillRect(-24, isBat ? -56 : -104, 48, 6);
+        ctx.fillStyle = 'rgba(0,0,0,0.62)';
+        ctx.fillRect(-25, barTop, 50, 6);
         ctx.fillStyle = pct > 0.5 ? '#22C55E' : pct > 0.25 ? '#F59E0B' : '#EF4444';
-        ctx.fillRect(-24, isBat ? -56 : -104, 48 * pct, 6);
+        ctx.fillRect(-25, barTop, 50 * pct, 6);
+
+        let extraY = barTop - 6;
+        if (maxArmorHp > 0 && armorHp > 0) {
+          const apct = Math.max(0, armorHp / maxArmorHp);
+          ctx.fillStyle = 'rgba(0,0,0,0.62)';
+          ctx.fillRect(-25, extraY, 50, 4.5);
+          ctx.fillStyle = '#FACC15';
+          ctx.fillRect(-25, extraY, 50 * apct, 4.5);
+          extraY -= 6;
+        }
+        if (maxShieldHp > 0 && shieldHp > 0) {
+          const spct = Math.max(0, shieldHp / maxShieldHp);
+          ctx.fillStyle = 'rgba(0,0,0,0.62)';
+          ctx.fillRect(-25, extraY, 50, 4.5);
+          ctx.fillStyle = '#38BDF8';
+          ctx.fillRect(-25, extraY, 50 * spct, 4.5);
+        }
         ctx.restore();
       };
 
@@ -2545,7 +2617,11 @@ export default function StickmanArcherGame() {
           e.fallRot,
           e.stuckArrows,
           false,
-          e.vx
+          e.vx,
+          e.armorHp ?? 0,
+          e.maxArmorHp ?? 0,
+          e.shieldHp ?? 0,
+          e.maxShieldHp ?? 0
         );
       });
 
@@ -2739,6 +2815,15 @@ export default function StickmanArcherGame() {
         if (r.isHead) {
           ctx.fillStyle = r.color;
           ctx.beginPath(); ctx.arc(0, 0, r.len, 0, Math.PI * 2); ctx.fill();
+        } else if (r.isShield) {
+          // Tumbling broken steel tower shield falling into the void!
+          ctx.fillStyle = r.color;
+          ctx.beginPath();
+          ctx.roundRect(-6, -r.len / 2, 12, r.len, 3);
+          ctx.fill();
+          ctx.strokeStyle = '#94A3B8';
+          ctx.lineWidth = 2;
+          ctx.stroke();
         } else {
           ctx.strokeStyle = r.color;
           ctx.lineWidth = 5;
