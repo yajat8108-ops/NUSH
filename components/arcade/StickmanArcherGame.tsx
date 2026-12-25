@@ -534,6 +534,7 @@ export default function StickmanArcherGame() {
       hp: CONFIG.playerBaseHp,
       maxHp: CONFIG.playerBaseHp,
       stamina: CONFIG.playerBaseStamina,
+      maxStamina: CONFIG.playerBaseStamina,
       armorLv: 0,
       walkPhase: 0,
       hitFlash: 0,
@@ -862,6 +863,7 @@ export default function StickmanArcherGame() {
       hp: st.maxHp,
       maxHp: st.maxHp,
       stamina: st.maxStamina,
+      maxStamina: st.maxStamina,
       armorLv: 0,
       walkPhase: 0,
       hitFlash: 0,
@@ -900,6 +902,7 @@ export default function StickmanArcherGame() {
           sim.remotePlayer.hp = pkt.hp;
           sim.remotePlayer.maxHp = pkt.maxHp;
           sim.remotePlayer.stamina = pkt.stamina;
+          sim.remotePlayer.maxStamina = pkt.maxStamina || CONFIG.playerBaseStamina;
           sim.remotePlayer.armorLv = pkt.armorLv;
           sim.remotePlayer.walkPhase = pkt.walkPhase;
           sim.remotePlayer.dragging = pkt.dragging;
@@ -1856,6 +1859,7 @@ export default function StickmanArcherGame() {
               hp: sim.playerHp,
               maxHp: sim.playerMaxHp,
               stamina: sim.playerStamina,
+              maxStamina: sim.playerMaxStamina,
               armorLv: saveRef.current.levels.armor,
               walkPhase: sim.walkPhase,
               dragging: sim.dragging,
@@ -2105,7 +2109,7 @@ export default function StickmanArcherGame() {
           const towerHp = isRemoteTower ? sim.remotePlayer.hp : sim.playerHp;
           const towerMaxHp = isRemoteTower ? sim.remotePlayer.maxHp : sim.playerMaxHp;
           const towerStam = isRemoteTower ? sim.remotePlayer.stamina : sim.playerStamina;
-          const towerMaxStam = isRemoteTower ? CONFIG.playerBaseStamina : sim.playerMaxStamina;
+          const towerMaxStam = isRemoteTower ? sim.remotePlayer.maxStamina : sim.playerMaxStamina;
           const towerArmor = isRemoteTower
             ? CONFIG.playerBaseArmor + sim.remotePlayer.armorLv * 4
             : getStats(saveRef.current).armor;

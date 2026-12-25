@@ -13,6 +13,7 @@ export type DuelPacket =
       hp: number;
       maxHp: number;
       stamina: number;
+      maxStamina: number;
       armorLv: number;
       walkPhase: number;
       dragging: boolean;
