@@ -3152,7 +3152,8 @@ export default function StickmanArcherGame() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="absolute inset-0 bg-[#1B171D]/92 text-[#F4ECE4] p-3 sm:p-5 flex flex-col gap-3 overflow-y-auto"
+              className="absolute inset-0 p-3 sm:p-5 flex flex-col gap-3 overflow-y-auto"
+              style={{ background: 'rgba(22, 16, 24, 0.96)', color: '#F4ECE4' }}
             >
               {/* Top Mode Switcher (1P AI vs 2P ONLINE) & Stats Bar */}
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/15 pb-2">
@@ -3193,35 +3194,44 @@ export default function StickmanArcherGame() {
                 </div>
               </div>
 
-              {/* Online 2-Player Room Panel (Yajat & Nush Online Duel) */}
+              {/* Online 2-Player Room Panel (explicit inline colors — crisp in both Light & Dark themes!) */}
               {gameMode === 'pvp' && (
-                <div className="rounded-2xl bg-[#18121B]/95 border border-[#D6B98C]/50 p-3 flex flex-wrap items-center justify-between gap-3 font-mono text-xs text-[#F4ECE4]">
+                <div
+                  className="rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3 font-mono text-xs border"
+                  style={{ background: '#1B141D', borderColor: '#D6B98C', color: '#F4ECE4' }}
+                >
                   <div className="flex items-center gap-2 flex-wrap">
                     <Wifi className={`w-4 h-4 ${netStatus === 'connected' ? 'text-emerald-400' : 'text-[#D6B98C]'}`} />
-                    <span className="text-[#F4ECE4] font-bold">ROOM:</span>
+                    <span className="font-bold" style={{ color: '#F4ECE4' }}>ROOM:</span>
                     <input
                       value={roomCode}
                       onChange={(e) => setRoomCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8))}
                       placeholder="NUSH"
-                      className="w-24 px-2.5 py-1 rounded-lg bg-black/70 border border-[#D6B98C]/40 text-[#FACC15] font-black tracking-widest text-center outline-none"
+                      className="w-24 px-2.5 py-1 rounded-lg font-black tracking-widest text-center outline-none border"
+                      style={{ background: '#0B0810', borderColor: '#D6B98C', color: '#FACC15' }}
                     />
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 font-black">
+                    <span
+                      className="text-[10px] px-1.5 py-0.5 rounded font-black border"
+                      style={{ background: '#064E3B', color: '#6EE7B7', borderColor: '#10B981' }}
+                    >
                       v4
                     </span>
-                    <span className="text-[11px] font-bold text-[#FDE68A]">
+                    <span className="text-[11px] font-bold" style={{ color: '#FDE68A' }}>
                       {netDetail || 'Share this room code with her & duel live!'}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => startOnlineDuel('host')}
-                      className="px-4 py-1.5 rounded-full bg-[#D6B98C] text-[#211713] font-black cursor-pointer hover:brightness-110 active:scale-95"
+                      className="px-4 py-1.5 rounded-full font-black cursor-pointer hover:brightness-110 active:scale-95"
+                      style={{ background: '#D6B98C', color: '#211713' }}
                     >
                       Host (Yajat · Left)
                     </button>
                     <button
                       onClick={() => startOnlineDuel('guest')}
-                      className="px-4 py-1.5 rounded-full bg-rose-400 text-[#211713] font-black cursor-pointer hover:brightness-110 active:scale-95"
+                      className="px-4 py-1.5 rounded-full font-black cursor-pointer hover:brightness-110 active:scale-95"
+                      style={{ background: '#FB7185', color: '#211713' }}
                     >
                       Join (Nush · Right)
                     </button>
@@ -3240,10 +3250,13 @@ export default function StickmanArcherGame() {
               {/* 3-Column Ragdoll-Archers Layout */}
               <div className="flex-1 grid grid-cols-1 md:grid-cols-12 gap-3 items-stretch min-h-0">
                 {/* LEFT: Control Area */}
-                <div className="md:col-span-4 rounded-2xl bg-black/30 border border-white/10 p-3 flex flex-col items-center justify-between text-center">
+                <div
+                  className="md:col-span-4 rounded-2xl border p-3 flex flex-col items-center justify-between text-center"
+                  style={{ background: '#241B26', borderColor: 'rgba(214,185,140,0.35)', color: '#F4ECE4' }}
+                >
                   <div className="space-y-0.5">
-                    <p className="font-mono text-xs font-black tracking-[0.2em] text-white/90">CONTROL AREA</p>
-                    <p className="font-mono text-[10px] text-[#60A5FA]">SHOOTING USES STAMINA</p>
+                    <p className="font-mono text-xs font-black tracking-[0.2em]" style={{ color: '#F4ECE4' }}>CONTROL AREA</p>
+                    <p className="font-mono text-[10px] font-bold" style={{ color: '#60A5FA' }}>SHOOTING USES STAMINA</p>
                   </div>
 
                   {/* Stylized mini tower preview */}
