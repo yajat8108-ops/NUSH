@@ -257,6 +257,48 @@ interface RagdollPart {
   isShield?: boolean;
 }
 
+interface RagdollRig {
+  torsoA: number; torsoV: number;
+  headA: number; headV: number;
+  frontLegA: number; frontLegV: number;
+  backLegA: number; backLegV: number;
+}
+
+function createRig(): RagdollRig {
+  return { torsoA: 0, torsoV: 0, headA: 0, headV: 0, frontLegA: 0, frontLegV: 0, backLegA: 0, backLegV: 0 };
+}
+
+function stepRig(rig: RagdollRig, dt: number, vx: number, grounded: boolean) {
+  const solve = (a: number, v: number, target: number, k: number, damp: number) => {
+    const acc = (target - a) * k - v * damp;
+    const nv = v + acc * dt;
+    const na = Math.max(-0.75, Math.min(0.75, a + nv * dt));
+    return [na, nv] as const;
+  };
+  const torsoTarget = Math.max(-0.36, Math.min(0.36, vx * 0.0014));
+  const airFlail = grounded ? 0 : Math.sin(performance.now() * 0.018) * 0.34;
+  [rig.torsoA, rig.torsoV] = solve(rig.torsoA, rig.torsoV, torsoTarget, 95, 11);
+  [rig.headA, rig.headV] = solve(rig.headA, rig.headV, -rig.torsoA * 0.45, 115, 10);
+  [rig.frontLegA, rig.frontLegV] = solve(rig.frontLegA, rig.frontLegV, airFlail, 75, 9);
+  [rig.backLegA, rig.backLegV] = solve(rig.backLegA, rig.backLegV, -airFlail, 75, 9);
+}
+
+function impulseRig(rig: RagdollRig, zone: 'head' | 'body' | 'legs', dir: number, power = 1) {
+  if (zone === 'head') {
+    rig.headV += dir * 9.5 * power;
+    rig.torsoV += dir * 4.2 * power;
+  } else if (zone === 'legs') {
+    rig.frontLegV += dir * 8.0 * power;
+    rig.backLegV -= dir * 5.2 * power;
+    rig.torsoV -= dir * 1.8 * power;
+  } else {
+    rig.torsoV += dir * 6.5 * power;
+    rig.headV += dir * 3.8 * power;
+    rig.frontLegV += dir * 4.4 * power;
+    rig.backLegV -= dir * 3.6 * power;
+  }
+}
+
 interface Enemy {
   id: number;
   kind: EnemyKind;
@@ -287,6 +329,7 @@ interface Enemy {
   hatColor: string;
   capeColor: string;
   stuckArrows: StuckArrow[];
+  rig?: RagdollRig;
 }
 
 interface Pickup {
@@ -487,6 +530,11 @@ export default function StickmanArcherGame() {
     playerMaxStamina: CONFIG.playerBaseStamina,
     playerAngle: -0.38,
     playerHitFlash: 0,
+    playerBurnTicks: 0,
+    playerBurnTimer: 0,
+    playerSlowTimer: 0,
+    playerStunTimer: 0,
+    playerRig: createRig(),
     playerStuck: [] as StuckArrow[],
 
     // World entities
@@ -541,6 +589,10 @@ export default function StickmanArcherGame() {
       hitFlash: 0,
       dragging: false,
       pullRatio: 0,
+      activeSpell: 'none' as SpellId,
+      burning: false,
+      slowed: false,
+      rig: createRig(),
       stuckArrows: [] as StuckArrow[],
     },
     moveLeft: false,
@@ -851,6 +903,11 @@ export default function StickmanArcherGame() {
     sim.bolts = [];
     sim.waves = [];
     sim.playerStuck = [];
+    sim.playerBurnTicks = 0;
+    sim.playerBurnTimer = 0;
+    sim.playerSlowTimer = 0;
+    sim.playerStunTimer = 0;
+    sim.playerRig = createRig();
     sim.playerFalling = false;
     sim.playerFallRot = 0;
     sim.playerGrounded = true;
@@ -879,6 +936,10 @@ export default function StickmanArcherGame() {
       hitFlash: 0,
       dragging: false,
       pullRatio: 0,
+      activeSpell: 'none' as SpellId,
+      burning: false,
+      slowed: false,
+      rig: createRig(),
       stuckArrows: [],
     };
     // Immediately push OUR real upgraded stats to Firebase so opponent never sees placeholder HP!
@@ -935,6 +996,9 @@ export default function StickmanArcherGame() {
           sim.remotePlayer.walkPhase = pkt.walkPhase;
           sim.remotePlayer.dragging = pkt.dragging;
           sim.remotePlayer.pullRatio = pkt.pullRatio;
+          sim.remotePlayer.activeSpell = (pkt.activeSpell || 'none') as SpellId;
+          sim.remotePlayer.burning = Boolean(pkt.burning);
+          sim.remotePlayer.slowed = Boolean(pkt.slowed);
         } else if (pkt.type === 'fire') {
           sim.arrows.push({
             x: pkt.x,
@@ -956,6 +1020,29 @@ export default function StickmanArcherGame() {
           sim.shake = pkt.isHead ? CONFIG.headshotShake : 7;
           const kbDir = pkt.spell === 'hook' ? (sim.netRole === 'host' ? 1 : -1) : pkt.knockDir;
           sim.playerVx += kbDir * pkt.knockForce * CONFIG.playerKnockbackScale;
+          impulseRig(sim.playerRig, pkt.isHead ? 'head' : (pkt.oy ?? -40) > -22 ? 'legs' : 'body', kbDir, pkt.isHead ? 1.3 : 1);
+
+          // Apply full elemental/mechanical PvP status effects on defender!
+          if (pkt.spell === 'ember') {
+            sim.playerBurnTicks = CONFIG.spells.ember.burnTicks;
+            sim.playerBurnTimer = CONFIG.spells.ember.burnInterval;
+            sim.texts.push({ x: sim.playerX, y: sim.playerY - 108, text: 'IGNITED! 🔥', color: '#F97316', life: 0, maxLife: 1.0 });
+          } else if (pkt.spell === 'frost') {
+            sim.playerSlowTimer = CONFIG.spells.frost.slowSec;
+            sim.texts.push({ x: sim.playerX, y: sim.playerY - 108, text: 'FROZEN! ❄️', color: '#38BDF8', life: 0, maxLife: 1.0 });
+          } else if (pkt.spell === 'storm') {
+            sim.playerStunTimer = 0.65;
+            sim.dragging = false; // cancel active draw on shock!
+            sim.bolts.push({ x1: sim.playerX - 22, y1: sim.playerY - 68, x2: sim.playerX + 22, y2: sim.playerY - 18, life: 0.3 });
+            sim.texts.push({ x: sim.playerX, y: sim.playerY - 108, text: 'SHOCKED! ⚡', color: '#FACC15', life: 0, maxLife: 1.0 });
+          } else if (pkt.spell === 'chainsaw') {
+            sim.playerBurnTicks = Math.max(sim.playerBurnTicks, 5);
+            sim.playerBurnTimer = 0.5;
+            sim.texts.push({ x: sim.playerX, y: sim.playerY - 108, text: 'SHRED! 🪚', color: '#F43F5E', life: 0, maxLife: 1.0 });
+          } else if (pkt.spell === 'hook') {
+            sim.dragging = false;
+            sim.texts.push({ x: sim.playerX, y: sim.playerY - 108, text: 'YANKED! 🪝', color: '#A78BFA', life: 0, maxLife: 1.0 });
+          }
           const spellCol =
             pkt.spell && pkt.spell !== 'none' && pkt.spell in CONFIG.spells
               ? CONFIG.spells[pkt.spell as Exclude<SpellId, 'none'>].color
@@ -1366,6 +1453,10 @@ export default function StickmanArcherGame() {
       const bossFactor = e.kind === 'boss' ? 0.35 : 1;
       e.vx += dir * kbBase * CONFIG.enemyKnockbackScale * bossFactor;
 
+      // Spring-ragdoll impulse on enemy hit!
+      if (!e.rig) e.rig = createRig();
+      impulseRig(e.rig, isHead ? 'head' : oy > -22 ? 'legs' : 'body', dir, isHead ? 1.35 : 1);
+
       sim.shake = isHead ? CONFIG.headshotShake : CONFIG.bodyShake;
       if (isHead) {
         sim.slowMoTimer = CONFIG.headshotSlowMoSec;
@@ -1492,6 +1583,33 @@ export default function StickmanArcherGame() {
         }
 
         if (sim.waveBannerTimer > 0) sim.waveBannerTimer = Math.max(0, sim.waveBannerTimer - rawDt);
+
+        // Step local & remote spring-ragdoll rigs + player status effects
+        stepRig(sim.playerRig, dt, sim.playerVx, sim.playerGrounded);
+        if (sim.isPvp) stepRig(sim.remotePlayer.rig, dt, sim.remotePlayer.vx, true);
+        if (sim.playerSlowTimer > 0) sim.playerSlowTimer = Math.max(0, sim.playerSlowTimer - dt);
+        if (sim.playerStunTimer > 0) sim.playerStunTimer = Math.max(0, sim.playerStunTimer - dt);
+        if (sim.playerBurnTicks > 0) {
+          if (Math.random() < 0.55) {
+            sim.particles.push({
+              x: sim.playerX + (Math.random() - 0.5) * 20,
+              y: sim.playerY - 18 - Math.random() * 44,
+              vx: (Math.random() - 0.5) * 28,
+              vy: -65 - Math.random() * 55,
+              color: Math.random() > 0.35 ? '#F97316' : '#FACC15',
+              life: 0.35 + Math.random() * 0.2,
+              maxLife: 0.55,
+              size: 3 + Math.random() * 3.2,
+              gravityScale: -0.45,
+            });
+          }
+          sim.playerBurnTimer -= dt;
+          if (sim.playerBurnTimer <= 0) {
+            sim.playerBurnTicks -= 1;
+            sim.playerBurnTimer = CONFIG.spells.ember.burnInterval;
+            damagePlayer(CONFIG.spells.ember.burnDmg, 0, 0);
+          }
+        }
 
         // Smooth bow angle interpolation
         sim.playerAngle += (sim.targetAngle - sim.playerAngle) * (1 - Math.exp(-22 * rawDt));
@@ -1630,6 +1748,8 @@ export default function StickmanArcherGame() {
           if (e.hp <= 0) continue;
           e.hitFlash = Math.max(0, e.hitFlash - dt);
           e.slowTimer = Math.max(0, e.slowTimer - dt);
+          if (!e.rig) e.rig = createRig();
+          stepRig(e.rig, dt, e.vx, !e.falling && e.kind !== 'bat');
 
           // Falling off platform physics!
           if (e.falling) {
@@ -1831,7 +1951,10 @@ export default function StickmanArcherGame() {
                 const mult = isHead ? CONFIG.headMult : inBody ? CONFIG.bodyMult : CONFIG.limbMult;
                 const d = Math.max(1, Math.round(a.dmg * mult));
                 rp.hitFlash = 0.2;
-                sim.shake = isHead ? CONFIG.headshotShake : CONFIG.bodyShake;
+                // Spring-ragdoll impulse on remote opponent hit!
+      impulseRig(rp.rig, isHead ? 'head' : inLegs ? 'legs' : 'body', Math.sign(a.vx) || 1, isHead ? 1.35 : 1);
+
+      sim.shake = isHead ? CONFIG.headshotShake : CONFIG.bodyShake;
                 if (isHead) {
                   sim.slowMoTimer = CONFIG.headshotSlowMoSec * 0.7;
                   spawnText(rp.x, rp.y - 88, `HEADSHOT -${d}`, '#FACC15', true);
@@ -1980,6 +2103,9 @@ export default function StickmanArcherGame() {
               walkPhase: sim.walkPhase,
               dragging: sim.dragging,
               pullRatio: sim.dragging ? Math.min(1, Math.hypot(sim.dragVec.dx, sim.dragVec.dy) / CONFIG.maxPullPx) : 0,
+              activeSpell: sim.activeSpell,
+              burning: sim.playerBurnTicks > 0,
+              slowed: sim.playerSlowTimer > 0,
             });
           }
           sim.remotePlayer.hitFlash = Math.max(0, sim.remotePlayer.hitFlash - rawDt);
@@ -2364,11 +2490,16 @@ export default function StickmanArcherGame() {
         armorHp = 0,
         maxArmorHp = 0,
         shieldHp = 0,
-        maxShieldHp = 0
+        maxShieldHp = 0,
+        rig?: RagdollRig,
+        isDrawing = false,
+        drawPullRatio = 0,
+        nockedSpell: SpellId = 'none'
       ) => {
           // Spring-based ragdoll body whip recoil on hit!
           const hitRecoil = flash ? Math.sin(sim.time * 42) * 0.22 : 0;
-          const tiltAngle = fallRot !== 0 ? fallRot : Math.max(-0.34, Math.min(0.34, vxTilt * 0.0012)) + hitRecoil;
+          const torsoSpring = rig ? rig.torsoA : Math.max(-0.34, Math.min(0.34, vxTilt * 0.0012));
+          const tiltAngle = fallRot !== 0 ? fallRot : torsoSpring + hitRecoil;
 
           ctx.save();
           ctx.translate(x, y);
@@ -2450,8 +2581,10 @@ export default function StickmanArcherGame() {
             ctx.fill();
           }
 
-          // Articulated legs (thigh + knee + calf + boot stance with smooth walk stride!)
+          // Articulated legs (thigh + knee + calf + boot stance with walk stride + ragdoll spring swing!)
           const stride = isPlayer ? Math.sin(sim.walkPhase) * Math.min(1, Math.abs(vxTilt) / 140) * 7 : 0;
+          const fSwing = rig ? rig.frontLegA * 18 : 0;
+          const bSwing = rig ? rig.backLegA * 18 : 0;
           const limbColor = flash ? '#FFFFFF' : slowed ? '#38BDF8' : isPlayer ? '#E4E4E7' : '#F4F4F5';
           ctx.lineCap = 'round';
           ctx.lineJoin = 'round';
@@ -2460,20 +2593,20 @@ export default function StickmanArcherGame() {
           // Back leg
           ctx.beginPath();
           ctx.moveTo(-2, -25);
-          ctx.lineTo(-10 - stride * 0.5, -13);
-          ctx.lineTo(-13 - stride, -2);
+          ctx.lineTo(-10 - stride * 0.5 + bSwing * 0.5, -13);
+          ctx.lineTo(-13 - stride + bSwing, -2);
           ctx.stroke();
           // Front leg
           ctx.beginPath();
           ctx.moveTo(2, -25);
-          ctx.lineTo(10 + stride * 0.5, -12);
-          ctx.lineTo(13 + stride, -2);
+          ctx.lineTo(10 + stride * 0.5 + fSwing * 0.5, -12);
+          ctx.lineTo(13 + stride + fSwing, -2);
           ctx.stroke();
           // Boots
           ctx.fillStyle = '#18181B';
           ctx.beginPath();
-          ctx.roundRect(-17 - stride, -4, 9, 5, 2);
-          ctx.roundRect(9 + stride, -4, 9, 5, 2);
+          ctx.roundRect(-17 - stride + bSwing, -4, 9, 5, 2);
+          ctx.roundRect(9 + stride + fSwing, -4, 9, 5, 2);
           ctx.fill();
 
           // Tapered shaded torso with subtle belt
@@ -2605,10 +2738,7 @@ export default function StickmanArcherGame() {
           ctx.save();
           ctx.translate(0, -46);
           ctx.rotate(angle);
-          const pullBack =
-            isPlayer && sim.dragging
-              ? Math.min(15, (Math.hypot(sim.dragVec.dx, sim.dragVec.dy) / CONFIG.maxPullPx) * 15)
-              : 2.5;
+          const pullBack = isDrawing ? Math.min(15, Math.max(0.15, drawPullRatio) * 15) : 2.5;
 
           // Front holding arm
           ctx.strokeStyle = limbColor;
@@ -2647,9 +2777,9 @@ export default function StickmanArcherGame() {
           ctx.lineTo(19, 17);
           ctx.stroke();
 
-          // Nocked arrow preview while dragging
-          if (isPlayer && sim.dragging) {
-            const arrowCol = sim.activeSpell === 'none' ? '#F4ECE4' : CONFIG.spells[sim.activeSpell].color;
+          // Nocked arrow preview while dragging (works for BOTH local player AND remote opponent!)
+          if (isDrawing) {
+            const arrowCol = nockedSpell === 'none' ? '#F4ECE4' : CONFIG.spells[nockedSpell].color;
             ctx.strokeStyle = arrowCol;
             ctx.lineWidth = 2.6;
             ctx.beginPath();
@@ -2721,12 +2851,20 @@ export default function StickmanArcherGame() {
         sim.playerHitFlash > 0,
         false,
         false,
-        false,
-        false,
+        sim.playerBurnTicks > 0,
+        sim.playerSlowTimer > 0,
         sim.playerFallRot,
         sim.playerStuck,
         true,
-        sim.playerVx
+        sim.playerVx,
+        0,
+        0,
+        0,
+        0,
+        sim.playerRig,
+        sim.dragging,
+        sim.dragging ? Math.min(1, Math.hypot(sim.dragVec.dx, sim.dragVec.dy) / CONFIG.maxPullPx) : 0,
+        sim.activeSpell
       );
 
       // Draw remote online opponent in 2P Online PvP mode!
@@ -2744,14 +2882,20 @@ export default function StickmanArcherGame() {
           rp.hitFlash > 0,
           false,
           false,
-          false,
-          false,
+          rp.burning,
+          rp.slowed,
           0,
           rp.stuckArrows,
           true,
           rp.vx,
           rp.armorLv,
-          -1
+          -1,
+          0,
+          0,
+          rp.rig,
+          rp.dragging,
+          rp.pullRatio,
+          rp.activeSpell
         );
       }
 
@@ -2778,7 +2922,8 @@ export default function StickmanArcherGame() {
           e.armorHp ?? 0,
           e.maxArmorHp ?? 0,
           e.shieldHp ?? 0,
-          e.maxShieldHp ?? 0
+          e.maxShieldHp ?? 0,
+          e.rig
         );
       });
 

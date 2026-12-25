@@ -18,6 +18,9 @@ export type DuelPacket =
       walkPhase: number;
       dragging: boolean;
       pullRatio: number;
+      activeSpell?: string;
+      burning?: boolean;
+      slowed?: boolean;
     }
   | {
       type: 'fire';
