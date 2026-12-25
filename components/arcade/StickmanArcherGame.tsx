@@ -1664,8 +1664,41 @@ export default function StickmanArcherGame() {
               }
             }
 
+            // Online 2P PvP: player arrow colliding with remote opponent!
+            if (!remove && sim.isPvp) {
+              const rp = sim.remotePlayer;
+              const headDist = Math.hypot(a.x - rp.x, a.y - (rp.y - 60));
+              const inBody = Math.abs(a.x - rp.x) < 18 && a.y >= rp.y - 52 && a.y <= rp.y - 22;
+              const inLegs = Math.abs(a.x - rp.x) < 19 && a.y > rp.y - 22 && a.y <= rp.y + 4;
+              if (headDist < 16 || inBody || inLegs) {
+                const isHead = headDist < 16;
+                const mult = isHead ? CONFIG.headMult : inBody ? CONFIG.bodyMult : CONFIG.limbMult;
+                const d = Math.max(1, Math.round(a.dmg * mult));
+                rp.hitFlash = 0.2;
+                sim.shake = isHead ? CONFIG.headshotShake : CONFIG.bodyShake;
+                if (isHead) {
+                  sim.slowMoTimer = CONFIG.headshotSlowMoSec * 0.7;
+                  spawnText(rp.x, rp.y - 88, `HEADSHOT -${d}`, '#FACC15', true);
+                  spawnBurst(a.x, a.y, '#FACC15', 16);
+                } else {
+                  spawnText(rp.x, rp.y - 76, `-${d}`, '#FCA5A5');
+                  spawnBurst(a.x, a.y, a.spell === 'none' ? '#D6B98C' : CONFIG.spells[a.spell].color, 11);
+                }
+                SoundEngine.pop();
+                netRef.current?.send({
+                  type: 'hit',
+                  dmg: d,
+                  knockDir: Math.sign(a.vx) || 1,
+                  knockForce: isHead ? 255 : 190,
+                  isHead,
+                  spell: a.spell,
+                });
+                remove = true;
+              }
+            }
+
             // Enemy hitboxes
-            if (!remove) {
+            if (!remove && !sim.isPvp) {
               for (const e of sim.enemies) {
                 if (e.hp <= 0 || e.falling) continue;
                 const scale = e.kind === 'boss' ? 1.45 : 1;
