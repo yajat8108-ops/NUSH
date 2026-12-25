@@ -534,9 +534,11 @@ export default function StickmanArcherGame() {
       hp: CONFIG.playerBaseHp,
       maxHp: CONFIG.playerBaseHp,
       stamina: CONFIG.playerBaseStamina,
+      armorLv: 0,
       walkPhase: 0,
       hitFlash: 0,
       dragging: false,
+      pullRatio: 0,
     },
     moveLeft: false,
     moveRight: false,
@@ -860,9 +862,11 @@ export default function StickmanArcherGame() {
       hp: st.maxHp,
       maxHp: st.maxHp,
       stamina: st.maxStamina,
+      armorLv: 0,
       walkPhase: 0,
       hitFlash: 0,
       dragging: false,
+      pullRatio: 0,
     };
     sim.platforms = [
       { x: CONFIG.playerX - CONFIG.playerPlatW / 2, y: CONFIG.playerPlatY, w: CONFIG.playerPlatW, isPlayerTower: true },
@@ -896,8 +900,10 @@ export default function StickmanArcherGame() {
           sim.remotePlayer.hp = pkt.hp;
           sim.remotePlayer.maxHp = pkt.maxHp;
           sim.remotePlayer.stamina = pkt.stamina;
+          sim.remotePlayer.armorLv = pkt.armorLv;
           sim.remotePlayer.walkPhase = pkt.walkPhase;
           sim.remotePlayer.dragging = pkt.dragging;
+          sim.remotePlayer.pullRatio = pkt.pullRatio;
         } else if (pkt.type === 'fire') {
           sim.arrows.push({
             x: pkt.x,
@@ -1850,9 +1856,10 @@ export default function StickmanArcherGame() {
               hp: sim.playerHp,
               maxHp: sim.playerMaxHp,
               stamina: sim.playerStamina,
+              armorLv: saveRef.current.levels.armor,
               walkPhase: sim.walkPhase,
               dragging: sim.dragging,
-              pullRatio: 0,
+              pullRatio: sim.dragging ? Math.min(1, Math.hypot(sim.dragVec.dx, sim.dragVec.dy) / CONFIG.maxPullPx) : 0,
             });
           }
           sim.remotePlayer.hitFlash = Math.max(0, sim.remotePlayer.hitFlash - rawDt);
@@ -2388,7 +2395,8 @@ export default function StickmanArcherGame() {
 
           if (isPlayer) {
             // Ragdoll Archers progressive piece-by-piece armor (exact wiki order!)
-            const armorLv = Math.min(5, saveRef.current.levels.armor);
+            // armorHp carries remote player's armor level when rendering opponent
+            const armorLv = Math.min(5, maxArmorHp === -1 ? armorHp : saveRef.current.levels.armor);
             // Lv 0: Bare | Lv 1: Helmet | Lv 2: +Right Shoulder | Lv 3: +Left Shoulder | Lv 4: +Leggings | Lv 5: +Chestplate
             if (armorLv >= 1) {
               ctx.fillStyle = '#18181B';
@@ -2608,7 +2616,9 @@ export default function StickmanArcherGame() {
           0,
           [],
           true,
-          rp.vx
+          rp.vx,
+          rp.armorLv,
+          -1
         );
       }
 
@@ -3214,7 +3224,7 @@ export default function StickmanArcherGame() {
                       className="text-[10px] px-1.5 py-0.5 rounded font-black border"
                       style={{ background: '#064E3B', color: '#6EE7B7', borderColor: '#10B981' }}
                     >
-                      v4
+                      RTDB
                     </span>
                     <span className="text-[11px] font-bold" style={{ color: '#FDE68A' }}>
                       {netDetail || 'Share this room code with her & duel live!'}

@@ -13,6 +13,7 @@ export type DuelPacket =
       hp: number;
       maxHp: number;
       stamina: number;
+      armorLv: number;
       walkPhase: number;
       dragging: boolean;
       pullRatio: number;
@@ -30,143 +31,253 @@ export type DuelPacket =
   | { type: 'ko'; winner: NetRole; reason: string }
   | { type: 'rematch' };
 
-// Ultra-compact (<100 byte) messages over HTTPS port 443 WebSockets.
-// Bypasses symmetric NAT, Jio/Airtel CGNAT, college Wi-Fi UDP blocks, AND ntfy's 4KB limit!
-type RelayMsg =
-  | { k: 'ready'; from: NetRole; sid: string }
-  | { k: 'go'; from: NetRole; sid: string }
-  | { k: 'p'; from: NetRole; pkt: DuelPacket };
+// Firebase Realtime Database REST + Server-Sent Events (SSE) streaming transport.
+// Zero extra npm packages, zero NAT/UDP blocks, zero 429 limits on Spark free tier.
+const DEFAULT_RTDB_URL =
+  'https://nush-app-d6465-default-rtdb.asia-southeast1.firebasedatabase.app';
 
-async function publishMsg(topic: string, msg: RelayMsg): Promise<{ ok: boolean; status: number }> {
-  try {
-    const res = await fetch(`https://ntfy.sh/${topic}`, {
-      method: 'POST',
-      body: JSON.stringify(msg),
-      headers: { 'Content-Type': 'text/plain' },
-    });
-    return { ok: res.ok, status: res.status };
-  } catch {
-    return { ok: false, status: 0 };
-  }
+function getRtdbBase(): string {
+  const raw =
+    (typeof process !== 'undefined' && process.env.NEXT_PUBLIC_FIREBASE_RTDB_URL) ||
+    DEFAULT_RTDB_URL;
+  return raw.replace(/\/+$/, '');
+}
+
+interface RtdbEventPayload {
+  id: string;
+  from: NetRole;
+  ts: number;
+  pkt: DuelPacket;
+}
+
+interface RtdbPlayerNode {
+  ready?: boolean;
+  sid?: string;
+  state?: Extract<DuelPacket, { type: 'state' }>;
+  updatedAt?: number;
+}
+
+interface RtdbRoomSnapshot {
+  host?: RtdbPlayerNode;
+  guest?: RtdbPlayerNode;
+  events?: Record<string, RtdbEventPayload>;
 }
 
 export class ArcherNetSession {
   role: NetRole = 'host';
   room = 'NUSH';
-  private ws: WebSocket | null = null;
-  private retryTimer: ReturnType<typeof setInterval> | null = null;
+  private es: EventSource | null = null;
   private closed = false;
   private connected = false;
   private sid = '';
+  private seenEvents = new Set<string>();
   private lastStateSentAt = 0;
+  private startedAt = 0;
+  private roomData: RtdbRoomSnapshot = {};
 
   constructor(
     private onStatus: (status: NetStatus, detail?: string) => void,
     private onPacket: (pkt: DuelPacket) => void
   ) {}
 
-  private topics(room: string) {
-    const safe = room.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8) || 'nush';
-    return {
-      toGuest: `nush-duel-v4-${safe}-h2g`,
-      toHost: `nush-duel-v4-${safe}-g2h`,
-    };
-  }
-
-  private clearTimers() {
-    if (this.retryTimer) {
-      clearInterval(this.retryTimer);
-      this.retryTimer = null;
-    }
+  private roomUrl(subPath = ''): string {
+    const safe = this.room.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'NUSH';
+    return `${getRtdbBase()}/archerRooms/${safe}${subPath}.json`;
   }
 
   private markConnected() {
     if (this.connected || this.closed) return;
     this.connected = true;
-    this.clearTimers();
     this.onStatus('connected', `Room ${this.room} LIVE!`);
+  }
+
+  private handleEvent(id: string, ev: RtdbEventPayload | null | undefined) {
+    if (!ev || !ev.pkt || ev.from === this.role) return;
+    if (ev.ts && ev.ts < this.startedAt - 2000) return; // ignore old events from previous match
+    if (this.seenEvents.has(id)) return;
+    this.seenEvents.add(id);
+    if (this.seenEvents.size > 200) {
+      const first = this.seenEvents.values().next().value;
+      if (first) this.seenEvents.delete(first);
+    }
+    this.onPacket(ev.pkt);
+  }
+
+  private applyRoomSnapshot(data: RtdbRoomSnapshot | null) {
+    if (!data || typeof data !== 'object') return;
+    this.roomData = data;
+    const otherRole: NetRole = this.role === 'host' ? 'guest' : 'host';
+    const other = data[otherRole];
+
+    if (other?.ready && (!other.updatedAt || Date.now() - other.updatedAt < 5 * 60 * 1000)) {
+      this.markConnected();
+    }
+    if (other?.state) {
+      this.onPacket(other.state);
+    }
+    if (data.events && typeof data.events === 'object') {
+      for (const [id, ev] of Object.entries(data.events)) {
+        this.handleEvent(id, ev);
+      }
+    }
+  }
+
+  private applyPatchAtPath(path: string, value: unknown) {
+    const clean = path.replace(/^\/+/, '');
+    if (!clean) {
+      this.applyRoomSnapshot((value as RtdbRoomSnapshot) || null);
+      return;
+    }
+
+    const parts = clean.split('/');
+    const otherRole: NetRole = this.role === 'host' ? 'guest' : 'host';
+
+    if (parts[0] === otherRole) {
+      const prev: RtdbPlayerNode = this.roomData[otherRole] || {};
+      if (parts.length === 1) {
+        const next = (value as RtdbPlayerNode) || {};
+        this.roomData[otherRole] = next;
+        if (next.ready) this.markConnected();
+        if (next.state) this.onPacket(next.state);
+      } else if (parts[1] === 'state' && value) {
+        const st = value as Extract<DuelPacket, { type: 'state' }>;
+        this.roomData[otherRole] = { ...prev, state: st };
+        this.onPacket(st);
+      } else if (parts[1] === 'ready' && value === true) {
+        this.roomData[otherRole] = { ...prev, ready: true };
+        this.markConnected();
+      }
+      return;
+    }
+
+    if (parts[0] === 'events') {
+      if (parts.length === 1 && value && typeof value === 'object') {
+        for (const [id, ev] of Object.entries(value as Record<string, RtdbEventPayload>)) {
+          this.handleEvent(id, ev);
+        }
+      } else if (parts.length === 2 && value) {
+        this.handleEvent(parts[1], value as RtdbEventPayload);
+      }
+    }
   }
 
   send(pkt: DuelPacket) {
     if (this.closed || !this.connected) return;
-    // Keep relay traffic crisp & under rate limits: ~3.5 Hz continuous state, INSTANT arrows/hits/KOs!
+    const now = Date.now();
+
     if (pkt.type === 'state') {
-      const now = Date.now();
-      if (now - this.lastStateSentAt < 260) return;
+      // Smooth ~12 Hz live position/bow sync on Firebase RTDB (no rate limits!)
+      if (now - this.lastStateSentAt < 80) return;
       this.lastStateSentAt = now;
+      fetch(this.roomUrl(`/${this.role}`), {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ready: true, state: pkt, updatedAt: now }),
+      }).catch(() => {});
+      return;
     }
-    const { toGuest, toHost } = this.topics(this.room);
-    const out = this.role === 'host' ? toGuest : toHost;
-    publishMsg(out, { k: 'p', from: this.role, pkt });
+
+    // Discrete instant events: fire, hit, ko, rematch
+    const id = `${this.role}-${now}-${Math.random().toString(36).slice(2, 6)}`;
+    const payload: RtdbEventPayload = { id, from: this.role, ts: now, pkt };
+    this.seenEvents.add(id);
+    fetch(this.roomUrl(`/events/${id}`), {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }).catch(() => {});
   }
 
-  private connect(role: NetRole, roomCode: string) {
+  private async connect(role: NetRole, roomCode: string) {
     this.close();
     this.closed = false;
     this.connected = false;
     this.role = role;
     this.room = roomCode.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'NUSH';
     this.sid = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-
-    const { toGuest, toHost } = this.topics(this.room);
-    const listenTopic = role === 'host' ? toHost : toGuest;
-    const sendTopic = role === 'host' ? toGuest : toHost;
+    this.startedAt = Date.now();
+    this.seenEvents.clear();
+    this.roomData = {};
 
     this.onStatus(role === 'host' ? 'creating' : 'joining', `Opening room ${this.room}...`);
 
-    // ?since=30s catches any `ready` sent right before our socket finished opening!
-    const ws = new WebSocket(`wss://ntfy.sh/${listenTopic}/ws?since=30s`);
-    this.ws = ws;
-
-    const sendReady = async () => {
-      const readyMsg: RelayMsg = { k: 'ready', from: role, sid: this.sid };
-      const r = await publishMsg(sendTopic, readyMsg);
-      if (!this.closed && !this.connected && !r.ok) {
-        this.onStatus('error', `Relay POST failed (HTTP ${r.status || 'blocked'}) — check adblock/network`);
+    try {
+      // Host clears old stale match events on fresh room open
+      if (role === 'host') {
+        const delRes = await fetch(this.roomUrl('/events'), { method: 'DELETE' });
+        if (delRes.status === 404) {
+          this.onStatus(
+            'error',
+            'Firebase RTDB not created yet — enable Realtime Database in nush-app-d6465!'
+          );
+          return;
+        }
+        if (delRes.status === 401 || delRes.status === 403) {
+          this.onStatus('error', 'Firebase RTDB rules denied — publish archerRooms read/write rules!');
+          return;
+        }
       }
-    };
 
-    ws.onopen = () => {
-      sendReady();
+      const writeRes = await fetch(this.roomUrl(`/${role}`), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ready: true, sid: this.sid, updatedAt: Date.now() }),
+      });
+
+      if (writeRes.status === 404) {
+        this.onStatus(
+          'error',
+          'Firebase RTDB not created yet — enable Realtime Database in nush-app-d6465!'
+        );
+        return;
+      }
+      if (!writeRes.ok) {
+        this.onStatus('error', `Firebase RTDB error (HTTP ${writeRes.status})`);
+        return;
+      }
+
+      // Open native HTTPS Server-Sent Events stream for instant <100ms updates!
+      const es = new EventSource(this.roomUrl());
+      this.es = es;
+
+      es.addEventListener('put', (ev: MessageEvent) => {
+        if (this.closed) return;
+        try {
+          const msg = JSON.parse(ev.data) as { path: string; data: unknown };
+          this.applyPatchAtPath(msg.path || '/', msg.data);
+        } catch {}
+      });
+
+      es.addEventListener('patch', (ev: MessageEvent) => {
+        if (this.closed) return;
+        try {
+          const msg = JSON.parse(ev.data) as { path: string; data: Record<string, unknown> };
+          if (msg.data && typeof msg.data === 'object') {
+            const base = (msg.path || '/').replace(/\/+$/, '');
+            for (const [k, v] of Object.entries(msg.data)) {
+              this.applyPatchAtPath(`${base}/${k}`, v);
+            }
+          }
+        } catch {}
+      });
+
+      es.onerror = () => {
+        if (!this.closed && !this.connected) {
+          this.onStatus('error', 'Firebase stream interrupted — check internet & tap retry');
+        }
+      };
+
       this.onStatus(
         'waiting',
         role === 'host'
           ? `Room ${this.room} ready — ask Nush to tap Join!`
           : `Waiting for Host in room ${this.room}...`
       );
-      // Gentle heartbeat every 2.5s until the other player answers (avoids 429 rate limits)
-      this.retryTimer = setInterval(() => {
-        if (!this.closed && !this.connected) {
-          sendReady();
-        }
-      }, 2500);
-    };
-
-    ws.onmessage = (ev) => {
-      if (this.closed) return;
-      try {
-        const outer = JSON.parse(ev.data);
-        if (outer?.event !== 'message' || !outer?.message) return;
-        const msg = JSON.parse(outer.message) as RelayMsg;
-        if (!msg || msg.from === role) return;
-
-        if (msg.k === 'ready') {
-          publishMsg(sendTopic, { k: 'go', from: role, sid: this.sid });
-          this.markConnected();
-        } else if (msg.k === 'go') {
-          this.markConnected();
-        } else if (msg.k === 'p') {
-          if (!this.connected) this.markConnected();
-          this.onPacket(msg.pkt);
-        }
-      } catch {}
-    };
-
-    ws.onerror = () => {
-      if (!this.closed && !this.connected) {
-        this.onStatus('error', 'Socket error — check internet & tap Host/Join again');
+    } catch {
+      if (!this.closed) {
+        this.onStatus('error', 'Could not reach Firebase RTDB — check URL & internet');
       }
-    };
+    }
   }
 
   host(roomCode: string) {
@@ -180,8 +291,7 @@ export class ArcherNetSession {
   close() {
     this.closed = true;
     this.connected = false;
-    this.clearTimers();
-    try { this.ws?.close(); } catch {}
-    this.ws = null;
+    try { this.es?.close(); } catch {}
+    this.es = null;
   }
 }
