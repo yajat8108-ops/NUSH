@@ -3195,17 +3195,17 @@ export default function StickmanArcherGame() {
 
               {/* Online 2-Player Room Panel (Yajat & Nush Online Duel) */}
               {gameMode === 'pvp' && (
-                <div className="rounded-2xl bg-black/40 border border-rose-300/35 p-3 flex flex-wrap items-center justify-between gap-3 font-mono text-xs">
+                <div className="rounded-2xl bg-[#18121B]/95 border border-[#D6B98C]/50 p-3 flex flex-wrap items-center justify-between gap-3 font-mono text-xs text-[#F4ECE4]">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <Wifi className={`w-4 h-4 ${netStatus === 'connected' ? 'text-emerald-400' : 'text-rose-300'}`} />
-                    <span className="text-white/80">ROOM:</span>
+                    <Wifi className={`w-4 h-4 ${netStatus === 'connected' ? 'text-emerald-400' : 'text-[#D6B98C]'}`} />
+                    <span className="text-[#F4ECE4] font-bold">ROOM:</span>
                     <input
                       value={roomCode}
                       onChange={(e) => setRoomCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8))}
                       placeholder="NUSH"
-                      className="w-24 px-2.5 py-1 rounded-lg bg-black/60 border border-white/25 text-[#FACC15] font-black tracking-widest text-center outline-none"
+                      className="w-24 px-2.5 py-1 rounded-lg bg-black/70 border border-[#D6B98C]/40 text-[#FACC15] font-black tracking-widest text-center outline-none"
                     />
-                    <span className="text-[11px] text-white/65">
+                    <span className="text-[11px] font-bold text-[#FDE68A]">
                       {netDetail || 'Share this room code with her & duel live!'}
                     </span>
                   </div>
