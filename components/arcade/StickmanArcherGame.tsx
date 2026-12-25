@@ -51,9 +51,11 @@ const CONFIG = {
   playerBaseHp: 320,
   playerBaseDmg: 30,
   playerBaseStamina: 240,
-  playerBaseStaminaRegen: 28,
+  playerBaseStaminaRegen: 11,
   playerBaseArmor: 5,
   playerShotStaminaCost: 20,
+  playerHoldDrainBase: 14,   // stamina/sec just holding the bow
+  playerHoldDrainPull: 14,   // extra stamina/sec at full draw
   playerJumpStaminaCost: 18,
   playerJumpVy: -395,
   playerX: 165,
@@ -156,7 +158,7 @@ const CONFIG = {
     { id: 'armor', label: 'ARMOR +4', baseCost: 80, stepCost: 65, color: '#F87171', maxLvl: 12 },
     { id: 'health', label: 'HEALTH +60', baseCost: 75, stepCost: 55, color: '#EF4444', maxLvl: 15 },
     { id: 'stamina', label: 'STAMINA +35', baseCost: 70, stepCost: 50, color: '#60A5FA', maxLvl: 12 },
-    { id: 'regen', label: 'STAMINA REFRESH +6', baseCost: 65, stepCost: 45, color: '#38BDF8', maxLvl: 10 },
+    { id: 'regen', label: 'STAMINA REFRESH +2.5', baseCost: 65, stepCost: 45, color: '#38BDF8', maxLvl: 10 },
     { id: 'speed', label: 'PULL SPEED +8%', baseCost: 70, stepCost: 55, color: '#FACC15', maxLvl: 10 },
     { id: 'damage', label: 'DAMAGE +10', baseCost: 85, stepCost: 65, color: '#FB923C', maxLvl: 14 },
     { id: 'cooldown', label: 'COOLDOWN -7%', baseCost: 90, stepCost: 70, color: '#C084FC', maxLvl: 7 },
@@ -456,7 +458,7 @@ export default function StickmanArcherGame() {
     return {
       maxHp: CONFIG.playerBaseHp + lv.health * 60,
       maxStamina: CONFIG.playerBaseStamina + lv.stamina * 35,
-      staminaRegen: CONFIG.playerBaseStaminaRegen + lv.regen * 6,
+      staminaRegen: CONFIG.playerBaseStaminaRegen + lv.regen * 2.5,
       armor: CONFIG.playerBaseArmor + lv.armor * 4,
       dmg: CONFIG.playerBaseDmg + lv.damage * 10,
       speedMult: 1 + lv.speed * 0.08,
@@ -1169,10 +1171,15 @@ export default function StickmanArcherGame() {
         sim.playerStamina = Math.max(0, sim.playerStamina - CONFIG.playerShotStaminaCost * (0.65 + power * 0.35));
       }
 
+      // Fatigue scaling when stamina is below 40%
+      const stamRatio = sim.playerStamina / Math.max(1, sim.playerMaxStamina);
+      const fatigueT = Math.max(0, Math.min(1, stamRatio / 0.4));
+      const speedFatigue = 0.48 + 0.52 * fatigueT;
+      const dmgFatigue = 0.45 + 0.55 * fatigueT;
       const sp = spellOverride ?? sim.activeSpell;
-      const speed = (CONFIG.minSpeed + power * (CONFIG.maxSpeed - CONFIG.minSpeed)) * st.speedMult;
+      const speed = (CONFIG.minSpeed + power * (CONFIG.maxSpeed - CONFIG.minSpeed)) * st.speedMult * speedFatigue;
 
-      let dmg = st.dmg;
+      let dmg = st.dmg * dmgFatigue;
       if (sp === 'ember') { dmg *= CONFIG.spells.ember.dmgMult; sim.cdEmber = CONFIG.spells.ember.cooldown * st.cdMult; }
       else if (sp === 'frost') { dmg *= CONFIG.spells.frost.dmgMult; sim.cdFrost = CONFIG.spells.frost.cooldown * st.cdMult; }
       else if (sp === 'storm') { dmg *= CONFIG.spells.storm.dmgMult; sim.cdStorm = CONFIG.spells.storm.cooldown * st.cdMult; }
@@ -1363,7 +1370,14 @@ export default function StickmanArcherGame() {
         sim.cdHook = Math.max(0, sim.cdHook - dt);
         sim.cdRapid = Math.max(0, sim.cdRapid - dt);
         sim.playerHitFlash = Math.max(0, sim.playerHitFlash - dt);
-        sim.playerStamina = Math.min(sim.playerMaxStamina, sim.playerStamina + st.staminaRegen * dt);
+        // Stamina: drains continuously while holding/drawing the bow; regenerates slowly ONLY when resting!
+        if (sim.dragging && !sim.playerFalling) {
+          const pullRatio = Math.min(1, Math.hypot(sim.dragVec.dx, sim.dragVec.dy) / CONFIG.maxPullPx);
+          const drain = CONFIG.playerHoldDrainBase + CONFIG.playerHoldDrainPull * pullRatio;
+          sim.playerStamina = Math.max(0, sim.playerStamina - drain * dt);
+        } else {
+          sim.playerStamina = Math.min(sim.playerMaxStamina, sim.playerStamina + st.staminaRegen * dt);
+        }
 
         if (sim.waveBannerTimer > 0) sim.waveBannerTimer = Math.max(0, sim.waveBannerTimer - rawDt);
 
@@ -2631,10 +2645,13 @@ export default function StickmanArcherGame() {
         const len = Math.min(Math.hypot(sim.dragVec.dx, sim.dragVec.dy), CONFIG.maxPullPx);
         const power = Math.max(0.22, len / CONFIG.maxPullPx);
         const ang = Math.atan2(-sim.dragVec.dy, -sim.dragVec.dx);
-        const speed = (CONFIG.minSpeed + power * (CONFIG.maxSpeed - CONFIG.minSpeed)) * st.speedMult;
+        const stamRatio = sim.playerStamina / Math.max(1, sim.playerMaxStamina);
+        const fatigueT = Math.max(0, Math.min(1, stamRatio / 0.4));
+        const speedFatigue = 0.48 + 0.52 * fatigueT;
+        const speed = (CONFIG.minSpeed + power * (CONFIG.maxSpeed - CONFIG.minSpeed)) * st.speedMult * speedFatigue;
         const pvx = Math.cos(ang) * speed;
         const pvy = Math.sin(ang) * speed;
-        const col = sim.activeSpell === 'none' ? '#D6B98C' : CONFIG.spells[sim.activeSpell].color;
+        const col = stamRatio < 0.25 ? '#60A5FA' : sim.activeSpell === 'none' ? '#D6B98C' : CONFIG.spells[sim.activeSpell].color;
 
         for (let i = 1; i <= CONFIG.previewDots; i++) {
           const t = i * CONFIG.previewStepSec;
@@ -2906,10 +2923,16 @@ export default function StickmanArcherGame() {
     }
     sim.playerStamina = Math.max(0, sim.playerStamina - CONFIG.playerShotStaminaCost * (0.65 + power * 0.35));
 
-    const sp = sim.activeSpell;
-    const speed = (CONFIG.minSpeed + power * (CONFIG.maxSpeed - CONFIG.minSpeed)) * st.speedMult;
+    // Smooth fatigue penalty on BOTH arrow speed & damage when stamina drops below 40%!
+    const stamRatio = sim.playerStamina / Math.max(1, sim.playerMaxStamina);
+    const fatigueT = Math.max(0, Math.min(1, stamRatio / 0.4));
+    const speedFatigue = 0.48 + 0.52 * fatigueT;
+    const dmgFatigue = 0.45 + 0.55 * fatigueT;
 
-    let dmg = st.dmg;
+    const sp = sim.activeSpell;
+    const speed = (CONFIG.minSpeed + power * (CONFIG.maxSpeed - CONFIG.minSpeed)) * st.speedMult * speedFatigue;
+
+    let dmg = st.dmg * dmgFatigue;
     if (sp === 'ember') { dmg *= CONFIG.spells.ember.dmgMult; sim.cdEmber = CONFIG.spells.ember.cooldown * st.cdMult; }
     else if (sp === 'frost') { dmg *= CONFIG.spells.frost.dmgMult; sim.cdFrost = CONFIG.spells.frost.cooldown * st.cdMult; }
     else if (sp === 'storm') { dmg *= CONFIG.spells.storm.dmgMult; sim.cdStorm = CONFIG.spells.storm.cooldown * st.cdMult; }
