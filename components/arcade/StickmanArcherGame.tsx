@@ -3205,6 +3205,9 @@ export default function StickmanArcherGame() {
                       placeholder="NUSH"
                       className="w-24 px-2.5 py-1 rounded-lg bg-black/70 border border-[#D6B98C]/40 text-[#FACC15] font-black tracking-widest text-center outline-none"
                     />
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 font-black">
+                      v4
+                    </span>
                     <span className="text-[11px] font-bold text-[#FDE68A]">
                       {netDetail || 'Share this room code with her & duel live!'}
                     </span>
