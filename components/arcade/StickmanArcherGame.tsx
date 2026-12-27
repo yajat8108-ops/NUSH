@@ -1909,7 +1909,70 @@ export default function StickmanArcherGame() {
           a.x += a.vx * dt;
           a.y += a.vy * dt;
           a.trail.push({ x: a.x, y: a.y });
-          if (a.trail.length > 12) a.trail.shift();
+          if (a.trail.length > 14) a.trail.shift();
+
+          // Live mid-flight elemental particles per arrow type!
+          if (a.spell === 'ember' && Math.random() < 0.7) {
+            sim.particles.push({
+              x: a.x + (Math.random() - 0.5) * 6,
+              y: a.y + (Math.random() - 0.5) * 6,
+              vx: -a.vx * 0.08 + (Math.random() - 0.5) * 35,
+              vy: -35 - Math.random() * 45,
+              color: Math.random() < 0.45 ? '#FEF08A' : Math.random() < 0.78 ? '#F97316' : '#64748B',
+              life: 0.25 + Math.random() * 0.2,
+              maxLife: 0.45,
+              size: 2.2 + Math.random() * 3.0,
+              gravityScale: -0.35,
+            });
+          } else if (a.spell === 'frost' && Math.random() < 0.55) {
+            sim.particles.push({
+              x: a.x + (Math.random() - 0.5) * 8,
+              y: a.y + (Math.random() - 0.5) * 8,
+              vx: (Math.random() - 0.5) * 28,
+              vy: 15 + Math.random() * 28,
+              color: Math.random() < 0.5 ? '#E0F2FE' : '#38BDF8',
+              life: 0.28 + Math.random() * 0.18,
+              maxLife: 0.46,
+              size: 1.8 + Math.random() * 2.2,
+              gravityScale: 0.1,
+            });
+          } else if (a.spell === 'storm' && Math.random() < 0.55) {
+            sim.particles.push({
+              x: a.x + (Math.random() - 0.5) * 10,
+              y: a.y + (Math.random() - 0.5) * 10,
+              vx: (Math.random() - 0.5) * 90,
+              vy: (Math.random() - 0.5) * 90,
+              color: Math.random() < 0.5 ? '#FEF9C3' : '#FACC15',
+              life: 0.14 + Math.random() * 0.1,
+              maxLife: 0.24,
+              size: 1.6 + Math.random() * 1.8,
+              gravityScale: 0,
+            });
+          } else if (a.spell === 'chainsaw' && Math.random() < 0.65) {
+            sim.particles.push({
+              x: a.x,
+              y: a.y,
+              vx: -a.vx * 0.18 + (Math.random() - 0.5) * 70,
+              vy: -20 + (Math.random() - 0.5) * 90,
+              color: Math.random() < 0.5 ? '#FEF08A' : '#F43F5E',
+              life: 0.2 + Math.random() * 0.15,
+              maxLife: 0.35,
+              size: 1.8 + Math.random() * 2.1,
+              gravityScale: 0.6,
+            });
+          } else if (a.spell === 'hook' && Math.random() < 0.4) {
+            sim.particles.push({
+              x: a.x,
+              y: a.y,
+              vx: (Math.random() - 0.5) * 35,
+              vy: (Math.random() - 0.5) * 35,
+              color: '#C4B5FD',
+              life: 0.2 + Math.random() * 0.12,
+              maxLife: 0.32,
+              size: 1.8 + Math.random() * 1.6,
+              gravityScale: 0,
+            });
+          }
 
           let remove = false;
 
@@ -2691,16 +2754,50 @@ export default function StickmanArcherGame() {
           ctx.lineWidth = 1;
           ctx.stroke();
 
-          // Burn aura
+          // Layered burning flame aura + dancing flame tongues
           if (burning) {
-            const fg = ctx.createRadialGradient(0, -34, 6, 0, -34, 38);
-            fg.addColorStop(0, 'rgba(250,204,21,0.58)');
-            fg.addColorStop(0.55, 'rgba(249,115,22,0.36)');
+            const fg = ctx.createRadialGradient(0, -34, 4, 0, -34, 44);
+            fg.addColorStop(0, 'rgba(254,240,138,0.68)');
+            fg.addColorStop(0.45, 'rgba(249,115,22,0.42)');
             fg.addColorStop(1, 'transparent');
             ctx.fillStyle = fg;
             ctx.beginPath();
+            ctx.arc(0, -34, 44, 0, Math.PI * 2);
+            ctx.fill();
+            // Animated flickering flame tongues around body
+            for (let f = 0; f < 4; f++) {
+              const fx = -14 + f * 9.5 + Math.sin(sim.time * 18 + f * 2) * 3;
+              const fh = 18 + Math.cos(sim.time * 22 + f * 1.7) * 7;
+              ctx.fillStyle = f % 2 === 0 ? 'rgba(249,115,22,0.65)' : 'rgba(250,204,21,0.55)';
+              ctx.beginPath();
+              ctx.moveTo(fx - 5, -16);
+              ctx.quadraticCurveTo(fx, -16 - fh, fx + 5, -16);
+              ctx.closePath();
+              ctx.fill();
+            }
+          }
+
+          // Orbiting frost crystalline shimmer aura when chilled
+          if (slowed) {
+            const cg = ctx.createRadialGradient(0, -34, 6, 0, -34, 38);
+            cg.addColorStop(0, 'rgba(224,242,254,0.34)');
+            cg.addColorStop(0.6, 'rgba(56,189,248,0.20)');
+            cg.addColorStop(1, 'transparent');
+            ctx.fillStyle = cg;
+            ctx.beginPath();
             ctx.arc(0, -34, 38, 0, Math.PI * 2);
             ctx.fill();
+            ctx.fillStyle = '#E0F2FE';
+            for (let ic = 0; ic < 3; ic++) {
+              const ia = sim.time * 2.4 + (ic * Math.PI * 2) / 3;
+              const ix = Math.cos(ia) * 24;
+              const iy = -34 + Math.sin(ia) * 14;
+              ctx.save();
+              ctx.translate(ix, iy);
+              ctx.rotate(Math.PI / 4);
+              ctx.fillRect(-3, -3, 6, 6);
+              ctx.restore();
+            }
           }
 
           // Articulated legs (thigh + knee + calf + boot stance with walk stride + ragdoll spring swing!)
@@ -3109,14 +3206,23 @@ export default function StickmanArcherGame() {
         }
         if (a.trail.length > 1) {
           ctx.save();
+          ctx.lineCap = 'round';
           ctx.strokeStyle = col;
           ctx.shadowColor = col;
-          ctx.shadowBlur = a.spell === 'none' ? 0 : 10;
-          ctx.globalAlpha = a.spell === 'none' ? 0.5 : 0.72;
-          ctx.lineWidth = a.spell === 'none' ? 2.5 : a.spell === 'ember' ? 6 : 4.5;
+          ctx.shadowBlur = a.spell === 'none' ? 0 : 14;
+          ctx.globalAlpha = a.spell === 'none' ? 0.45 : 0.78;
+          ctx.lineWidth = a.spell === 'none' ? 2.4 : a.spell === 'ember' ? 7 : a.spell === 'storm' ? 5 : 4.6;
           ctx.beginPath();
           a.trail.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
           ctx.stroke();
+          // Crisp bright inner core trail for spell arrows
+          if (a.spell !== 'none') {
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = a.spell === 'ember' ? '#FEF08A' : a.spell === 'frost' ? '#F0F9FF' : a.spell === 'storm' ? '#FFFFFF' : a.spell === 'chainsaw' ? '#FECDD3' : '#EDE9FE';
+            ctx.globalAlpha = 0.75;
+            ctx.lineWidth = 2;
+            ctx.stroke();
+          }
           ctx.restore();
         }
         ctx.save();
@@ -3131,82 +3237,113 @@ export default function StickmanArcherGame() {
         ctx.fill();
 
         // Crisp wooden/steel shaft
-        ctx.strokeStyle = '#F4ECE4';
+        ctx.strokeStyle = a.spell === 'ember' ? '#FED7AA' : '#F4ECE4';
         ctx.lineWidth = 3;
         ctx.beginPath(); ctx.moveTo(-17, 0); ctx.lineTo(14, 0); ctx.stroke();
 
-        // Specialty Arrow Tips & Live Flight Effects!
+        // Specialty Arrow Tips & Cinema-Grade Live Flight Effects!
         ctx.shadowColor = col;
-        ctx.shadowBlur = a.spell === 'none' ? 0 : 14;
+        ctx.shadowBlur = a.spell === 'none' ? 0 : 18;
         if (a.spell === 'ember') {
-          // Flickering flame plume behind tip
-          const flicker = 5 + Math.sin(sim.time * 48 + a.x) * 3;
-          ctx.fillStyle = '#F97316';
+          // Volumetric layered flame plume (crimson outer -> orange mid -> white-hot core)
+          const fl = 7 + Math.sin(sim.time * 52 + a.x) * 3.2;
+          const fGrad = ctx.createRadialGradient(14, 0, 1, 8, 0, 22);
+          fGrad.addColorStop(0, '#FFFFFF');
+          fGrad.addColorStop(0.28, '#FEF08A');
+          fGrad.addColorStop(0.62, '#F97316');
+          fGrad.addColorStop(1, 'rgba(185,28,28,0)');
+          ctx.fillStyle = fGrad;
           ctx.beginPath();
-          ctx.moveTo(24, 0);
-          ctx.lineTo(10, -flicker);
-          ctx.lineTo(-2, 0);
-          ctx.lineTo(10, flicker);
+          ctx.moveTo(27, 0);
+          ctx.quadraticCurveTo(10, -fl - 4, -14, 0);
+          ctx.quadraticCurveTo(10, fl + 4, 27, 0);
           ctx.closePath();
           ctx.fill();
-          ctx.fillStyle = '#FEF08A';
+          ctx.fillStyle = '#F97316';
+          ctx.beginPath();
+          ctx.moveTo(25, 0); ctx.lineTo(11, -fl * 0.7); ctx.lineTo(-2, 0); ctx.lineTo(11, fl * 0.7);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#FEF9C3';
           ctx.beginPath(); ctx.arc(15, 0, 4.2, 0, Math.PI * 2); ctx.fill();
         } else if (a.spell === 'frost') {
-          // Diamond ice-crystal arrowhead + shimmer
-          ctx.fillStyle = '#E0F2FE';
+          // Multi-faceted translucent ice crystal spearhead + specular glint
+          const cGrad = ctx.createLinearGradient(5, -8, 25, 8);
+          cGrad.addColorStop(0, '#FFFFFF');
+          cGrad.addColorStop(0.45, '#BAE6FD');
+          cGrad.addColorStop(1, '#0284C7');
+          ctx.fillStyle = cGrad;
           ctx.strokeStyle = '#38BDF8';
-          ctx.lineWidth = 2;
+          ctx.lineWidth = 1.8;
           ctx.beginPath();
-          ctx.moveTo(24, 0); ctx.lineTo(13, -7); ctx.lineTo(5, 0); ctx.lineTo(13, 7);
+          ctx.moveTo(27, 0); ctx.lineTo(14, -7.5); ctx.lineTo(4, -3); ctx.lineTo(7, 0); ctx.lineTo(4, 3); ctx.lineTo(14, 7.5);
           ctx.closePath();
           ctx.fill(); ctx.stroke();
+          // Inner facet specular line
+          ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.moveTo(25, 0); ctx.lineTo(10, -3); ctx.stroke();
         } else if (a.spell === 'storm') {
-          // Crackling lightning arc around the shaft
-          ctx.strokeStyle = '#FEF08A';
-          ctx.lineWidth = 2;
+          // Dual counter-phased high-voltage lightning arcs + plasma tip
+          const j = Math.sin(sim.time * 65 + a.x) * 3;
+          ctx.strokeStyle = '#FACC15';
+          ctx.lineWidth = 2.6;
           ctx.beginPath();
-          ctx.moveTo(-12, -5);
-          ctx.lineTo(-2, 5);
-          ctx.lineTo(7, -6);
-          ctx.lineTo(19, 3);
+          ctx.moveTo(-14, -4 + j * 0.5); ctx.lineTo(-3, 6 - j); ctx.lineTo(8, -6 + j); ctx.lineTo(22, 2);
           ctx.stroke();
-          ctx.fillStyle = '#FACC15';
-          ctx.beginPath(); ctx.moveTo(23, 0); ctx.lineTo(10, -5.5); ctx.lineTo(10, 5.5); ctx.closePath(); ctx.fill();
-        } else if (a.spell === 'chainsaw') {
-          // Spinning toothed crimson sawblade!
-          ctx.save();
-          ctx.translate(15, 0);
-          ctx.rotate(sim.time * 32);
-          ctx.fillStyle = '#F43F5E';
-          ctx.strokeStyle = '#FEF08A';
-          ctx.lineWidth = 1.4;
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.lineWidth = 1.5;
           ctx.beginPath();
-          for (let t = 0; t < 8; t++) {
-            const ang = (t * Math.PI) / 4;
-            const rOuter = 11;
-            const rInner = 6.5;
+          ctx.moveTo(-12, 4 - j * 0.5); ctx.lineTo(0, -5 + j); ctx.lineTo(11, 5 - j); ctx.lineTo(24, 0);
+          ctx.stroke();
+          ctx.fillStyle = '#FEF08A';
+          ctx.beginPath(); ctx.moveTo(26, 0); ctx.lineTo(11, -5.5); ctx.lineTo(14, 0); ctx.lineTo(11, 5.5); ctx.closePath(); ctx.fill();
+        } else if (a.spell === 'chainsaw') {
+          // 12-tooth metallic circular sawblade with heated crimson rim & hub bolt!
+          ctx.save();
+          ctx.translate(16, 0);
+          ctx.rotate(sim.time * 38);
+          const sGrad = ctx.createRadialGradient(-2, -2, 1, 0, 0, 12);
+          sGrad.addColorStop(0, '#F8FAFC');
+          sGrad.addColorStop(0.55, '#94A3B8');
+          sGrad.addColorStop(1, '#475569');
+          ctx.fillStyle = sGrad;
+          ctx.strokeStyle = '#F43F5E';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          for (let t = 0; t < 12; t++) {
+            const ang = (t * Math.PI) / 6;
+            const rOuter = 12.5;
+            const rInner = 7.8;
             if (t === 0) ctx.moveTo(Math.cos(ang) * rOuter, Math.sin(ang) * rOuter);
             else ctx.lineTo(Math.cos(ang) * rOuter, Math.sin(ang) * rOuter);
-            ctx.lineTo(Math.cos(ang + 0.35) * rInner, Math.sin(ang + 0.35) * rInner);
+            ctx.lineTo(Math.cos(ang + 0.28) * rInner, Math.sin(ang + 0.28) * rInner);
           }
           ctx.closePath();
           ctx.fill(); ctx.stroke();
+          // Spinning center hub bolt
+          ctx.fillStyle = '#F43F5E';
+          ctx.beginPath(); ctx.arc(0, 0, 3.4, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#FEF08A';
+          ctx.beginPath(); ctx.arc(0, 0, 1.3, 0, Math.PI * 2); ctx.fill();
           ctx.restore();
         } else if (a.spell === 'hook') {
-          // Detailed barbed grappling harpoon head + glowing rune collar + anchor flukes!
+          // Detailed barbed grappling harpoon head + rune-pulsing collar + glint steel flukes!
+          const pulse = 0.75 + Math.sin(sim.time * 14) * 0.25;
           ctx.strokeStyle = '#C4B5FD';
           ctx.lineWidth = 2.8;
           ctx.beginPath();
-          // Chain-ring tail
           ctx.ellipse(-18, 0, 4, 2.8, 0, 0, Math.PI * 2);
           ctx.stroke();
-          // Glowing violet collar
-          ctx.fillStyle = '#7C3AED';
+          ctx.fillStyle = `rgba(124,58,237,${pulse})`;
           ctx.beginPath();
-          ctx.roundRect(7, -4.5, 6, 9, 2);
+          ctx.roundRect(7, -4.8, 6.5, 9.6, 2);
           ctx.fill();
-          // Dual sweeping steel anchor flukes with barbs
-          ctx.fillStyle = '#EDE9FE';
+          const hGrad = ctx.createLinearGradient(8, -12, 27, 12);
+          hGrad.addColorStop(0, '#FFFFFF');
+          hGrad.addColorStop(0.5, '#EDE9FE');
+          hGrad.addColorStop(1, '#7C3AED');
+          ctx.fillStyle = hGrad;
           ctx.strokeStyle = '#A78BFA';
           ctx.lineWidth = 1.8;
           ctx.beginPath();
@@ -3223,8 +3360,9 @@ export default function StickmanArcherGame() {
           ctx.fill();
           ctx.stroke();
         } else {
-          ctx.fillStyle = col;
-          ctx.beginPath(); ctx.moveTo(22, 0); ctx.lineTo(10, -5.5); ctx.lineTo(10, 5.5); ctx.closePath(); ctx.fill();
+          // Sharp metallic steel broadhead
+          ctx.fillStyle = '#F4ECE4';
+          ctx.beginPath(); ctx.moveTo(23, 0); ctx.lineTo(10, -5.5); ctx.lineTo(13, 0); ctx.lineTo(10, 5.5); ctx.closePath(); ctx.fill();
         }
         ctx.shadowBlur = 0;
 
