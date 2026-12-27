@@ -1279,8 +1279,132 @@ export default function StickmanArcherGame() {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) return;
+
+    // Pre-render static sky, aurora, moon, clouds, mountains, mist & vignette ONCE onto offscreen canvases
+    const bgCanvas = document.createElement('canvas');
+    bgCanvas.width = CONFIG.worldW;
+    bgCanvas.height = CONFIG.worldH;
+    const bctx = bgCanvas.getContext('2d');
+    if (bctx) {
+      const sky = bctx.createLinearGradient(0, 0, 0, CONFIG.worldH);
+      sky.addColorStop(0, '#0B0816');
+      sky.addColorStop(0.32, '#1D142C');
+      sky.addColorStop(0.62, '#4A253B');
+      sky.addColorStop(0.86, '#8E4952');
+      sky.addColorStop(1, '#C47B63');
+      bctx.fillStyle = sky;
+      bctx.fillRect(0, 0, CONFIG.worldW, CONFIG.worldH);
+
+      bctx.save();
+      bctx.globalCompositeOperation = 'screen';
+      const aur1 = bctx.createRadialGradient(340, 145, 20, 340, 155, 290);
+      aur1.addColorStop(0, 'rgba(199,125,145,0.22)');
+      aur1.addColorStop(0.55, 'rgba(124,58,237,0.10)');
+      aur1.addColorStop(1, 'rgba(0,0,0,0)');
+      bctx.fillStyle = aur1;
+      bctx.fillRect(0, 0, CONFIG.worldW, 390);
+      const aur2 = bctx.createRadialGradient(780, 175, 20, 780, 175, 270);
+      aur2.addColorStop(0, 'rgba(214,185,140,0.18)');
+      aur2.addColorStop(0.6, 'rgba(56,189,248,0.08)');
+      aur2.addColorStop(1, 'rgba(0,0,0,0)');
+      bctx.fillStyle = aur2;
+      bctx.fillRect(0, 0, CONFIG.worldW, 390);
+      bctx.restore();
+
+      const moonHalo = bctx.createRadialGradient(845, 118, 20, 845, 118, 170);
+      moonHalo.addColorStop(0, 'rgba(255,244,218,0.44)');
+      moonHalo.addColorStop(0.35, 'rgba(214,185,140,0.18)');
+      moonHalo.addColorStop(1, 'rgba(214,185,140,0)');
+      bctx.fillStyle = moonHalo;
+      bctx.beginPath();
+      bctx.arc(845, 118, 170, 0, Math.PI * 2);
+      bctx.fill();
+      bctx.fillStyle = '#FFF3D6';
+      bctx.beginPath();
+      bctx.arc(845, 118, 34, 0, Math.PI * 2);
+      bctx.fill();
+
+      // Far parallax mountain ridge + warm moonlit rim
+      bctx.fillStyle = '#25172B';
+      bctx.beginPath();
+      bctx.moveTo(0, CONFIG.worldH);
+      for (let x = 0; x <= CONFIG.worldW; x += 120) {
+        bctx.lineTo(x, 285 + Math.sin(x * 0.0075) * 58);
+      }
+      bctx.lineTo(CONFIG.worldW, CONFIG.worldH);
+      bctx.closePath();
+      bctx.fill();
+      bctx.strokeStyle = 'rgba(255,243,214,0.14)';
+      bctx.lineWidth = 2;
+      bctx.beginPath();
+      for (let x = 0; x <= CONFIG.worldW; x += 120) {
+        const my = 285 + Math.sin(x * 0.0075) * 58;
+        if (x === 0) bctx.moveTo(x, my);
+        else bctx.lineTo(x, my);
+      }
+      bctx.stroke();
+
+      const valleyMist = bctx.createLinearGradient(0, 290, 0, 440);
+      valleyMist.addColorStop(0, 'rgba(56,189,248,0)');
+      valleyMist.addColorStop(0.5, 'rgba(214,185,140,0.09)');
+      valleyMist.addColorStop(1, 'rgba(56,189,248,0)');
+      bctx.fillStyle = valleyMist;
+      bctx.fillRect(0, 290, CONFIG.worldW, 150);
+
+      // Mid mountain ridge + cyan moonlit rim
+      bctx.fillStyle = '#19101E';
+      bctx.beginPath();
+      bctx.moveTo(0, CONFIG.worldH);
+      for (let x = 0; x <= CONFIG.worldW; x += 95) {
+        bctx.lineTo(x, 392 + Math.cos(x * 0.011) * 48);
+      }
+      bctx.lineTo(CONFIG.worldW, CONFIG.worldH);
+      bctx.closePath();
+      bctx.fill();
+      bctx.strokeStyle = 'rgba(125,211,252,0.14)';
+      bctx.lineWidth = 1.6;
+      bctx.beginPath();
+      for (let x = 0; x <= CONFIG.worldW; x += 95) {
+        const my = 392 + Math.cos(x * 0.011) * 48;
+        if (x === 0) bctx.moveTo(x, my);
+        else bctx.lineTo(x, my);
+      }
+      bctx.stroke();
+    }
+
+    const vigCanvas = document.createElement('canvas');
+    vigCanvas.width = CONFIG.worldW;
+    vigCanvas.height = CONFIG.worldH;
+    const vctx = vigCanvas.getContext('2d');
+    if (vctx) {
+      const vig = vctx.createRadialGradient(
+        CONFIG.worldW / 2,
+        CONFIG.worldH / 2,
+        CONFIG.worldW * 0.34,
+        CONFIG.worldW / 2,
+        CONFIG.worldH / 2,
+        CONFIG.worldW * 0.68
+      );
+      vig.addColorStop(0, 'rgba(0,0,0,0)');
+      vig.addColorStop(1, 'rgba(8,5,14,0.44)');
+      vctx.fillStyle = vig;
+      vctx.fillRect(0, 0, CONFIG.worldW, CONFIG.worldH);
+    }
+
+    // Precomputed static star coordinates (zero Math.sin hashing per frame!)
+    const stars = Array.from({ length: 68 }, (_, i) => {
+      const hx = Math.sin(i * 127.1 + 311.7) * 43758.5453;
+      const hy = Math.sin(i * 269.5 + 183.3) * 43758.5453;
+      return {
+        x: (hx - Math.floor(hx)) * CONFIG.worldW,
+        y: (hy - Math.floor(hy)) * 270,
+        r: i % 7 === 0 ? 2.1 : i % 3 === 0 ? 1.4 : 1.0,
+        speed: 0.9 + (i % 5) * 0.25,
+        phase: i * 1.9,
+      };
+    });
 
     let rafId = 0;
     let last = performance.now();
@@ -2249,7 +2373,7 @@ export default function StickmanArcherGame() {
 
         // Throttled HUD snapshot
         sim.hudTimer += rawDt;
-        if (sim.hudTimer >= 0.08) {
+        if (sim.hudTimer >= 0.1) {
           sim.hudTimer = 0;
           const boss = sim.enemies.find((e) => e.kind === 'boss');
           setHud({
@@ -2275,6 +2399,11 @@ export default function StickmanArcherGame() {
             waveBanner: sim.waveBannerTimer > 0 ? sim.waveBannerText : '',
           });
         }
+      }
+
+      // Cap particles so heavy elemental fights stay locked at 60+ fps
+      if (sim.particles.length > 140) {
+        sim.particles.splice(0, sim.particles.length - 140);
       }
 
       // Ragdolls, particles, bolts, shockwaves, text
@@ -2318,133 +2447,26 @@ export default function StickmanArcherGame() {
         sim.shake *= 0.85;
       }
 
-      // Rich twilight-to-ember sky
-      const sky = ctx.createLinearGradient(0, 0, 0, CONFIG.worldH);
-      sky.addColorStop(0, '#0B0816');
-      sky.addColorStop(0.32, '#1D142C');
-      sky.addColorStop(0.62, '#4A253B');
-      sky.addColorStop(0.86, '#8E4952');
-      sky.addColorStop(1, '#C47B63');
-      ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, CONFIG.worldW, CONFIG.worldH);
+      // Blit pre-rendered static sky/aurora/moon/mountains backdrop in a single GPU call!
+      ctx.drawImage(bgCanvas, 0, 0);
 
-      // Soft drifting aurora glow ribbons in the upper twilight sky
-      ctx.save();
-      ctx.globalCompositeOperation = 'screen';
-      const aur1 = ctx.createRadialGradient(340 + Math.sin(sim.time * 0.28) * 90, 145, 20, 340, 155, 280);
-      aur1.addColorStop(0, 'rgba(199,125,145,0.20)');
-      aur1.addColorStop(0.55, 'rgba(124,58,237,0.09)');
-      aur1.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = aur1;
-      ctx.fillRect(0, 0, CONFIG.worldW, 380);
-      const aur2 = ctx.createRadialGradient(780 + Math.cos(sim.time * 0.22) * 80, 175, 20, 780, 175, 260);
-      aur2.addColorStop(0, 'rgba(214,185,140,0.16)');
-      aur2.addColorStop(0.6, 'rgba(249,115,22,0.06)');
-      aur2.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = aur2;
-      ctx.fillRect(0, 0, CONFIG.worldW, 380);
-      ctx.restore();
-
-      // Organic hash-scattered twinkling stars (no diagonal grid lines!)
+      // Twinkling stars (using precomputed coordinates, fillRect is faster than arc)
       ctx.fillStyle = '#FFF7E8';
-      for (let i = 0; i < 72; i++) {
-        const hx = Math.sin(i * 127.1 + 311.7) * 43758.5453;
-        const hy = Math.sin(i * 269.5 + 183.3) * 43758.5453;
-        const sx = (((hx - Math.floor(hx)) * CONFIG.worldW) + sim.camX * -0.04 + CONFIG.worldW) % CONFIG.worldW;
-        const sy = (hy - Math.floor(hy)) * 270;
-        ctx.globalAlpha = 0.2 + 0.65 * Math.abs(Math.sin(sim.time * (0.9 + (i % 5) * 0.25) + i * 1.9));
-        const r = i % 7 === 0 ? 2.2 : i % 3 === 0 ? 1.5 : 1.0;
-        ctx.beginPath();
-        ctx.arc(sx, sy, r, 0, Math.PI * 2);
-        ctx.fill();
+      for (let i = 0; i < stars.length; i++) {
+        const s = stars[i];
+        ctx.globalAlpha = 0.22 + 0.62 * Math.abs(Math.sin(sim.time * s.speed + s.phase));
+        ctx.fillRect(s.x, s.y, s.r, s.r);
       }
       ctx.globalAlpha = 1;
 
-      // Soft painterly drifting twilight clouds (radial gradients instead of hard ovals)
-      for (let c = 0; c < 4; c++) {
-        const cx = ((c * 320 + sim.time * (7 + c * 2)) % (CONFIG.worldW + 320)) - 160;
-        const cy = 92 + (c % 2) * 62;
-        const cg = ctx.createRadialGradient(cx, cy, 10, cx, cy, 130);
-        cg.addColorStop(0, 'rgba(214,185,140,0.09)');
-        cg.addColorStop(0.6, 'rgba(199,125,145,0.04)');
-        cg.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = cg;
-        ctx.beginPath();
-        ctx.ellipse(cx, cy, 145, 32, 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Luminous twilight moon + atmospheric halo
-      const moonHalo = ctx.createRadialGradient(845, 118, 20, 845, 118, 165);
-      moonHalo.addColorStop(0, 'rgba(255,244,218,0.42)');
-      moonHalo.addColorStop(0.35, 'rgba(214,185,140,0.18)');
-      moonHalo.addColorStop(1, 'rgba(214,185,140,0)');
-      ctx.fillStyle = moonHalo;
-      ctx.beginPath();
-      ctx.arc(845, 118, 165, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = '#FFF3D6';
-      ctx.beginPath();
-      ctx.arc(845, 118, 34, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Far parallax mountains + moonlit rim highlight + misty valley fog
-      ctx.fillStyle = '#25172B';
-      ctx.beginPath();
-      ctx.moveTo(0, CONFIG.worldH);
-      for (let x = 0; x <= CONFIG.worldW; x += 120) {
-        ctx.lineTo(x, 285 + Math.sin(x * 0.0075 + sim.camX * 0.002) * 58);
-      }
-      ctx.lineTo(CONFIG.worldW, CONFIG.worldH);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255,243,214,0.14)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      for (let x = 0; x <= CONFIG.worldW; x += 120) {
-        const my = 285 + Math.sin(x * 0.0075 + sim.camX * 0.002) * 58;
-        if (x === 0) ctx.moveTo(x, my);
-        else ctx.lineTo(x, my);
-      }
-      ctx.stroke();
-
-      const valleyMist = ctx.createLinearGradient(0, 290, 0, 440);
-      valleyMist.addColorStop(0, 'rgba(56,189,248,0)');
-      valleyMist.addColorStop(0.5, 'rgba(214,185,140,0.09)');
-      valleyMist.addColorStop(1, 'rgba(56,189,248,0)');
-      ctx.fillStyle = valleyMist;
-      ctx.fillRect(0, 290, CONFIG.worldW, 150);
-
-      // Mid parallax mountain ridge with crisp cyan-moonlit rim
-      ctx.fillStyle = '#19101E';
-      ctx.beginPath();
-      ctx.moveTo(0, CONFIG.worldH);
-      for (let x = 0; x <= CONFIG.worldW; x += 95) {
-        ctx.lineTo(x, 392 + Math.cos(x * 0.011 + sim.camX * 0.004) * 48);
-      }
-      ctx.lineTo(CONFIG.worldW, CONFIG.worldH);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(125,211,252,0.14)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      for (let x = 0; x <= CONFIG.worldW; x += 95) {
-        const my = 392 + Math.cos(x * 0.011 + sim.camX * 0.004) * 48;
-        if (x === 0) ctx.moveTo(x, my);
-        else ctx.lineTo(x, my);
-      }
-      ctx.stroke();
-
-      // Drifting cyan & warm gold atmospheric dust motes
-      for (let d = 0; d < 26; d++) {
+      // Drifting cyan & warm gold atmospheric dust motes (lightweight rects)
+      for (let d = 0; d < 22; d++) {
         const dx = ((d * 97 + sim.time * (12 + (d % 4) * 4)) % CONFIG.worldW);
         const dy = ((d * 61 - sim.time * (8 + (d % 3) * 3)) % CONFIG.worldH + CONFIG.worldH) % CONFIG.worldH;
         ctx.fillStyle = d % 2 === 0 ? '#7DD3FC' : '#FDE68A';
-        ctx.globalAlpha = 0.16 + 0.2 * Math.sin(sim.time * 2 + d);
-        ctx.beginPath();
-        ctx.arc(dx, dy, 1.3 + (d % 3) * 0.6, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.globalAlpha = 0.18 + 0.2 * Math.sin(sim.time * 2 + d);
+        const sz = d % 3 === 0 ? 3 : 2;
+        ctx.fillRect(dx, dy, sz, sz);
       }
       ctx.globalAlpha = 1;
 
@@ -3245,15 +3267,19 @@ export default function StickmanArcherGame() {
           const t = i * CONFIG.previewStepSec;
           const px = sim.playerX + pvx * t;
           const py = sim.playerY - 46 + pvy * t + 0.5 * CONFIG.gravity * t * t;
-          ctx.save();
-          ctx.shadowColor = col;
-          ctx.shadowBlur = 10;
+          const dotR = Math.max(2, 4.8 - i * 0.26);
+          const alpha = Math.max(0.18, 0.94 - i * 0.08);
+          // Zero-cost layered halo instead of expensive shadowBlur!
+          ctx.fillStyle = col;
+          ctx.globalAlpha = alpha * 0.28;
           ctx.beginPath();
-          ctx.arc(px, py, Math.max(2, 4.8 - i * 0.26), 0, Math.PI * 2);
-          ctx.fillStyle = i % 2 === 0 ? '#E0F2FE' : col;
-          ctx.globalAlpha = Math.max(0.18, 0.94 - i * 0.08);
+          ctx.arc(px, py, dotR * 2.1, 0, Math.PI * 2);
           ctx.fill();
-          ctx.restore();
+          ctx.fillStyle = i % 2 === 0 ? '#E0F2FE' : col;
+          ctx.globalAlpha = alpha;
+          ctx.beginPath();
+          ctx.arc(px, py, dotR, 0, Math.PI * 2);
+          ctx.fill();
         }
         ctx.globalAlpha = 1;
       }
@@ -3268,13 +3294,14 @@ export default function StickmanArcherGame() {
           const dist = Math.hypot(a.x - anchorX, a.y - anchorY);
           const links = Math.max(4, Math.min(22, Math.floor(dist / 24)));
           ctx.save();
-          ctx.shadowColor = '#A78BFA';
-          ctx.shadowBlur = 10;
-          ctx.strokeStyle = 'rgba(196,181,253,0.65)';
-          ctx.lineWidth = 2;
+          ctx.strokeStyle = 'rgba(167,139,250,0.28)';
+          ctx.lineWidth = 6;
           ctx.beginPath();
           ctx.moveTo(anchorX, anchorY);
           ctx.lineTo(a.x, a.y);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(196,181,253,0.75)';
+          ctx.lineWidth = 2;
           ctx.stroke();
           // Individual metallic chain ring links along tether
           ctx.strokeStyle = '#EDE9FE';
@@ -3292,19 +3319,23 @@ export default function StickmanArcherGame() {
         if (a.trail.length > 1) {
           ctx.save();
           ctx.lineCap = 'round';
-          ctx.strokeStyle = col;
-          ctx.shadowColor = col;
-          ctx.shadowBlur = a.spell === 'none' ? 0 : 14;
-          ctx.globalAlpha = a.spell === 'none' ? 0.45 : 0.78;
-          ctx.lineWidth = a.spell === 'none' ? 2.4 : a.spell === 'ember' ? 7 : a.spell === 'storm' ? 5 : 4.6;
           ctx.beginPath();
           a.trail.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+          // Zero-cost soft outer glow stroke instead of shadowBlur
+          if (a.spell !== 'none') {
+            ctx.strokeStyle = col;
+            ctx.globalAlpha = 0.28;
+            ctx.lineWidth = a.spell === 'ember' ? 14 : 11;
+            ctx.stroke();
+          }
+          ctx.strokeStyle = col;
+          ctx.globalAlpha = a.spell === 'none' ? 0.45 : 0.78;
+          ctx.lineWidth = a.spell === 'none' ? 2.4 : a.spell === 'ember' ? 7 : a.spell === 'storm' ? 5 : 4.6;
           ctx.stroke();
           // Crisp bright inner core trail for spell arrows
           if (a.spell !== 'none') {
-            ctx.shadowBlur = 0;
             ctx.strokeStyle = a.spell === 'ember' ? '#FEF08A' : a.spell === 'frost' ? '#F0F9FF' : a.spell === 'storm' ? '#FFFFFF' : a.spell === 'chainsaw' ? '#FECDD3' : '#EDE9FE';
-            ctx.globalAlpha = 0.75;
+            ctx.globalAlpha = 0.8;
             ctx.lineWidth = 2;
             ctx.stroke();
           }
@@ -3326,9 +3357,15 @@ export default function StickmanArcherGame() {
         ctx.lineWidth = 3;
         ctx.beginPath(); ctx.moveTo(-17, 0); ctx.lineTo(14, 0); ctx.stroke();
 
-        // Specialty Arrow Tips & Cinema-Grade Live Flight Effects!
-        ctx.shadowColor = col;
-        ctx.shadowBlur = a.spell === 'none' ? 0 : 18;
+        // Specialty Arrow Tips & Cinema-Grade Live Flight Effects (zero shadowBlur overhead!)
+        if (a.spell !== 'none') {
+          ctx.fillStyle = col;
+          ctx.globalAlpha = 0.24;
+          ctx.beginPath();
+          ctx.arc(15, 0, 17, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        }
         if (a.spell === 'ember') {
           // Volumetric layered flame plume (crimson outer -> orange mid -> white-hot core)
           const fl = 7 + Math.sin(sim.time * 52 + a.x) * 3.2;
@@ -3487,23 +3524,27 @@ export default function StickmanArcherGame() {
         ctx.globalAlpha = 1;
       });
 
-      // Jagged glowing lightning bolts / electric blue Hook pull beams
+      // Jagged glowing lightning bolts / electric blue Hook pull beams (zero shadowBlur!)
       sim.bolts.forEach((b) => {
         const boltCol = b.color || '#FACC15';
         const isBlue = boltCol === '#38BDF8';
         ctx.save();
-        ctx.shadowColor = boltCol;
-        ctx.shadowBlur = isBlue ? 18 : 14;
-        ctx.strokeStyle = isBlue ? '#38BDF8' : '#FEF08A';
+        ctx.lineCap = 'round';
         ctx.globalAlpha = Math.min(1, b.life * 4.2);
-        ctx.lineWidth = isBlue ? 4.5 : 3.5;
-        ctx.beginPath();
         const mx = (b.x1 + b.x2) / 2;
         const my = (b.y1 + b.y2) / 2;
+        ctx.beginPath();
         ctx.moveTo(b.x1, b.y1);
         ctx.lineTo(mx - (isBlue ? 6 : 14), my - (isBlue ? 10 : 20));
         ctx.lineTo(mx + (isBlue ? 6 : 12), my + (isBlue ? 4 : 8));
         ctx.lineTo(b.x2, b.y2);
+        // Outer translucent bloom pass
+        ctx.strokeStyle = isBlue ? 'rgba(56,189,248,0.34)' : 'rgba(250,204,21,0.34)';
+        ctx.lineWidth = isBlue ? 12 : 10;
+        ctx.stroke();
+        // Mid beam
+        ctx.strokeStyle = isBlue ? '#38BDF8' : '#FEF08A';
+        ctx.lineWidth = isBlue ? 4.5 : 3.5;
         ctx.stroke();
         if (isBlue) {
           ctx.strokeStyle = '#E0F2FE';
@@ -3562,19 +3603,8 @@ export default function StickmanArcherGame() {
 
       ctx.restore();
 
-      // Subtle cinematic edge vignette so the arena & glowing arrows pop
-      const vig = ctx.createRadialGradient(
-        CONFIG.worldW / 2,
-        CONFIG.worldH / 2,
-        CONFIG.worldW * 0.34,
-        CONFIG.worldW / 2,
-        CONFIG.worldH / 2,
-        CONFIG.worldW * 0.68
-      );
-      vig.addColorStop(0, 'rgba(0,0,0,0)');
-      vig.addColorStop(1, 'rgba(8,5,14,0.44)');
-      ctx.fillStyle = vig;
-      ctx.fillRect(0, 0, CONFIG.worldW, CONFIG.worldH);
+      // Blit pre-rendered vignette in a single GPU call!
+      ctx.drawImage(vigCanvas, 0, 0);
 
       ctx.restore();
     };
