@@ -127,11 +127,11 @@ const CONFIG = {
       name: 'Hook',
       short: 'HOOK',
       desc: 'Yanks off ledge!',
-      cooldown: 7.5,
-      dmgMult: 0.9,
-      weight: 1.24,
-      staminaCost: 26,
-      pullVx: -380,
+      cooldown: 6.0,
+      dmgMult: 1.08,
+      weight: 1.12,
+      staminaCost: 24,
+      pullVx: -560,
       color: '#A78BFA',
     },
   },
@@ -917,16 +917,16 @@ export default function StickmanArcherGame() {
     sim.playerMaxHp = st.maxHp;
     sim.playerStamina = st.maxStamina;
     sim.playerMaxStamina = st.maxStamina;
-    sim.playerX = role === 'host' ? CONFIG.playerX : CONFIG.worldW - CONFIG.playerX;
+    sim.playerX = CONFIG.playerX;
     sim.playerY = CONFIG.playerPlatY;
-    sim.targetAngle = role === 'host' ? -0.38 : Math.PI + 0.38;
+    sim.targetAngle = -0.38;
     sim.playerAngle = sim.targetAngle;
     sim.remotePlayer = {
       hasState: false,
-      x: role === 'host' ? CONFIG.worldW - CONFIG.playerX : CONFIG.playerX,
+      x: CONFIG.worldW - CONFIG.playerX,
       y: CONFIG.playerPlatY,
       vx: 0,
-      angle: role === 'host' ? Math.PI + 0.38 : -0.38,
+      angle: Math.PI + 0.38,
       hp: CONFIG.playerBaseHp,
       maxHp: CONFIG.playerBaseHp,
       stamina: CONFIG.playerBaseStamina,
@@ -942,7 +942,7 @@ export default function StickmanArcherGame() {
       rig: createRig(),
       stuckArrows: [],
     };
-    // Immediately push OUR real upgraded stats to Firebase so opponent never sees placeholder HP!
+    // Immediately push OUR real upgraded stats (in our local left-side frame — peer mirrors on receive!)
     netRef.current?.sendImmediateState({
       type: 'state',
       x: sim.playerX,
@@ -962,7 +962,7 @@ export default function StickmanArcherGame() {
       { x: CONFIG.playerX - CONFIG.playerPlatW / 2, y: CONFIG.playerPlatY, w: CONFIG.playerPlatW, isPlayerTower: true },
       { x: CONFIG.worldW - CONFIG.playerX - CONFIG.playerPlatW / 2, y: CONFIG.playerPlatY, w: CONFIG.playerPlatW, isPlayerTower: true },
     ];
-    sim.waveBannerText = role === 'host' ? 'ONLINE DUEL · YAJAT (LEFT)' : 'ONLINE DUEL · NUSH (RIGHT)';
+    sim.waveBannerText = role === 'host' ? 'ONLINE DUEL · YAJAT vs NUSH' : 'ONLINE DUEL · NUSH vs YAJAT';
     sim.waveBannerTimer = 2.4;
     setLastDeathSummary(null);
     setScreen('playing');
@@ -983,11 +983,12 @@ export default function StickmanArcherGame() {
       (pkt: DuelPacket) => {
         const sim = simRef.current;
         if (pkt.type === 'state') {
+          // Mirror opponent's local left-side frame so they always stand on our RIGHT tower!
           sim.remotePlayer.hasState = true;
-          sim.remotePlayer.x = pkt.x;
+          sim.remotePlayer.x = CONFIG.worldW - pkt.x;
           sim.remotePlayer.y = pkt.y;
-          sim.remotePlayer.vx = pkt.vx;
-          sim.remotePlayer.angle = pkt.angle;
+          sim.remotePlayer.vx = -pkt.vx;
+          sim.remotePlayer.angle = Math.PI - pkt.angle;
           sim.remotePlayer.hp = pkt.hp;
           sim.remotePlayer.maxHp = Math.max(1, pkt.maxHp);
           sim.remotePlayer.stamina = pkt.stamina;
@@ -1000,10 +1001,11 @@ export default function StickmanArcherGame() {
           sim.remotePlayer.burning = Boolean(pkt.burning);
           sim.remotePlayer.slowed = Boolean(pkt.slowed);
         } else if (pkt.type === 'fire') {
+          // Mirror opponent's arrow so it launches from the RIGHT tower flying LEFT toward us!
           sim.arrows.push({
-            x: pkt.x,
+            x: CONFIG.worldW - pkt.x,
             y: pkt.y,
-            vx: pkt.vx,
+            vx: -pkt.vx,
             vy: pkt.vy,
             owner: 'enemy',
             spell: (pkt.spell || 'none') as SpellId,
@@ -1012,13 +1014,14 @@ export default function StickmanArcherGame() {
             trail: [],
           });
         } else if (pkt.type === 'hit') {
-          // Authoritative PvP hit received on defender — apply real damage reduced by MY OWN armor!
+          // Authoritative PvP hit received on defender — mirror knockback & apply armor reduction!
           const stNow = getStats(saveRef.current);
           const reduced = Math.max(4, Math.round(pkt.dmg - stNow.armor * 0.75));
           sim.playerHp = Math.max(0, sim.playerHp - reduced);
           sim.playerHitFlash = 0.22;
           sim.shake = pkt.isHead ? CONFIG.headshotShake : 7;
-          const kbDir = pkt.spell === 'hook' ? (sim.netRole === 'host' ? 1 : -1) : pkt.knockDir;
+          // Mirror: opponent shoots right (+1) which hits us going left (-1); hook pulls us right (+1) toward them!
+          const kbDir = pkt.spell === 'hook' ? 1 : -pkt.knockDir;
           sim.playerVx += kbDir * pkt.knockForce * CONFIG.playerKnockbackScale;
           impulseRig(sim.playerRig, pkt.isHead ? 'head' : (pkt.oy ?? -40) > -22 ? 'legs' : 'body', kbDir, pkt.isHead ? 1.3 : 1);
 
@@ -1041,16 +1044,23 @@ export default function StickmanArcherGame() {
             sim.texts.push({ x: sim.playerX, y: sim.playerY - 108, text: 'SHRED! 🪚', color: '#F43F5E', life: 0, maxLife: 1.0 });
           } else if (pkt.spell === 'hook') {
             sim.dragging = false;
-            sim.texts.push({ x: sim.playerX, y: sim.playerY - 108, text: 'YANKED! 🪝', color: '#A78BFA', life: 0, maxLife: 1.0 });
+            // Big dramatic yank toward the attacker + upward pop off ledge!
+            sim.playerVx = Math.max(sim.playerVx, 460);
+            if (!sim.playerFalling) {
+              sim.playerVy = -195;
+              sim.playerGrounded = false;
+            }
+            sim.bolts.push({ x1: sim.remotePlayer.x, y1: sim.remotePlayer.y - 46, x2: sim.playerX, y2: sim.playerY - 40, life: 0.34 });
+            sim.texts.push({ x: sim.playerX, y: sim.playerY - 108, text: 'YANKED! 🪝', color: '#C4B5FD', life: 0, maxLife: 1.0 });
           }
           const spellCol =
             pkt.spell && pkt.spell !== 'none' && pkt.spell in CONFIG.spells
               ? CONFIG.spells[pkt.spell as Exclude<SpellId, 'none'>].color
               : '#E11D48';
           sim.playerStuck.push({
-            ox: pkt.ox ?? 0,
+            ox: -(pkt.ox ?? 0),
             oy: pkt.oy ?? -40,
-            angle: pkt.angle ?? 0,
+            angle: Math.PI - (pkt.angle ?? 0),
             color: spellCol,
           });
           if (sim.playerStuck.length > 6) sim.playerStuck.shift();
@@ -1089,13 +1099,14 @@ export default function StickmanArcherGame() {
             setScreen('home');
           }
         } else if (pkt.type === 'pickup' && role === 'guest') {
+          // Mirror shared pickup x & horizontal drift to match Guest's left-side perspective
           sim.pickups.push({
             id: pkt.id,
             kind: pkt.kind,
-            x: pkt.x,
+            x: CONFIG.worldW - pkt.x,
             y: CONFIG.worldH + 45,
             baseY: pkt.targetY,
-            vx: pkt.vx,
+            vx: -pkt.vx,
             phase: 0,
             life: 0,
             maxLife: 0.75 + pkt.holdDuration + 0.9,
@@ -1488,9 +1499,16 @@ export default function StickmanArcherGame() {
           }
         });
       } else if (spell === 'hook') {
-        e.atkCooldown += 1.2;
-        spawnText(e.x, e.y - 96, 'YANKED! 🪝', '#A78BFA');
-        sim.bolts.push({ x1: sim.playerX, y1: sim.playerY - 46, x2: e.x, y2: e.y - 40, life: 0.24 });
+        // Massive grapple yank + upward pop + long stagger so enemies fly right off their ledge!
+        e.atkCooldown += 1.8;
+        if (!e.falling && e.kind !== 'bat') {
+          e.vx = Math.min(e.vx, e.kind === 'boss' ? -240 : -520);
+          e.vy = -140;
+          e.y -= 6;
+        }
+        spawnBurst(e.x, e.y - 40, '#A78BFA', 22, 220, 0.15);
+        spawnText(e.x, e.y - 98, 'YANKED! 🪝', '#C4B5FD', true);
+        sim.bolts.push({ x1: sim.playerX, y1: sim.playerY - 46, x2: e.x, y2: e.y - 40, life: 0.36 });
       } else if (spell === 'chainsaw') {
         e.burnTicks = Math.max(e.burnTicks, 5);
         e.burnTimer = 0.5;
@@ -1614,10 +1632,8 @@ export default function StickmanArcherGame() {
         // Smooth bow angle interpolation
         sim.playerAngle += (sim.targetAngle - sim.playerAngle) * (1 - Math.exp(-22 * rawDt));
 
-        // Player walking, air control, sliding, gravity & forgiving edge recovery!
-        const pPlat = sim.isPvp
-          ? (sim.netRole === 'host' ? sim.platforms[0] : sim.platforms[1])
-          : sim.platforms[0];
+        // Player always stands on the LEFT tower (both 1P AI & 2P Online!)
+        const pPlat = sim.platforms[0];
         if (!sim.playerFalling) {
           const moveInput = (sim.moveRight ? 1 : 0) - (sim.moveLeft ? 1 : 0);
           const walkSpeed = 240;
@@ -2240,6 +2256,23 @@ export default function StickmanArcherGame() {
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, CONFIG.worldW, CONFIG.worldH);
 
+      // Soft drifting aurora glow ribbons in the upper twilight sky
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      const aur1 = ctx.createRadialGradient(340 + Math.sin(sim.time * 0.28) * 90, 145, 20, 340, 155, 280);
+      aur1.addColorStop(0, 'rgba(199,125,145,0.20)');
+      aur1.addColorStop(0.55, 'rgba(124,58,237,0.09)');
+      aur1.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = aur1;
+      ctx.fillRect(0, 0, CONFIG.worldW, 380);
+      const aur2 = ctx.createRadialGradient(780 + Math.cos(sim.time * 0.22) * 80, 175, 20, 780, 175, 260);
+      aur2.addColorStop(0, 'rgba(214,185,140,0.16)');
+      aur2.addColorStop(0.6, 'rgba(249,115,22,0.06)');
+      aur2.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = aur2;
+      ctx.fillRect(0, 0, CONFIG.worldW, 380);
+      ctx.restore();
+
       // Twinkling stars
       ctx.fillStyle = '#FFF7E8';
       for (let i = 0; i < 64; i++) {
@@ -2322,32 +2355,109 @@ export default function StickmanArcherGame() {
       ctx.save();
       ctx.translate(-sim.camX, 0);
 
-      // Platforms — Ragdoll Archers stone castle tower + 3-block segmented enemy ledges!
+      // Platforms — Detailed stone castle towers (torches, banners, arched windows) + 3-block enemy ledges!
       sim.platforms.forEach((p) => {
         if (p.isPlayerTower) {
-          // Tall slate-grey castle tower with battlement edges
-          ctx.fillStyle = '#52525B';
-          ctx.fillRect(p.x, p.y, p.w, CONFIG.worldH - p.y + 40);
-          ctx.fillStyle = '#71717A';
-          ctx.fillRect(p.x, p.y, p.w, 8);
-          ctx.fillRect(p.x, p.y - 12, 24, 12);
-          ctx.fillRect(p.x + p.w - 24, p.y - 12, 24, 12);
+          const isRemoteTower = sim.isPvp && p.x > CONFIG.worldW / 2;
+          const bannerColor = isRemoteTower ? '#9F1239' : '#3730A3';
+          const bannerTrim = isRemoteTower ? '#FDA4AF' : '#D6B98C';
 
-          // Masonry seam lines
-          ctx.strokeStyle = 'rgba(0,0,0,0.22)';
-          ctx.lineWidth = 2;
+          // Tower body with directional bevel gradient
+          const towerGrad = ctx.createLinearGradient(p.x, p.y, p.x + p.w, p.y);
+          towerGrad.addColorStop(0, '#3F3F46');
+          towerGrad.addColorStop(0.2, '#52525B');
+          towerGrad.addColorStop(0.85, '#4B4B55');
+          towerGrad.addColorStop(1, '#2E2E36');
+          ctx.fillStyle = towerGrad;
+          ctx.fillRect(p.x, p.y, p.w, CONFIG.worldH - p.y + 40);
+
+          // Top ledge slab + highlight edge
+          ctx.fillStyle = '#71717A';
+          ctx.fillRect(p.x - 4, p.y, p.w + 8, 9);
+          ctx.fillStyle = '#A1A1AA';
+          ctx.fillRect(p.x - 4, p.y, p.w + 8, 2.5);
+          // Battlement crenellations
+          ctx.fillStyle = '#52525B';
+          ctx.fillRect(p.x - 2, p.y - 13, 24, 13);
+          ctx.fillRect(p.x + p.w - 22, p.y - 13, 24, 13);
+          ctx.fillStyle = '#A1A1AA';
+          ctx.fillRect(p.x - 2, p.y - 13, 24, 2.5);
+          ctx.fillRect(p.x + p.w - 22, p.y - 13, 24, 2.5);
+
+          // Brick masonry seams
+          ctx.strokeStyle = 'rgba(0,0,0,0.24)';
+          ctx.lineWidth = 1.6;
           ctx.beginPath();
-          ctx.moveTo(p.x, p.y + 48); ctx.lineTo(p.x + p.w, p.y + 48);
-          ctx.moveTo(p.x, p.y + 96); ctx.lineTo(p.x + p.w, p.y + 96);
-          ctx.moveTo(p.x + p.w / 2, p.y + 8); ctx.lineTo(p.x + p.w / 2, p.y + 48);
+          for (let row = 0; row < 4; row++) {
+            const ry = p.y + 42 + row * 38;
+            ctx.moveTo(p.x, ry);
+            ctx.lineTo(p.x + p.w, ry);
+            const offset = row % 2 === 0 ? 36 : 68;
+            ctx.moveTo(p.x + offset, ry - 38);
+            ctx.lineTo(p.x + offset, ry);
+            ctx.moveTo(p.x + p.w - offset, ry - 38);
+            ctx.lineTo(p.x + p.w - offset, ry);
+          }
           ctx.stroke();
 
-          // On-tower stacked HP (red) & Stamina (blue) bars matching Ragdoll Archers!
-          // In 2P Online, render each player's OWN stats on their OWN tower.
-          const isRemoteTower =
-            sim.isPvp &&
-            ((sim.netRole === 'host' && p.x > CONFIG.worldW / 2) ||
-              (sim.netRole === 'guest' && p.x < CONFIG.worldW / 2));
+          // Draped team banner flowing subtly on outer side of tower
+          const bX = isRemoteTower ? p.x + p.w - 20 : p.x + 8;
+          const bWave = Math.sin(sim.time * 3.4 + p.x) * 3;
+          ctx.fillStyle = bannerColor;
+          ctx.beginPath();
+          ctx.moveTo(bX, p.y + 92);
+          ctx.lineTo(bX + 14, p.y + 92);
+          ctx.lineTo(bX + 14 + bWave, p.y + 150);
+          ctx.lineTo(bX + 7 + bWave * 0.6, p.y + 140);
+          ctx.lineTo(bX + bWave, p.y + 150);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = bannerTrim;
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+
+          // Warm arched glowing tower window near bottom
+          const wx = p.x + p.w / 2;
+          const wy = p.y + 116;
+          ctx.fillStyle = '#18181B';
+          ctx.beginPath();
+          ctx.arc(wx, wy, 10, Math.PI, 0);
+          ctx.lineTo(wx + 10, wy + 22);
+          ctx.lineTo(wx - 10, wy + 22);
+          ctx.closePath();
+          ctx.fill();
+          const winGlow = ctx.createRadialGradient(wx, wy + 8, 2, wx, wy + 8, 18);
+          winGlow.addColorStop(0, 'rgba(253,224,71,0.55)');
+          winGlow.addColorStop(1, 'rgba(249,115,22,0)');
+          ctx.fillStyle = winGlow;
+          ctx.beginPath();
+          ctx.arc(wx, wy + 8, 18, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Flickering battlement torch sconce
+          const tx = isRemoteTower ? p.x + 12 : p.x + p.w - 12;
+          const ty = p.y - 14;
+          const tf = Math.sin(sim.time * 22 + p.x) * 2;
+          const tg = ctx.createRadialGradient(tx, ty - 6, 2, tx, ty - 6, 36);
+          tg.addColorStop(0, 'rgba(254,240,138,0.65)');
+          tg.addColorStop(0.4, 'rgba(249,115,22,0.28)');
+          tg.addColorStop(1, 'rgba(249,115,22,0)');
+          ctx.fillStyle = tg;
+          ctx.beginPath();
+          ctx.arc(tx, ty - 6, 36, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#27272A';
+          ctx.fillRect(tx - 2, ty - 2, 4, 10);
+          ctx.fillStyle = '#F97316';
+          ctx.beginPath();
+          ctx.ellipse(tx, ty - 7, 4.5, 7 + tf * 0.4, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#FEF08A';
+          ctx.beginPath();
+          ctx.ellipse(tx, ty - 6, 2.2, 4, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // On-tower stacked glossy HP (red) & Stamina (blue) bars matching Ragdoll Archers!
           const towerHp = isRemoteTower ? sim.remotePlayer.hp : sim.playerHp;
           const towerMaxHp = isRemoteTower ? sim.remotePlayer.maxHp : sim.playerMaxHp;
           const towerStam = isRemoteTower ? sim.remotePlayer.stamina : sim.playerStamina;
@@ -2357,33 +2467,45 @@ export default function StickmanArcherGame() {
             : getStats(saveRef.current).armor;
 
           const towerReady = !isRemoteTower || sim.remotePlayer.hasState;
-          const barW = p.w - 44;
-          const barX = p.x + 22;
+          const barW = p.w - 40;
+          const barX = p.x + 20;
           const hpPct = towerReady ? Math.max(0, Math.min(1, towerHp / Math.max(1, towerMaxHp))) : 1;
           const stPct = towerReady ? Math.max(0, Math.min(1, towerStam / Math.max(1, towerMaxStam))) : 1;
 
-          // HP bar
-          ctx.fillStyle = '#3F1D1D';
-          ctx.fillRect(barX, p.y + 24, barW, 14);
+          // HP pill bar with gloss
+          ctx.fillStyle = 'rgba(20,10,14,0.82)';
+          ctx.beginPath();
+          ctx.roundRect(barX, p.y + 22, barW, 16, 6);
+          ctx.fill();
           ctx.fillStyle = towerReady ? '#EF4444' : '#71717A';
-          ctx.fillRect(barX, p.y + 24, barW * hpPct, 14);
+          ctx.beginPath();
+          ctx.roundRect(barX + 1.5, p.y + 23.5, Math.max(0, (barW - 3) * hpPct), 13, 5);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.22)';
+          ctx.fillRect(barX + 4, p.y + 24.5, Math.max(0, (barW - 8) * hpPct), 4);
           ctx.fillStyle = '#FFFFFF';
           ctx.font = 'bold 10px monospace';
           ctx.textAlign = 'center';
-          ctx.fillText(towerReady ? `${Math.round(towerHp)}` : '...', barX + barW / 2, p.y + 34.5);
+          ctx.fillText(towerReady ? `${Math.round(towerHp)}` : '...', barX + barW / 2, p.y + 33.5);
 
-          // Stamina bar
-          ctx.fillStyle = '#1E3A5F';
-          ctx.fillRect(barX, p.y + 44, barW, 14);
+          // Stamina pill bar with gloss
+          ctx.fillStyle = 'rgba(10,18,32,0.82)';
+          ctx.beginPath();
+          ctx.roundRect(barX, p.y + 43, barW, 16, 6);
+          ctx.fill();
           ctx.fillStyle = towerReady ? '#3B82F6' : '#52525B';
-          ctx.fillRect(barX, p.y + 44, barW * stPct, 14);
+          ctx.beginPath();
+          ctx.roundRect(barX + 1.5, p.y + 44.5, Math.max(0, (barW - 3) * stPct), 13, 5);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.22)';
+          ctx.fillRect(barX + 4, p.y + 45.5, Math.max(0, (barW - 8) * stPct), 4);
           ctx.fillStyle = '#FFFFFF';
           ctx.fillText(towerReady ? `${Math.round(towerStam)}` : '...', barX + barW / 2, p.y + 54.5);
 
           // Small armor shield badge below bars
-          ctx.fillStyle = '#E4E4E7';
-          ctx.font = 'bold 10px monospace';
-          ctx.fillText(towerReady ? `🛡 ${towerArmor}` : '🛡 ...', barX + barW / 2, p.y + 74);
+          ctx.fillStyle = '#F4ECE4';
+          ctx.font = 'bold 11px monospace';
+          ctx.fillText(towerReady ? `🛡 ${towerArmor}` : '🛡 ...', barX + barW / 2, p.y + 76);
         } else {
           // Segmented 3-block floating stone ledge (classic Ragdoll Archers style)
           const gap = 3;
@@ -2957,6 +3079,34 @@ export default function StickmanArcherGame() {
       // Flying arrows & distinct per-arrow elemental/mechanical VFX
       sim.arrows.forEach((a) => {
         const col = a.spell === 'none' ? '#D6B98C' : CONFIG.spells[a.spell].color;
+        if (a.spell === 'hook') {
+          // Live chained tether stretching from shooter's bow to the flying harpoon!
+          const anchorX = a.owner === 'player' ? sim.playerX : (sim.isPvp ? sim.remotePlayer.x : a.x + 120);
+          const anchorY = a.owner === 'player' ? sim.playerY - 46 : (sim.isPvp ? sim.remotePlayer.y - 46 : a.y - 30);
+          const dist = Math.hypot(a.x - anchorX, a.y - anchorY);
+          const links = Math.max(4, Math.min(22, Math.floor(dist / 24)));
+          ctx.save();
+          ctx.shadowColor = '#A78BFA';
+          ctx.shadowBlur = 10;
+          ctx.strokeStyle = 'rgba(196,181,253,0.65)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(anchorX, anchorY);
+          ctx.lineTo(a.x, a.y);
+          ctx.stroke();
+          // Individual metallic chain ring links along tether
+          ctx.strokeStyle = '#EDE9FE';
+          ctx.lineWidth = 1.6;
+          for (let l = 1; l < links; l++) {
+            const t = l / links;
+            const lx = anchorX + (a.x - anchorX) * t;
+            const ly = anchorY + (a.y - anchorY) * t + Math.sin(t * Math.PI) * 14;
+            ctx.beginPath();
+            ctx.ellipse(lx, ly, 4.2, 2.6, Math.atan2(a.y - anchorY, a.x - anchorX), 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
         if (a.trail.length > 1) {
           ctx.save();
           ctx.strokeStyle = col;
@@ -3043,13 +3193,34 @@ export default function StickmanArcherGame() {
           ctx.fill(); ctx.stroke();
           ctx.restore();
         } else if (a.spell === 'hook') {
-          // Curved metallic grapple claw
+          // Detailed barbed grappling harpoon head + glowing rune collar + anchor flukes!
           ctx.strokeStyle = '#C4B5FD';
-          ctx.lineWidth = 2.6;
+          ctx.lineWidth = 2.8;
           ctx.beginPath();
-          ctx.moveTo(14, 0); ctx.lineTo(22, 0);
-          ctx.moveTo(18, 0); ctx.quadraticCurveTo(22, -9, 10, -9);
-          ctx.moveTo(18, 0); ctx.quadraticCurveTo(22, 9, 10, 9);
+          // Chain-ring tail
+          ctx.ellipse(-18, 0, 4, 2.8, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          // Glowing violet collar
+          ctx.fillStyle = '#7C3AED';
+          ctx.beginPath();
+          ctx.roundRect(7, -4.5, 6, 9, 2);
+          ctx.fill();
+          // Dual sweeping steel anchor flukes with barbs
+          ctx.fillStyle = '#EDE9FE';
+          ctx.strokeStyle = '#A78BFA';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(27, 0);
+          ctx.lineTo(13, -5);
+          ctx.quadraticCurveTo(19, -13, 6, -12);
+          ctx.lineTo(10, -8);
+          ctx.lineTo(12, -2);
+          ctx.lineTo(12, 2);
+          ctx.lineTo(10, 8);
+          ctx.lineTo(6, 12);
+          ctx.quadraticCurveTo(19, 13, 13, 5);
+          ctx.closePath();
+          ctx.fill();
           ctx.stroke();
         } else {
           ctx.fillStyle = col;
@@ -3160,6 +3331,21 @@ export default function StickmanArcherGame() {
       });
 
       ctx.restore();
+
+      // Subtle cinematic edge vignette so the arena & glowing arrows pop
+      const vig = ctx.createRadialGradient(
+        CONFIG.worldW / 2,
+        CONFIG.worldH / 2,
+        CONFIG.worldW * 0.34,
+        CONFIG.worldW / 2,
+        CONFIG.worldH / 2,
+        CONFIG.worldW * 0.68
+      );
+      vig.addColorStop(0, 'rgba(0,0,0,0)');
+      vig.addColorStop(1, 'rgba(8,5,14,0.44)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, CONFIG.worldW, CONFIG.worldH);
+
       ctx.restore();
     };
 
@@ -3505,7 +3691,7 @@ export default function StickmanArcherGame() {
                       RTDB
                     </span>
                     <span className="text-[11px] font-bold" style={{ color: '#FDE68A' }}>
-                      {netDetail || 'Share this room code with her & duel live!'}
+                      {netDetail || 'Both play from the left side on your own screen!'}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
@@ -3514,14 +3700,14 @@ export default function StickmanArcherGame() {
                       className="px-4 py-1.5 rounded-full font-black cursor-pointer hover:brightness-110 active:scale-95"
                       style={{ background: '#D6B98C', color: '#211713' }}
                     >
-                      Host (Yajat · Left)
+                      Host (Yajat)
                     </button>
                     <button
                       onClick={() => startOnlineDuel('guest')}
                       className="px-4 py-1.5 rounded-full font-black cursor-pointer hover:brightness-110 active:scale-95"
                       style={{ background: '#FB7185', color: '#211713' }}
                     >
-                      Join (Nush · Right)
+                      Join (Nush)
                     </button>
                   </div>
                 </div>
