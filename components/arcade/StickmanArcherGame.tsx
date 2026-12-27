@@ -396,6 +396,7 @@ interface ChainBolt {
   x2: number;
   y2: number;
   life: number;
+  color?: string;
 }
 
 interface Shockwave {
@@ -1054,8 +1055,9 @@ export default function StickmanArcherGame() {
               sim.playerVy = -195;
               sim.playerGrounded = false;
             }
-            sim.bolts.push({ x1: sim.remotePlayer.x, y1: sim.remotePlayer.y - 46, x2: sim.playerX, y2: sim.playerY - 40, life: 0.34 });
-            sim.texts.push({ x: sim.playerX, y: sim.playerY - 108, text: 'YANKED! 🪝', color: '#C4B5FD', life: 0, maxLife: 1.0 });
+            sim.bolts.push({ x1: sim.remotePlayer.x, y1: sim.remotePlayer.y - 46, x2: sim.playerX, y2: sim.playerY - 40, life: 0.36, color: '#38BDF8' });
+            sim.waves.push({ x: sim.playerX, y: sim.playerY - 40, r: 10, maxR: 68, color: '#38BDF8', life: 0.36 });
+            sim.texts.push({ x: sim.playerX, y: sim.playerY - 108, text: 'YANKED! 🪝', color: '#7DD3FC', life: 0, maxLife: 1.0 });
           }
           const spellCol =
             pkt.spell && pkt.spell !== 'none' && pkt.spell in CONFIG.spells
@@ -1510,9 +1512,10 @@ export default function StickmanArcherGame() {
           e.vy = -140;
           e.y -= 6;
         }
-        spawnBurst(e.x, e.y - 40, '#A78BFA', 22, 220, 0.15);
-        spawnText(e.x, e.y - 98, 'YANKED! 🪝', '#C4B5FD', true);
-        sim.bolts.push({ x1: sim.playerX, y1: sim.playerY - 46, x2: e.x, y2: e.y - 40, life: 0.36 });
+        spawnBurst(e.x, e.y - 40, '#38BDF8', 22, 220, 0.15);
+        sim.waves.push({ x: e.x, y: e.y - 40, r: 10, maxR: 72, color: '#38BDF8', life: 0.36 });
+        spawnText(e.x, e.y - 98, 'YANKED! 🪝', '#7DD3FC', true);
+        sim.bolts.push({ x1: sim.playerX, y1: sim.playerY - 46, x2: e.x, y2: e.y - 40, life: 0.38, color: '#38BDF8' });
       } else if (spell === 'chainsaw') {
         e.burnTicks = Math.max(e.burnTicks, 5);
         e.burnTimer = 0.5;
@@ -2063,9 +2066,10 @@ export default function StickmanArcherGame() {
                   spawnBurst(a.x, a.y, '#FEF08A', 10, 240, 0.3);
                   spawnText(rp.x, rp.y - 102, 'SHRED! 🪚', '#F43F5E');
                 } else if (a.spell === 'hook') {
-                  sim.bolts.push({ x1: sim.playerX, y1: sim.playerY - 46, x2: rp.x, y2: rp.y - 40, life: 0.24 });
-                  spawnBurst(a.x, a.y, '#A78BFA', 16, 170, 0.1);
-                  spawnText(rp.x, rp.y - 102, 'HOOKED! 🪝', '#A78BFA');
+                  sim.bolts.push({ x1: sim.playerX, y1: sim.playerY - 46, x2: rp.x, y2: rp.y - 40, life: 0.34, color: '#38BDF8' });
+                  sim.waves.push({ x: rp.x, y: rp.y - 40, r: 10, maxR: 68, color: '#38BDF8', life: 0.34 });
+                  spawnBurst(a.x, a.y, '#38BDF8', 18, 190, 0.1);
+                  spawnText(rp.x, rp.y - 102, 'HOOKED! 🪝', '#7DD3FC');
                 } else {
                   spawnBurst(a.x, a.y, '#D6B98C', 11);
                 }
@@ -2385,7 +2389,7 @@ export default function StickmanArcherGame() {
       ctx.arc(845, 118, 34, 0, Math.PI * 2);
       ctx.fill();
 
-      // Far parallax mountains + misty valley fog
+      // Far parallax mountains + moonlit rim highlight + misty valley fog
       ctx.fillStyle = '#25172B';
       ctx.beginPath();
       ctx.moveTo(0, CONFIG.worldH);
@@ -2395,15 +2399,24 @@ export default function StickmanArcherGame() {
       ctx.lineTo(CONFIG.worldW, CONFIG.worldH);
       ctx.closePath();
       ctx.fill();
+      ctx.strokeStyle = 'rgba(255,243,214,0.14)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let x = 0; x <= CONFIG.worldW; x += 120) {
+        const my = 285 + Math.sin(x * 0.0075 + sim.camX * 0.002) * 58;
+        if (x === 0) ctx.moveTo(x, my);
+        else ctx.lineTo(x, my);
+      }
+      ctx.stroke();
 
       const valleyMist = ctx.createLinearGradient(0, 290, 0, 440);
-      valleyMist.addColorStop(0, 'rgba(214,185,140,0)');
+      valleyMist.addColorStop(0, 'rgba(56,189,248,0)');
       valleyMist.addColorStop(0.5, 'rgba(214,185,140,0.09)');
-      valleyMist.addColorStop(1, 'rgba(214,185,140,0)');
+      valleyMist.addColorStop(1, 'rgba(56,189,248,0)');
       ctx.fillStyle = valleyMist;
       ctx.fillRect(0, 290, CONFIG.worldW, 150);
 
-      // Mid parallax mountain ridge with subtle warm rim highlight
+      // Mid parallax mountain ridge with crisp cyan-moonlit rim
       ctx.fillStyle = '#19101E';
       ctx.beginPath();
       ctx.moveTo(0, CONFIG.worldH);
@@ -2413,15 +2426,24 @@ export default function StickmanArcherGame() {
       ctx.lineTo(CONFIG.worldW, CONFIG.worldH);
       ctx.closePath();
       ctx.fill();
+      ctx.strokeStyle = 'rgba(125,211,252,0.14)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      for (let x = 0; x <= CONFIG.worldW; x += 95) {
+        const my = 392 + Math.cos(x * 0.011 + sim.camX * 0.004) * 48;
+        if (x === 0) ctx.moveTo(x, my);
+        else ctx.lineTo(x, my);
+      }
+      ctx.stroke();
 
-      // Drifting golden ember dust motes
-      ctx.fillStyle = '#FDE68A';
-      for (let d = 0; d < 22; d++) {
+      // Drifting cyan & warm gold atmospheric dust motes
+      for (let d = 0; d < 26; d++) {
         const dx = ((d * 97 + sim.time * (12 + (d % 4) * 4)) % CONFIG.worldW);
         const dy = ((d * 61 - sim.time * (8 + (d % 3) * 3)) % CONFIG.worldH + CONFIG.worldH) % CONFIG.worldH;
-        ctx.globalAlpha = 0.16 + 0.18 * Math.sin(sim.time * 2 + d);
+        ctx.fillStyle = d % 2 === 0 ? '#7DD3FC' : '#FDE68A';
+        ctx.globalAlpha = 0.16 + 0.2 * Math.sin(sim.time * 2 + d);
         ctx.beginPath();
-        ctx.arc(dx, dy, 1.4 + (d % 3) * 0.6, 0, Math.PI * 2);
+        ctx.arc(dx, dy, 1.3 + (d % 3) * 0.6, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.globalAlpha = 1;
@@ -2605,6 +2627,16 @@ export default function StickmanArcherGame() {
         ctx.translate(pk.x, pk.y);
         const wing = Math.sin(sim.time * 12 + pk.phase) * 7;
 
+        // Soft glowing aura halo behind every pickup so it pops clearly!
+        const pkCol = pk.kind === 'apple' ? 'rgba(239,68,68,0.34)' : pk.kind === 'maggi' ? 'rgba(250,204,21,0.36)' : 'rgba(244,63,94,0.38)';
+        const pkHalo = ctx.createRadialGradient(0, 0, 4, 0, 0, 38);
+        pkHalo.addColorStop(0, pkCol);
+        pkHalo.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = pkHalo;
+        ctx.beginPath();
+        ctx.arc(0, 0, 38, 0, Math.PI * 2);
+        ctx.fill();
+
         if (pk.kind === 'apple' || pk.kind === 'maggi') {
           // Cute white wings
           ctx.fillStyle = '#F8FAFC';
@@ -2630,6 +2662,17 @@ export default function StickmanArcherGame() {
           ctx.ellipse(4, -14, 6, 3, -0.5, 0, Math.PI * 2);
           ctx.fill();
         } else if (pk.kind === 'maggi') {
+          // Animated curling steam wisps rising from bowl
+          ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+          ctx.lineWidth = 1.6;
+          for (let s = -1; s <= 1; s++) {
+            const sx = s * 7;
+            const sw = Math.sin(sim.time * 7 + s * 2) * 3;
+            ctx.beginPath();
+            ctx.moveTo(sx, -4);
+            ctx.quadraticCurveTo(sx + sw, -12, sx - sw * 0.6, -20);
+            ctx.stroke();
+          }
           // Steaming golden bowl
           ctx.fillStyle = '#FACC15';
           ctx.beginPath();
@@ -2642,6 +2685,13 @@ export default function StickmanArcherGame() {
           ctx.fillStyle = '#FFF';
           ctx.fillText('2AM', 0, -9);
         } else {
+          // Pulsing warning ring around floating Bomb
+          const pulseR = 20 + Math.sin(sim.time * 10) * 4;
+          ctx.strokeStyle = 'rgba(244,63,94,0.45)';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.arc(0, 2, pulseR, 0, Math.PI * 2);
+          ctx.stroke();
           // Floating dark bomb with sparking fuse!
           ctx.fillStyle = '#18181B';
           ctx.beginPath();
@@ -3169,17 +3219,41 @@ export default function StickmanArcherGame() {
         const speed = (CONFIG.minSpeed + power * (CONFIG.maxSpeed - CONFIG.minSpeed)) * st.speedMult * speedFatigue;
         const pvx = Math.cos(ang) * speed;
         const pvy = Math.sin(ang) * speed;
-        const col = stamRatio < 0.25 ? '#60A5FA' : sim.activeSpell === 'none' ? '#D6B98C' : CONFIG.spells[sim.activeSpell].color;
+        // Electric BLUE pull glow (replaces golden glow when drawing/pulling!)
+        const col = sim.activeSpell === 'none' ? '#38BDF8' : CONFIG.spells[sim.activeSpell].color;
+
+        // Glowing pull energy aura & charge ring around hero's bow hand
+        ctx.save();
+        const pullGlowR = 16 + power * 24;
+        const pGlow = ctx.createRadialGradient(sim.playerX, sim.playerY - 46, 2, sim.playerX, sim.playerY - 46, pullGlowR);
+        pGlow.addColorStop(0, col === '#38BDF8' ? 'rgba(125,211,252,0.52)' : 'rgba(255,255,255,0.28)');
+        pGlow.addColorStop(0.55, col === '#38BDF8' ? 'rgba(56,189,248,0.22)' : 'rgba(56,189,248,0.12)');
+        pGlow.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = pGlow;
+        ctx.beginPath();
+        ctx.arc(sim.playerX, sim.playerY - 46, pullGlowR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = col;
+        ctx.globalAlpha = 0.35 + power * 0.45;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(sim.playerX, sim.playerY - 46, 12 + power * 12, ang - 0.7, ang + 0.7);
+        ctx.stroke();
+        ctx.restore();
 
         for (let i = 1; i <= CONFIG.previewDots; i++) {
           const t = i * CONFIG.previewStepSec;
           const px = sim.playerX + pvx * t;
           const py = sim.playerY - 46 + pvy * t + 0.5 * CONFIG.gravity * t * t;
+          ctx.save();
+          ctx.shadowColor = col;
+          ctx.shadowBlur = 10;
           ctx.beginPath();
-          ctx.arc(px, py, Math.max(2, 4.5 - i * 0.25), 0, Math.PI * 2);
-          ctx.fillStyle = col;
-          ctx.globalAlpha = Math.max(0.15, 0.92 - i * 0.08);
+          ctx.arc(px, py, Math.max(2, 4.8 - i * 0.26), 0, Math.PI * 2);
+          ctx.fillStyle = i % 2 === 0 ? '#E0F2FE' : col;
+          ctx.globalAlpha = Math.max(0.18, 0.94 - i * 0.08);
           ctx.fill();
+          ctx.restore();
         }
         ctx.globalAlpha = 1;
       }
@@ -3413,22 +3487,29 @@ export default function StickmanArcherGame() {
         ctx.globalAlpha = 1;
       });
 
-      // Jagged glowing lightning bolts
+      // Jagged glowing lightning bolts / electric blue Hook pull beams
       sim.bolts.forEach((b) => {
+        const boltCol = b.color || '#FACC15';
+        const isBlue = boltCol === '#38BDF8';
         ctx.save();
-        ctx.shadowColor = '#FACC15';
-        ctx.shadowBlur = 14;
-        ctx.strokeStyle = '#FEF08A';
+        ctx.shadowColor = boltCol;
+        ctx.shadowBlur = isBlue ? 18 : 14;
+        ctx.strokeStyle = isBlue ? '#38BDF8' : '#FEF08A';
         ctx.globalAlpha = Math.min(1, b.life * 4.2);
-        ctx.lineWidth = 3.5;
+        ctx.lineWidth = isBlue ? 4.5 : 3.5;
         ctx.beginPath();
         const mx = (b.x1 + b.x2) / 2;
         const my = (b.y1 + b.y2) / 2;
         ctx.moveTo(b.x1, b.y1);
-        ctx.lineTo(mx - 14, my - 20);
-        ctx.lineTo(mx + 12, my + 8);
+        ctx.lineTo(mx - (isBlue ? 6 : 14), my - (isBlue ? 10 : 20));
+        ctx.lineTo(mx + (isBlue ? 6 : 12), my + (isBlue ? 4 : 8));
         ctx.lineTo(b.x2, b.y2);
         ctx.stroke();
+        if (isBlue) {
+          ctx.strokeStyle = '#E0F2FE';
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+        }
         ctx.restore();
       });
 
