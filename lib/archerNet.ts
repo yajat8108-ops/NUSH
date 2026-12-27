@@ -21,6 +21,7 @@ export type DuelPacket =
       activeSpell?: string;
       burning?: boolean;
       slowed?: boolean;
+      side?: 'left';
     }
   | {
       type: 'fire';
@@ -30,6 +31,7 @@ export type DuelPacket =
       vy: number;
       spell: string;
       dmg: number;
+      side?: 'left';
     }
   | {
       type: 'hit';

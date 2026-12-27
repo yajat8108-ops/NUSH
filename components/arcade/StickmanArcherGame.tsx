@@ -957,6 +957,7 @@ export default function StickmanArcherGame() {
       walkPhase: 0,
       dragging: false,
       pullRatio: 0,
+      side: 'left',
     });
     sim.platforms = [
       { x: CONFIG.playerX - CONFIG.playerPlatW / 2, y: CONFIG.playerPlatY, w: CONFIG.playerPlatW, isPlayerTower: true },
@@ -984,11 +985,13 @@ export default function StickmanArcherGame() {
         const sim = simRef.current;
         if (pkt.type === 'state') {
           // Mirror opponent's local left-side frame so they always stand on our RIGHT tower!
+          // Backward-compatible guard: if an older cached client already sent raw right-side x > worldW/2 without `side: 'left'`, keep it as-is.
+          const shouldMirror = pkt.side === 'left' || pkt.x < CONFIG.worldW / 2;
           sim.remotePlayer.hasState = true;
-          sim.remotePlayer.x = CONFIG.worldW - pkt.x;
+          sim.remotePlayer.x = shouldMirror ? CONFIG.worldW - pkt.x : pkt.x;
           sim.remotePlayer.y = pkt.y;
-          sim.remotePlayer.vx = -pkt.vx;
-          sim.remotePlayer.angle = Math.PI - pkt.angle;
+          sim.remotePlayer.vx = shouldMirror ? -pkt.vx : pkt.vx;
+          sim.remotePlayer.angle = shouldMirror ? Math.PI - pkt.angle : pkt.angle;
           sim.remotePlayer.hp = pkt.hp;
           sim.remotePlayer.maxHp = Math.max(1, pkt.maxHp);
           sim.remotePlayer.stamina = pkt.stamina;
@@ -1001,11 +1004,12 @@ export default function StickmanArcherGame() {
           sim.remotePlayer.burning = Boolean(pkt.burning);
           sim.remotePlayer.slowed = Boolean(pkt.slowed);
         } else if (pkt.type === 'fire') {
+          const shouldMirror = pkt.side === 'left' || pkt.x < CONFIG.worldW / 2;
           // Mirror opponent's arrow so it launches from the RIGHT tower flying LEFT toward us!
           sim.arrows.push({
-            x: CONFIG.worldW - pkt.x,
+            x: shouldMirror ? CONFIG.worldW - pkt.x : pkt.x,
             y: pkt.y,
-            vx: -pkt.vx,
+            vx: shouldMirror ? -pkt.vx : pkt.vx,
             vy: pkt.vy,
             owner: 'enemy',
             spell: (pkt.spell || 'none') as SpellId,
@@ -2185,6 +2189,7 @@ export default function StickmanArcherGame() {
               activeSpell: sim.activeSpell,
               burning: sim.playerBurnTicks > 0,
               slowed: sim.playerSlowTimer > 0,
+              side: 'left',
             });
           }
           sim.remotePlayer.hitFlash = Math.max(0, sim.remotePlayer.hitFlash - rawDt);
@@ -2336,26 +2341,32 @@ export default function StickmanArcherGame() {
       ctx.fillRect(0, 0, CONFIG.worldW, 380);
       ctx.restore();
 
-      // Twinkling stars
+      // Organic hash-scattered twinkling stars (no diagonal grid lines!)
       ctx.fillStyle = '#FFF7E8';
-      for (let i = 0; i < 64; i++) {
-        const sx = (i * 173 + sim.camX * -0.05) % CONFIG.worldW;
-        const sy = (i * 79) % 255;
-        ctx.globalAlpha = 0.25 + 0.6 * Math.abs(Math.sin(sim.time * 1.4 + i * 1.3));
-        const r = i % 5 === 0 ? 2.1 : 1.2;
+      for (let i = 0; i < 72; i++) {
+        const hx = Math.sin(i * 127.1 + 311.7) * 43758.5453;
+        const hy = Math.sin(i * 269.5 + 183.3) * 43758.5453;
+        const sx = (((hx - Math.floor(hx)) * CONFIG.worldW) + sim.camX * -0.04 + CONFIG.worldW) % CONFIG.worldW;
+        const sy = (hy - Math.floor(hy)) * 270;
+        ctx.globalAlpha = 0.2 + 0.65 * Math.abs(Math.sin(sim.time * (0.9 + (i % 5) * 0.25) + i * 1.9));
+        const r = i % 7 === 0 ? 2.2 : i % 3 === 0 ? 1.5 : 1.0;
         ctx.beginPath();
         ctx.arc(sx, sy, r, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.globalAlpha = 1;
 
-      // Drifting layered clouds
-      ctx.fillStyle = 'rgba(214,185,140,0.08)';
+      // Soft painterly drifting twilight clouds (radial gradients instead of hard ovals)
       for (let c = 0; c < 4; c++) {
-        const cx = ((c * 340 + sim.time * (9 + c * 2)) % (CONFIG.worldW + 260)) - 130;
-        const cy = 95 + (c % 2) * 58;
+        const cx = ((c * 320 + sim.time * (7 + c * 2)) % (CONFIG.worldW + 320)) - 160;
+        const cy = 92 + (c % 2) * 62;
+        const cg = ctx.createRadialGradient(cx, cy, 10, cx, cy, 130);
+        cg.addColorStop(0, 'rgba(214,185,140,0.09)');
+        cg.addColorStop(0.6, 'rgba(199,125,145,0.04)');
+        cg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = cg;
         ctx.beginPath();
-        ctx.ellipse(cx, cy, 120 + c * 15, 22, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx, cy, 145, 32, 0, 0, Math.PI * 2);
         ctx.fill();
       }
 
@@ -3572,7 +3583,7 @@ export default function StickmanArcherGame() {
       trail: [],
     });
     if (sim.isPvp) {
-      netRef.current?.send({ type: 'fire', ...arrowPkt });
+      netRef.current?.send({ type: 'fire', ...arrowPkt, side: 'left' });
     }
   };
 
@@ -3610,7 +3621,7 @@ export default function StickmanArcherGame() {
               ⚡ {hud.stamina}/{hud.maxStamina}
             </span>
             <span className="px-2.5 py-1 rounded-full" style={{ background: 'var(--bg-main)', color: 'var(--text-main)' }}>
-              W{hud.wave} · {hud.enemiesLeft} left
+              {simRef.current.isPvp ? '⚔️ 2P DUEL' : `W${hud.wave} · ${hud.enemiesLeft} left`}
             </span>
             <span className="px-2.5 py-1 rounded-full" style={{ background: 'var(--bg-main)', color: 'var(--accent-strong)' }}>
               🪙 {save.coins}
