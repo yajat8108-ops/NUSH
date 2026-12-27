@@ -399,6 +399,14 @@ interface ChainBolt {
   color?: string;
 }
 
+interface HookTether {
+  from: 'player' | 'remote';
+  targetKind: 'enemy' | 'player' | 'remote';
+  targetId?: number;
+  life: number;
+  maxLife: number;
+}
+
 interface Shockwave {
   x: number;
   y: number;
@@ -549,6 +557,7 @@ export default function StickmanArcherGame() {
     particles: [] as Particle[],
     texts: [] as FloatingText[],
     bolts: [] as ChainBolt[],
+    tethers: [] as HookTether[],
     waves: [] as Shockwave[],
 
     // Wave pacing (no mid-wave menu popup!)
@@ -867,6 +876,7 @@ export default function StickmanArcherGame() {
     sim.particles = [];
     sim.texts = [];
     sim.bolts = [];
+    sim.tethers = [];
     sim.waves = [];
     sim.waveClearTimer = 0;
     sim.activeSpell = selectedStartSpell;
@@ -902,6 +912,7 @@ export default function StickmanArcherGame() {
     sim.particles = [];
     sim.texts = [];
     sim.bolts = [];
+    sim.tethers = [];
     sim.waves = [];
     sim.playerStuck = [];
     sim.playerBurnTicks = 0;
@@ -1049,13 +1060,13 @@ export default function StickmanArcherGame() {
             sim.texts.push({ x: sim.playerX, y: sim.playerY - 108, text: 'SHRED! 🪚', color: '#F43F5E', life: 0, maxLife: 1.0 });
           } else if (pkt.spell === 'hook') {
             sim.dragging = false;
-            // Big dramatic yank toward the attacker + upward pop off ledge!
-            sim.playerVx = Math.max(sim.playerVx, 460);
+            // Big dramatic yank toward the attacker via the latched hook tether!
+            sim.playerVx = Math.max(sim.playerVx, 490);
             if (!sim.playerFalling) {
               sim.playerVy = -195;
               sim.playerGrounded = false;
             }
-            sim.bolts.push({ x1: sim.remotePlayer.x, y1: sim.remotePlayer.y - 46, x2: sim.playerX, y2: sim.playerY - 40, life: 0.36, color: '#38BDF8' });
+            sim.tethers.push({ from: 'remote', targetKind: 'player', life: 0.65, maxLife: 0.65 });
             sim.waves.push({ x: sim.playerX, y: sim.playerY - 40, r: 10, maxR: 68, color: '#38BDF8', life: 0.36 });
             sim.texts.push({ x: sim.playerX, y: sim.playerY - 108, text: 'YANKED! 🪝', color: '#7DD3FC', life: 0, maxLife: 1.0 });
           }
@@ -1639,7 +1650,8 @@ export default function StickmanArcherGame() {
         spawnBurst(e.x, e.y - 40, '#38BDF8', 22, 220, 0.15);
         sim.waves.push({ x: e.x, y: e.y - 40, r: 10, maxR: 72, color: '#38BDF8', life: 0.36 });
         spawnText(e.x, e.y - 98, 'YANKED! 🪝', '#7DD3FC', true);
-        sim.bolts.push({ x1: sim.playerX, y1: sim.playerY - 46, x2: e.x, y2: e.y - 40, life: 0.38, color: '#38BDF8' });
+        // Latch the exact same chain tether from our bow to the enemy and actively reel them in!
+        sim.tethers.push({ from: 'player', targetKind: 'enemy', targetId: e.id, life: 0.65, maxLife: 0.65 });
       } else if (spell === 'chainsaw') {
         e.burnTicks = Math.max(e.burnTicks, 5);
         e.burnTimer = 0.5;
@@ -2190,7 +2202,7 @@ export default function StickmanArcherGame() {
                   spawnBurst(a.x, a.y, '#FEF08A', 10, 240, 0.3);
                   spawnText(rp.x, rp.y - 102, 'SHRED! 🪚', '#F43F5E');
                 } else if (a.spell === 'hook') {
-                  sim.bolts.push({ x1: sim.playerX, y1: sim.playerY - 46, x2: rp.x, y2: rp.y - 40, life: 0.34, color: '#38BDF8' });
+                  sim.tethers.push({ from: 'player', targetKind: 'remote', life: 0.65, maxLife: 0.65 });
                   sim.waves.push({ x: rp.x, y: rp.y - 40, r: 10, maxR: 68, color: '#38BDF8', life: 0.34 });
                   spawnBurst(a.x, a.y, '#38BDF8', 18, 190, 0.1);
                   spawnText(rp.x, rp.y - 102, 'HOOKED! 🪝', '#7DD3FC');
@@ -2438,6 +2450,20 @@ export default function StickmanArcherGame() {
       for (let i = sim.bolts.length - 1; i >= 0; i--) {
         sim.bolts[i].life -= rawDt;
         if (sim.bolts[i].life <= 0) sim.bolts.splice(i, 1);
+      }
+      // Update active latched hook tethers & physically reel enemies/player along the chain!
+      for (let i = sim.tethers.length - 1; i >= 0; i--) {
+        const th = sim.tethers[i];
+        th.life -= rawDt;
+        if (th.targetKind === 'enemy' && th.targetId !== undefined) {
+          const e = sim.enemies.find((en) => en.id === th.targetId);
+          if (!e || e.hp <= 0) { sim.tethers.splice(i, 1); continue; }
+          const pullAccel = e.kind === 'boss' ? 420 : 980;
+          e.vx -= pullAccel * dt;
+        } else if (th.targetKind === 'player' && !sim.playerFalling) {
+          sim.playerVx += 820 * dt;
+        }
+        if (th.life <= 0) sim.tethers.splice(i, 1);
       }
 
       // ── Render Scene ──────────────────────────────────────────────────────
@@ -3284,6 +3310,64 @@ export default function StickmanArcherGame() {
         ctx.globalAlpha = 1;
       }
 
+      // Helper to render the electric blue chained tether line (slack in flight, taut while reeling!)
+      const drawHookChain = (x1: number, y1: number, x2: number, y2: number, taut: boolean, alpha = 1) => {
+        const dist = Math.hypot(x2 - x1, y2 - y1);
+        const links = Math.max(4, Math.min(24, Math.floor(dist / 22)));
+        const ang = Math.atan2(y2 - y1, x2 - x1);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        // Soft outer electric blue glow
+        ctx.strokeStyle = 'rgba(56,189,248,0.32)';
+        ctx.lineWidth = taut ? 8 : 6;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        if (taut) {
+          ctx.lineTo(x2, y2);
+        } else {
+          ctx.quadraticCurveTo((x1 + x2) / 2, (y1 + y2) / 2 + 22, x2, y2);
+        }
+        ctx.stroke();
+        // Crisp inner cyan cable
+        ctx.strokeStyle = taut ? '#7DD3FC' : 'rgba(125,211,252,0.85)';
+        ctx.lineWidth = taut ? 2.8 : 2;
+        ctx.stroke();
+        // Metallic chain ring links along the tether
+        ctx.strokeStyle = '#E0F2FE';
+        ctx.lineWidth = 1.6;
+        for (let l = 1; l < links; l++) {
+          const t = l / links;
+          const sag = taut ? 0 : Math.sin(t * Math.PI) * 12;
+          const lx = x1 + (x2 - x1) * t;
+          const ly = y1 + (y2 - y1) * t + sag;
+          ctx.beginPath();
+          ctx.ellipse(lx, ly, 4.4, 2.5, ang, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      };
+
+      // Active latched hook tethers reeling targets in!
+      sim.tethers.forEach((th) => {
+        const x1 = th.from === 'player' ? sim.playerX : sim.remotePlayer.x;
+        const y1 = (th.from === 'player' ? sim.playerY : sim.remotePlayer.y) - 46;
+        let x2 = x1;
+        let y2 = y1;
+        if (th.targetKind === 'enemy' && th.targetId !== undefined) {
+          const e = sim.enemies.find((en) => en.id === th.targetId);
+          if (!e) return;
+          x2 = e.x;
+          y2 = e.y - 40;
+        } else if (th.targetKind === 'remote') {
+          x2 = sim.remotePlayer.x;
+          y2 = sim.remotePlayer.y - 40;
+        } else {
+          x2 = sim.playerX;
+          y2 = sim.playerY - 40;
+        }
+        drawHookChain(x1, y1, x2, y2, true, Math.min(1, (th.life / th.maxLife) * 2.2));
+      });
+
       // Flying arrows & distinct per-arrow elemental/mechanical VFX
       sim.arrows.forEach((a) => {
         const col = a.spell === 'none' ? '#D6B98C' : CONFIG.spells[a.spell].color;
@@ -3291,30 +3375,7 @@ export default function StickmanArcherGame() {
           // Live chained tether stretching from shooter's bow to the flying harpoon!
           const anchorX = a.owner === 'player' ? sim.playerX : (sim.isPvp ? sim.remotePlayer.x : a.x + 120);
           const anchorY = a.owner === 'player' ? sim.playerY - 46 : (sim.isPvp ? sim.remotePlayer.y - 46 : a.y - 30);
-          const dist = Math.hypot(a.x - anchorX, a.y - anchorY);
-          const links = Math.max(4, Math.min(22, Math.floor(dist / 24)));
-          ctx.save();
-          ctx.strokeStyle = 'rgba(167,139,250,0.28)';
-          ctx.lineWidth = 6;
-          ctx.beginPath();
-          ctx.moveTo(anchorX, anchorY);
-          ctx.lineTo(a.x, a.y);
-          ctx.stroke();
-          ctx.strokeStyle = 'rgba(196,181,253,0.75)';
-          ctx.lineWidth = 2;
-          ctx.stroke();
-          // Individual metallic chain ring links along tether
-          ctx.strokeStyle = '#EDE9FE';
-          ctx.lineWidth = 1.6;
-          for (let l = 1; l < links; l++) {
-            const t = l / links;
-            const lx = anchorX + (a.x - anchorX) * t;
-            const ly = anchorY + (a.y - anchorY) * t + Math.sin(t * Math.PI) * 14;
-            ctx.beginPath();
-            ctx.ellipse(lx, ly, 4.2, 2.6, Math.atan2(a.y - anchorY, a.x - anchorX), 0, Math.PI * 2);
-            ctx.stroke();
-          }
-          ctx.restore();
+          drawHookChain(anchorX, anchorY, a.x, a.y, false, 1);
         }
         if (a.trail.length > 1) {
           ctx.save();
