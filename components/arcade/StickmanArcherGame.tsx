@@ -29,6 +29,8 @@ import { ArcherNetSession, DuelPacket, NetRole, NetStatus } from '@/lib/archerNe
 import {
   ActiveSpellId,
   CONFIG,
+  COSMETICS,
+  CosmeticSlot,
   DEFAULT_SAVE,
   EnemyKind,
   PickupKind,
@@ -38,6 +40,7 @@ import {
   SpellId,
   UpgradeId,
   computeStats,
+  getCosmetic,
   getSpellEffectiveStats,
   getSpellUpgradeCost,
   getUpgradeCost,
@@ -249,7 +252,8 @@ export default function StickmanArcherGame() {
   const [equalStats, setEqualStats] = useState(false);
   const equalStatsRef = useRef(false);
   equalStatsRef.current = equalStats;
-  const [upgradeTab, setUpgradeTab] = useState<'core' | 'mastery'>('core');
+  const [upgradeTab, setUpgradeTab] = useState<'core' | 'mastery' | 'style'>('core');
+  const [styleSlot, setStyleSlot] = useState<CosmeticSlot>('cape');
   const [muted, setMuted] = useState(false);
   const [rematchReady, setRematchReady] = useState(false);
   const toggleMute = useCallback(() => {
@@ -1113,6 +1117,34 @@ export default function StickmanArcherGame() {
         ...cur,
         coins: cur.coins - curCost,
         levels: { ...cur.levels, [id]: curLvl + 1 },
+      };
+    });
+  };
+
+  const buyOrEquipCosmetic = (slot: CosmeticSlot, id: string) => {
+    const item = getCosmetic(slot, id);
+    const cur = saveRef.current;
+    const owned = cur.ownedCosmetics?.includes(id) || item.cost === 0;
+    if (owned) {
+      ArcherAudio.click();
+      updateSave((s) => ({
+        ...s,
+        equipped: { ...s.equipped, [slot]: id },
+      }));
+      return;
+    }
+    if (cur.coins < item.cost) {
+      ArcherAudio.error();
+      return;
+    }
+    ArcherAudio.upgrade();
+    updateSave((s) => {
+      if (s.ownedCosmetics?.includes(id) || s.coins < item.cost) return s;
+      return {
+        ...s,
+        coins: s.coins - item.cost,
+        ownedCosmetics: [...(s.ownedCosmetics || []), id],
+        equipped: { ...s.equipped, [slot]: id },
       };
     });
   };
@@ -2528,15 +2560,17 @@ export default function StickmanArcherGame() {
       sim.platforms.forEach((p) => {
         if (p.isPlayerTower) {
           const isRemoteTower = sim.isPvp && p.x > CONFIG.worldW / 2;
-          const bannerColor = isRemoteTower ? '#9F1239' : '#3730A3';
-          const bannerTrim = isRemoteTower ? '#FDA4AF' : '#D6B98C';
+          const towerCos = isRemoteTower ? null : getCosmetic('tower', saveRef.current.equipped?.tower);
+          const bannerColor = isRemoteTower ? '#9F1239' : towerCos?.secondary || '#3730A3';
+          const bannerTrim = isRemoteTower ? '#FDA4AF' : towerCos?.trim || '#D6B98C';
+          const stoneBase = isRemoteTower ? '#52525B' : towerCos?.color || '#52525B';
 
-          // Tower body with directional bevel gradient
+          // Tower body with directional bevel gradient themed by equipped Tower cosmetic
           const towerGrad = ctx.createLinearGradient(p.x, p.y, p.x + p.w, p.y);
-          towerGrad.addColorStop(0, '#3F3F46');
-          towerGrad.addColorStop(0.2, '#52525B');
-          towerGrad.addColorStop(0.85, '#4B4B55');
-          towerGrad.addColorStop(1, '#2E2E36');
+          towerGrad.addColorStop(0, '#27272A');
+          towerGrad.addColorStop(0.22, stoneBase);
+          towerGrad.addColorStop(0.84, stoneBase);
+          towerGrad.addColorStop(1, '#18181B');
           ctx.fillStyle = towerGrad;
           ctx.fillRect(p.x, p.y, p.w, CONFIG.worldH - p.y + 40);
 
@@ -3013,37 +3047,96 @@ export default function StickmanArcherGame() {
           ctx.stroke();
 
           if (isPlayer) {
+            const isLocal = maxArmorHp !== -1;
+            const outfitCos = isLocal ? getCosmetic('outfit', saveRef.current.equipped?.outfit) : null;
+            const helmCos = isLocal ? getCosmetic('helmet', saveRef.current.equipped?.helmet) : null;
+            const outfitPrimary = outfitCos?.color || '#52525B';
+            const outfitSecondary = outfitCos?.secondary || '#71717A';
+            const outfitTrim = outfitCos?.trim || '#D6B98C';
+            const armorLv = Math.min(5, isLocal ? saveRef.current.levels.armor : armorHp);
+
+            // Always show equipped decorative outfit/clothes tint on the torso!
+            if (isLocal && outfitCos && outfitCos.id !== 'steel') {
+              ctx.fillStyle = outfitPrimary;
+              ctx.beginPath();
+              ctx.roundRect(-8.5, -50, 17, 23, 3.5);
+              ctx.fill();
+              ctx.strokeStyle = outfitTrim;
+              ctx.lineWidth = 1.2;
+              ctx.stroke();
+            }
+
+            // Always show equipped decorative helmet (Crown, Ronin Horns, Archmage Hat) or Classic Plume!
+            if (isLocal && helmCos?.id === 'crown') {
+              ctx.fillStyle = helmCos.color;
+              ctx.beginPath();
+              ctx.moveTo(-9, -66);
+              ctx.lineTo(-9, -76);
+              ctx.lineTo(-4, -71);
+              ctx.lineTo(0, -79);
+              ctx.lineTo(4, -71);
+              ctx.lineTo(9, -76);
+              ctx.lineTo(9, -66);
+              ctx.closePath();
+              ctx.fill();
+              ctx.fillStyle = helmCos.secondary;
+              ctx.beginPath();
+              ctx.arc(0, -70, 2, 0, Math.PI * 2);
+              ctx.fill();
+            } else if (isLocal && helmCos?.id === 'samurai') {
+              ctx.fillStyle = helmCos.color;
+              ctx.beginPath();
+              ctx.roundRect(-10, -71, 20, 9, 3);
+              ctx.fill();
+              ctx.strokeStyle = helmCos.secondary;
+              ctx.lineWidth = 2.4;
+              ctx.beginPath();
+              ctx.moveTo(0, -71); ctx.lineTo(-10, -83);
+              ctx.moveTo(0, -71); ctx.lineTo(10, -83);
+              ctx.stroke();
+            } else if (isLocal && helmCos?.id === 'wizard') {
+              ctx.fillStyle = helmCos.color;
+              ctx.beginPath();
+              ctx.moveTo(-15, -66);
+              ctx.lineTo(15, -66);
+              ctx.lineTo(2, -91);
+              ctx.closePath();
+              ctx.fill();
+              ctx.fillStyle = helmCos.secondary;
+              ctx.fillRect(-15, -68, 30, 3);
+            }
+
             // Ragdoll Archers progressive piece-by-piece armor (exact wiki order!)
-            // armorHp carries remote player's armor level when rendering opponent
-            const armorLv = Math.min(5, maxArmorHp === -1 ? armorHp : saveRef.current.levels.armor);
             // Lv 0: Bare | Lv 1: Helmet | Lv 2: +Right Shoulder | Lv 3: +Left Shoulder | Lv 4: +Leggings | Lv 5: +Chestplate
             if (armorLv >= 1) {
               ctx.fillStyle = '#18181B';
               ctx.beginPath();
               ctx.roundRect(1, -64.5, 10, 5.5, 2);
               ctx.fill();
-              ctx.fillStyle = '#EF4444';
+              ctx.fillStyle = helmCos?.secondary || '#EF4444';
               ctx.fillRect(4.5, -62.8, 3.2, 2.2);
-              // Helmet plume crest
-              ctx.fillStyle = hatColor;
-              ctx.beginPath();
-              ctx.moveTo(-2, -72);
-              ctx.quadraticCurveTo(-8, -80, -14, -74);
-              ctx.quadraticCurveTo(-6, -72, 2, -72);
-              ctx.fill();
+              if (!isLocal || !helmCos || helmCos.id === 'plume') {
+                // Helmet plume crest
+                ctx.fillStyle = hatColor;
+                ctx.beginPath();
+                ctx.moveTo(-2, -72);
+                ctx.quadraticCurveTo(-8, -80, -14, -74);
+                ctx.quadraticCurveTo(-6, -72, 2, -72);
+                ctx.fill();
+              }
             }
             if (armorLv >= 2) {
-              ctx.fillStyle = '#71717A';
+              ctx.fillStyle = outfitSecondary;
               ctx.beginPath(); ctx.arc(8.5, -47, 5.8, 0, Math.PI * 2); ctx.fill();
-              ctx.strokeStyle = '#E4E4E7'; ctx.lineWidth = 1; ctx.stroke();
+              ctx.strokeStyle = outfitTrim; ctx.lineWidth = 1; ctx.stroke();
             }
             if (armorLv >= 3) {
-              ctx.fillStyle = '#71717A';
+              ctx.fillStyle = outfitSecondary;
               ctx.beginPath(); ctx.arc(-8.5, -47, 5.8, 0, Math.PI * 2); ctx.fill();
-              ctx.strokeStyle = '#E4E4E7'; ctx.lineWidth = 1; ctx.stroke();
+              ctx.strokeStyle = outfitTrim; ctx.lineWidth = 1; ctx.stroke();
             }
             if (armorLv >= 4) {
-              ctx.strokeStyle = '#71717A';
+              ctx.strokeStyle = outfitSecondary;
               ctx.lineWidth = 8.2;
               ctx.beginPath();
               ctx.moveTo(-4, -14); ctx.lineTo(-12, -2);
@@ -3051,9 +3144,9 @@ export default function StickmanArcherGame() {
               ctx.stroke();
             }
             if (armorLv >= 5) {
-              ctx.fillStyle = '#52525B';
+              ctx.fillStyle = outfitPrimary;
               ctx.beginPath(); ctx.roundRect(-9.5, -51, 19, 25, 4); ctx.fill();
-              ctx.strokeStyle = '#D6B98C';
+              ctx.strokeStyle = outfitTrim;
               ctx.lineWidth = 1.6;
               ctx.strokeRect(-7, -48, 14, 19);
             }
@@ -3191,13 +3284,15 @@ export default function StickmanArcherGame() {
         ctx.restore();
       };
 
-      // Player
+      // Player (uses equipped decorative helmet & cape colors)
+      const pHelmCos = getCosmetic('helmet', saveRef.current.equipped?.helmet);
+      const pCapeCos = getCosmetic('cape', saveRef.current.equipped?.cape);
       drawMageFigure(
         sim.playerX,
         sim.playerY,
         sim.playerAngle,
-        '#D6B98C',
-        '#3F3F46',
+        pHelmCos.color,
+        pCapeCos.color,
         sim.playerHp,
         sim.playerMaxHp,
         1,
@@ -4212,35 +4307,109 @@ export default function StickmanArcherGame() {
                     >
                       MASTERY (5)
                     </button>
+                    <button
+                      onClick={() => setUpgradeTab('style')}
+                      className={`flex-1 py-1 rounded-lg border cursor-pointer transition ${
+                        upgradeTab === 'style'
+                          ? 'bg-[#F472B6] text-[#2A0A1B] border-[#FBCFE8]'
+                          : 'bg-black/35 text-white/70 border-white/15 hover:bg-white/10'
+                      }`}
+                    >
+                      STYLE
+                    </button>
                   </div>
-                  {CONFIG.upgrades.filter((u) => u.group === upgradeTab).map((u) => {
-                    const lvl = save.levels[u.id] || 0;
-                    const maxed = lvl >= u.maxLvl;
-                    const cost = getUpgradeCost(u.id, lvl);
-                    const canBuy = !maxed && save.coins >= cost;
-                    return (
-                      <button
-                        key={u.id}
-                        onClick={() => buyUpgrade(u.id)}
-                        className={`w-full flex items-center gap-2 rounded-lg p-1.5 pr-3 border transition cursor-pointer active:scale-[0.99] ${
-                          canBuy
-                            ? 'bg-white/10 border-white/20 hover:bg-white/15'
-                            : 'bg-black/25 border-white/10 opacity-75'
-                        }`}
-                      >
-                        <span className="min-w-[66px] px-2 py-1 rounded bg-[#F4ECE4] text-[#1B171D] font-mono text-[11px] font-black flex items-center justify-center gap-1">
-                          <Skull className="w-3 h-3" />
-                          {maxed ? 'MAX' : cost}
-                        </span>
-                        <span className="font-mono text-[11px] font-black tracking-wide text-left flex-1" style={{ color: u.color }}>
-                          {u.label}
-                        </span>
-                        <span className="font-mono text-[10px] text-white/55">
-                          Lv.{lvl}/{u.maxLvl}
-                        </span>
-                      </button>
-                    );
-                  })}
+                  {upgradeTab === 'style' ? (
+                    <div className="space-y-1.5">
+                      <div className="grid grid-cols-4 gap-1 font-mono text-[9px] font-black">
+                        {([
+                          { id: 'cape', label: 'CAPE' },
+                          { id: 'helmet', label: 'HELM' },
+                          { id: 'outfit', label: 'CLOTHES' },
+                          { id: 'tower', label: 'TOWER' },
+                        ] as const).map((s) => (
+                          <button
+                            key={s.id}
+                            onClick={() => setStyleSlot(s.id)}
+                            className={`py-1 rounded border cursor-pointer transition ${
+                              styleSlot === s.id
+                                ? 'bg-white/20 text-[#FDE68A] border-[#FDE68A]/70'
+                                : 'bg-black/35 text-white/60 border-white/10 hover:bg-white/10'
+                            }`}
+                          >
+                            {s.label}
+                          </button>
+                        ))}
+                      </div>
+                      {COSMETICS[styleSlot].map((item) => {
+                        const owned = save.ownedCosmetics?.includes(item.id) || item.cost === 0;
+                        const equipped = save.equipped?.[styleSlot] === item.id;
+                        const canBuy = !owned && save.coins >= item.cost;
+                        return (
+                          <button
+                            key={item.id}
+                            onClick={() => buyOrEquipCosmetic(styleSlot, item.id)}
+                            className={`w-full flex items-center gap-2 rounded-lg p-1.5 pr-3 border transition cursor-pointer active:scale-[0.99] ${
+                              equipped
+                                ? 'bg-[#F472B6]/20 border-[#F472B6]'
+                                : canBuy || owned
+                                ? 'bg-white/10 border-white/20 hover:bg-white/15'
+                                : 'bg-black/25 border-white/10 opacity-75'
+                            }`}
+                          >
+                            <span
+                              className="w-6 h-6 rounded-md border border-white/30 shrink-0"
+                              style={{
+                                background: `linear-gradient(135deg, ${item.color} 50%, ${item.secondary} 50%)`,
+                              }}
+                            />
+                            <span className="font-mono text-[11px] font-black tracking-wide text-left flex-1 text-white">
+                              {item.name}
+                            </span>
+                            <span
+                              className={`min-w-[66px] px-2 py-1 rounded font-mono text-[10px] font-black flex items-center justify-center gap-1 ${
+                                equipped
+                                  ? 'bg-[#F472B6] text-[#2A0A1B]'
+                                  : owned
+                                  ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/40'
+                                  : 'bg-[#F4ECE4] text-[#1B171D]'
+                              }`}
+                            >
+                              {equipped ? 'EQUIPPED' : owned ? 'EQUIP' : (<><Skull className="w-3 h-3" />{item.cost}</>)}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    CONFIG.upgrades.filter((u) => u.group === upgradeTab).map((u) => {
+                      const lvl = save.levels[u.id] || 0;
+                      const maxed = lvl >= u.maxLvl;
+                      const cost = getUpgradeCost(u.id, lvl);
+                      const canBuy = !maxed && save.coins >= cost;
+                      return (
+                        <button
+                          key={u.id}
+                          onClick={() => buyUpgrade(u.id)}
+                          className={`w-full flex items-center gap-2 rounded-lg p-1.5 pr-3 border transition cursor-pointer active:scale-[0.99] ${
+                            canBuy
+                              ? 'bg-white/10 border-white/20 hover:bg-white/15'
+                              : 'bg-black/25 border-white/10 opacity-75'
+                          }`}
+                        >
+                          <span className="min-w-[66px] px-2 py-1 rounded bg-[#F4ECE4] text-[#1B171D] font-mono text-[11px] font-black flex items-center justify-center gap-1">
+                            <Skull className="w-3 h-3" />
+                            {maxed ? 'MAX' : cost}
+                          </span>
+                          <span className="font-mono text-[11px] font-black tracking-wide text-left flex-1" style={{ color: u.color }}>
+                            {u.label}
+                          </span>
+                          <span className="font-mono text-[10px] text-white/55">
+                            Lv.{lvl}/{u.maxLvl}
+                          </span>
+                        </button>
+                      );
+                    })
+                  )}
                 </div>
 
                 {/* RIGHT: Vertical Arrow / Spell Strip + Inline Spell Upgrades */}

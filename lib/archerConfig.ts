@@ -199,6 +199,58 @@ export function getSpellEffectiveStats(spell: ActiveSpellId, lvl: number) {
   };
 }
 
+export type CosmeticSlot = 'cape' | 'helmet' | 'outfit' | 'tower';
+
+export interface CosmeticItem {
+  id: string;
+  slot: CosmeticSlot;
+  name: string;
+  cost: number;
+  color: string;
+  secondary: string;
+  trim?: string;
+}
+
+export const COSMETICS: Record<CosmeticSlot, CosmeticItem[]> = {
+  cape: [
+    { id: 'slate', slot: 'cape', name: 'Slate Cloak', cost: 0, color: '#3F3F46', secondary: '#71717A' },
+    { id: 'crimson', slot: 'cape', name: 'Crimson Royal', cost: 90, color: '#9F1239', secondary: '#FB7185' },
+    { id: 'starlight', slot: 'cape', name: 'Starlight', cost: 140, color: '#6D28D9', secondary: '#C4B5FD' },
+    { id: 'gold', slot: 'cape', name: 'Sovereign Gold', cost: 220, color: '#D97706', secondary: '#FDE047' },
+  ],
+  helmet: [
+    { id: 'plume', slot: 'helmet', name: 'Classic Plume', cost: 0, color: '#D6B98C', secondary: '#EF4444' },
+    { id: 'crown', slot: 'helmet', name: 'Royal Crown', cost: 160, color: '#FACC15', secondary: '#FB7185' },
+    { id: 'samurai', slot: 'helmet', name: 'Ronin Horns', cost: 180, color: '#F43F5E', secondary: '#FDE68A' },
+    { id: 'wizard', slot: 'helmet', name: 'Archmage Hat', cost: 150, color: '#38BDF8', secondary: '#E0F2FE' },
+  ],
+  outfit: [
+    { id: 'steel', slot: 'outfit', name: 'Iron Guard', cost: 0, color: '#52525B', secondary: '#71717A', trim: '#D6B98C' },
+    { id: 'shadow', slot: 'outfit', name: 'Midnight Rogue', cost: 120, color: '#1E1B4B', secondary: '#312E81', trim: '#818CF8' },
+    { id: 'rose', slot: 'outfit', name: 'Sakura Knight', cost: 140, color: '#831843', secondary: '#9D174D', trim: '#FDA4AF' },
+    { id: 'paladin', slot: 'outfit', name: 'Solar Paladin', cost: 210, color: '#78350F', secondary: '#92400E', trim: '#FDE047' },
+  ],
+  tower: [
+    { id: 'stone', slot: 'tower', name: 'Castle Stone', cost: 0, color: '#52525B', secondary: '#3730A3', trim: '#D6B98C' },
+    { id: 'obsidian', slot: 'tower', name: 'Obsidian Spire', cost: 150, color: '#1E1B4B', secondary: '#7C3AED', trim: '#C4B5FD' },
+    { id: 'sandstone', slot: 'tower', name: 'Sun Citadel', cost: 170, color: '#92400E', secondary: '#DC2626', trim: '#FDE68A' },
+    { id: 'sakura', slot: 'tower', name: 'Rose Keep', cost: 190, color: '#4C1D3D', secondary: '#DB2777', trim: '#FBCFE8' },
+  ],
+};
+
+export const DEFAULT_EQUIPPED: Record<CosmeticSlot, string> = {
+  cape: 'slate',
+  helmet: 'plume',
+  outfit: 'steel',
+  tower: 'stone',
+};
+
+export const DEFAULT_OWNED_COSMETICS: string[] = ['slate', 'plume', 'steel', 'stone'];
+
+export function getCosmetic(slot: CosmeticSlot, id?: string): CosmeticItem {
+  return COSMETICS[slot].find((c) => c.id === id) || COSMETICS[slot][0];
+}
+
 export interface SaveData {
   coins: number;
   bestWave: number;
@@ -207,6 +259,8 @@ export interface SaveData {
   pvpLosses: number;
   levels: Record<UpgradeId, number>;
   spellLevels: Record<ActiveSpellId, number>;
+  ownedCosmetics: string[];
+  equipped: Record<CosmeticSlot, string>;
 }
 
 export const DEFAULT_LEVELS: Record<UpgradeId, number> = {
@@ -232,6 +286,8 @@ export const DEFAULT_SAVE: SaveData = {
   pvpLosses: 0,
   levels: { ...DEFAULT_LEVELS },
   spellLevels: { ...DEFAULT_SPELL_LEVELS },
+  ownedCosmetics: [...DEFAULT_OWNED_COSMETICS],
+  equipped: { ...DEFAULT_EQUIPPED },
 };
 
 export function loadSave(): SaveData {
@@ -248,6 +304,10 @@ export function loadSave(): SaveData {
       pvpLosses: typeof p.pvpLosses === 'number' ? p.pvpLosses : 0,
       levels: { ...DEFAULT_LEVELS, ...(p.levels || {}) },
       spellLevels: { ...DEFAULT_SPELL_LEVELS, ...(p.spellLevels || {}) },
+      ownedCosmetics: Array.isArray(p.ownedCosmetics)
+        ? Array.from(new Set([...DEFAULT_OWNED_COSMETICS, ...p.ownedCosmetics]))
+        : [...DEFAULT_OWNED_COSMETICS],
+      equipped: { ...DEFAULT_EQUIPPED, ...(p.equipped || {}) },
     };
   } catch {
     return DEFAULT_SAVE;
