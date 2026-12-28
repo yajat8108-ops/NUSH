@@ -1215,6 +1215,50 @@ export default function UkuleleSecret({ onClose }: UkuleleSecretProps) {
           </div>
         )}
 
+        {/* Touch-First Chord Stepper & Strum Arrows Bar */}
+        {currentBar && (
+          <div className="flex flex-wrap items-center justify-center gap-2 p-2.5 rounded-2xl bg-black/45 border border-amber-400/30 mb-3">
+            <button
+              onClick={() => {
+                const prev = (activeChordIdx - 1 + songChords.length) % songChords.length;
+                setActiveChordIdx(prev);
+                const b = songChords[prev];
+                setCurrentLyric(`${capo > 0 ? `${b.shape} (sounds ${b.sounding})` : b.shape} — ${b.lyric}`);
+                strumChord(b.shape, 'D');
+              }}
+              className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-amber-100 font-mono text-xs font-black cursor-pointer active:scale-95 touch-manipulation"
+              aria-label="Previous Chord"
+            >
+              ◀ Prev
+            </button>
+            <button
+              onClick={() => strumChord(currentBar.shape, 'D', 1.0)}
+              className="px-5 py-2.5 rounded-xl bg-amber-400 text-[#1a120d] font-mono text-xs sm:text-sm font-black cursor-pointer hover:brightness-110 active:scale-95 touch-manipulation shadow-md"
+            >
+              ↓ STRUM {currentBar.shape}
+            </button>
+            <button
+              onClick={() => strumChord(currentBar.shape, 'U', 0.9)}
+              className="px-5 py-2.5 rounded-xl bg-rose-400 text-[#1a120d] font-mono text-xs sm:text-sm font-black cursor-pointer hover:brightness-110 active:scale-95 touch-manipulation shadow-md"
+            >
+              ↑ UP-STRUM
+            </button>
+            <button
+              onClick={() => {
+                const next = (activeChordIdx + 1) % songChords.length;
+                setActiveChordIdx(next);
+                const b = songChords[next];
+                setCurrentLyric(`${capo > 0 ? `${b.shape} (sounds ${b.sounding})` : b.shape} — ${b.lyric}`);
+                strumChord(b.shape, 'D');
+              }}
+              className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-amber-100 font-mono text-xs font-black cursor-pointer active:scale-95 touch-manipulation"
+              aria-label="Next Chord"
+            >
+              Next ▶
+            </button>
+          </div>
+        )}
+
         {/* ────────── MODE 1: CHORDS & STRUMMING GUIDE ────────── */}
         {mode === 'chords' && (
           <div className="space-y-3">
@@ -1398,76 +1442,84 @@ export default function UkuleleSecret({ onClose }: UkuleleSecretProps) {
                 </button>
               ))}
             </div>
-
-            {/* Interactive Playable Ukulele Fretboard (0–12) */}
-            <div className="overflow-x-auto rounded-2xl bg-gradient-to-b from-[#3d2516] to-[#26160d] border-2 border-amber-700/60 p-3 shadow-inner">
-              <div className="min-w-[660px]">
-                <div
-                  className="grid gap-0 mb-1 pl-8 font-mono text-[9px] text-amber-200/60"
-                  style={{ gridTemplateColumns: 'repeat(13, minmax(0, 1fr))' }}
-                >
-                  {Array.from({ length: FRET_COUNT + 1 }).map((_, f) => (
-                    <span key={f} className="text-center">
-                      {f === 0 ? 'OPEN' : FRET_MARKERS.has(f) ? `•${f}` : f}
-                    </span>
-                  ))}
-                </div>
-
-                {[3, 2, 1, 0].map((sIdx) => {
-                  const st = ukeStrings[sIdx];
-                  const isVib = vibratingStrings[sIdx] && Date.now() - vibratingStrings[sIdx] < 240;
-                  return (
-                    <div key={st.name} className="relative flex items-center h-9">
-                      <span className="w-8 font-mono text-xs font-black text-amber-300 text-left shrink-0">
-                        {st.name}
-                      </span>
-                      <div
-                        className={`absolute left-8 right-0 top-1/2 -translate-y-1/2 pointer-events-none transition-all ${
-                          isVib ? 'bg-amber-200 shadow-[0_0_8px_#fde68a]' : 'bg-amber-100/65'
-                        }`}
-                        style={{ height: `${st.gauge}px` }}
-                      />
-                      <div
-                        className="flex-1 grid relative z-10"
-                        style={{ gridTemplateColumns: 'repeat(13, minmax(0, 1fr))' }}
-                      >
-                        {Array.from({ length: FRET_COUNT + 1 }).map((_, fret) => {
-                          const key = `${sIdx}-${fret}`;
-                          const isPlucked = activePluck === key;
-                          const isTarget =
-                            practiceTarget &&
-                            practiceTarget.pos.stringIdx === sIdx &&
-                            practiceTarget.pos.fret === fret;
-                          return (
-                            <button
-                              key={fret}
-                              onClick={() => playFretNote(sIdx, fret)}
-                              className={`h-8 flex items-center justify-center border-r border-amber-200/25 cursor-pointer group ${
-                                fret === 0 ? 'border-r-4 border-r-amber-100/80' : ''
-                              }`}
-                            >
-                              <span
-                                className={`w-5 h-5 rounded-full flex items-center justify-center font-mono text-[9px] font-black transition ${
-                                  isTarget
-                                    ? 'bg-amber-400 text-[#1a120d] ring-2 ring-white animate-pulse'
-                                    : isPlucked
-                                    ? 'bg-rose-400 text-white scale-110'
-                                    : 'opacity-0 group-hover:opacity-100 bg-white/20 text-white'
-                                }`}
-                              >
-                                {fret}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
           </div>
         )}
+
+        {/* Always-Accessible Interactive Touch Fretboard (0–12) — shows active chord fingers + tab targets */}
+        <div className="mt-3 overflow-x-auto rounded-2xl bg-gradient-to-b from-[#3d2516] to-[#26160d] border-2 border-amber-700/60 p-3 shadow-inner">
+          <div className="flex items-center justify-between mb-1.5 px-1 font-mono text-[10px] text-amber-200/75">
+            <span>Touch any string &amp; fret to pluck ({currentBar ? `${currentBar.shape} fingers shown` : 'Open'})</span>
+            <span className="text-amber-300">{capo > 0 ? `Capo ${capo}` : 'Standard G-C-E-A'}</span>
+          </div>
+          <div className="min-w-[660px]">
+            <div
+              className="grid gap-0 mb-1 pl-8 font-mono text-[9px] text-amber-200/60"
+              style={{ gridTemplateColumns: 'repeat(13, minmax(0, 1fr))' }}
+            >
+              {Array.from({ length: FRET_COUNT + 1 }).map((_, f) => (
+                <span key={f} className="text-center">
+                  {f === 0 ? 'OPEN' : FRET_MARKERS.has(f) ? `•${f}` : f}
+                </span>
+              ))}
+            </div>
+
+            {[3, 2, 1, 0].map((sIdx) => {
+              const st = ukeStrings[sIdx];
+              const isVib = vibratingStrings[sIdx] && Date.now() - vibratingStrings[sIdx] < 240;
+              const activeChordFret = CHORDS[currentBar?.shape || 'C']?.frets[sIdx] ?? -1;
+              return (
+                <div key={st.name} className="relative flex items-center h-10">
+                  <span className="w-8 font-mono text-xs font-black text-amber-300 text-left shrink-0">
+                    {st.name}
+                  </span>
+                  <div
+                    className={`absolute left-8 right-0 top-1/2 -translate-y-1/2 pointer-events-none transition-all ${
+                      isVib ? 'bg-amber-200 shadow-[0_0_8px_#fde68a]' : 'bg-amber-100/65'
+                    }`}
+                    style={{ height: `${st.gauge}px` }}
+                  />
+                  <div
+                    className="flex-1 grid relative z-10"
+                    style={{ gridTemplateColumns: 'repeat(13, minmax(0, 1fr))' }}
+                  >
+                    {Array.from({ length: FRET_COUNT + 1 }).map((_, fret) => {
+                      const key = `${sIdx}-${fret}`;
+                      const isPlucked = activePluck === key;
+                      const isChordDot = activeChordFret === fret && fret > 0;
+                      const isTarget =
+                        practiceTarget &&
+                        practiceTarget.pos.stringIdx === sIdx &&
+                        practiceTarget.pos.fret === fret;
+                      return (
+                        <button
+                          key={fret}
+                          onClick={() => playFretNote(sIdx, fret)}
+                          className={`h-9 flex items-center justify-center border-r border-amber-200/25 cursor-pointer group touch-manipulation ${
+                            fret === 0 ? 'border-r-4 border-r-amber-100/80' : ''
+                          }`}
+                        >
+                          <span
+                            className={`w-6 h-6 rounded-full flex items-center justify-center font-mono text-[10px] font-black transition ${
+                              isTarget
+                                ? 'bg-emerald-400 text-[#052e16] ring-2 ring-white animate-pulse'
+                                : isPlucked
+                                ? 'bg-rose-400 text-white scale-110'
+                                : isChordDot
+                                ? 'bg-amber-400 text-[#1a120d] shadow-[0_0_10px_rgba(251,191,36,0.55)]'
+                                : 'opacity-0 group-hover:opacity-100 bg-white/20 text-white'
+                            }`}
+                          >
+                            {fret}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       </div>
     </motion.div>
   );
