@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { SoundEngine } from '@/lib/audio';
 import confetti from 'canvas-confetti';
 import { useUniverseStore } from '@/lib/universeStore';
+import Ukulele3D from './Ukulele3D';
 
 interface UkuleleSecretProps {
   onClose: () => void;
@@ -576,6 +577,7 @@ export default function UkuleleSecret({ onClose }: UkuleleSecretProps) {
   const [tempoScale, setTempoScale] = useState<number>(1.0);
   const [metronomeOn, setMetronomeOn] = useState<boolean>(false);
   const [showSettings, setShowSettings] = useState<boolean>(false);
+  const [show3D, setShow3D] = useState<boolean>(true);
   const [selectedSong, setSelectedSong] = useState<UkeSong>(UKE_SONGS[0]);
   const [activeChordIdx, setActiveChordIdx] = useState<number>(0);
   const [activeStrumBeat, setActiveStrumBeat] = useState<number>(-1);
@@ -1128,6 +1130,17 @@ export default function UkuleleSecret({ onClose }: UkuleleSecretProps) {
           </div>
 
           <button
+            onClick={() => setShow3D((v) => !v)}
+            className={`px-3.5 py-2 rounded-full font-mono text-xs font-bold border cursor-pointer transition ${
+              show3D
+                ? 'bg-amber-400/25 border-amber-400 text-amber-200'
+                : 'bg-white/5 border-white/15 text-amber-100/75 hover:bg-white/15'
+            }`}
+          >
+            {show3D ? '🪕 3D: ON' : '🪕 3D: OFF'}
+          </button>
+
+          <button
             onClick={mode === 'chords' ? handleToggleAutoStrum : handleToggleAutoTabs}
             className={`px-7 py-2.5 rounded-full font-mono text-sm font-black shadow-lg cursor-pointer transition ${
               isAutoStrumming || isAutoTabs
@@ -1186,6 +1199,21 @@ export default function UkuleleSecret({ onClose }: UkuleleSecretProps) {
             </motion.p>
           </AnimatePresence>
         </div>
+
+        {/* Interactive 3D Ukulele Model */}
+        {show3D && (
+          <div className="mb-3">
+            <Ukulele3D
+              activeFrets={CHORDS[currentBar?.shape || 'C']?.frets || [0, 0, 0, 0]}
+              capo={capo}
+              targetPos={practiceTarget ? practiceTarget.pos : null}
+              vibratingStrings={vibratingStrings}
+              onPluckFret={playFretNote}
+              onStrum={(dir) => currentBar && strumChord(currentBar.shape, dir, 1.0)}
+              preset={preset}
+            />
+          </div>
+        )}
 
         {/* ────────── MODE 1: CHORDS & STRUMMING GUIDE ────────── */}
         {mode === 'chords' && (
