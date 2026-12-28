@@ -199,7 +199,7 @@ export function getSpellEffectiveStats(spell: ActiveSpellId, lvl: number) {
   };
 }
 
-export type CosmeticSlot = 'cape' | 'helmet' | 'outfit' | 'tower';
+export type CosmeticSlot = 'cape' | 'helmet' | 'outfit' | 'tower' | 'background';
 
 export interface CosmeticItem {
   id: string;
@@ -252,6 +252,14 @@ export const COSMETICS: Record<CosmeticSlot, CosmeticItem[]> = {
     { id: 'moon_chapel', slot: 'tower', name: 'Moon Chapel', cost: 220, color: '#0F172A', secondary: '#F472B6', trim: '#E0F2FE' },
     { id: 'candle_villa', slot: 'tower', name: 'Candlelit Arch', cost: 200, color: '#7C2D12', secondary: '#F43F5E', trim: '#FEF08A' },
   ],
+  background: [
+    { id: 'twilight', slot: 'background', name: 'Twilight Ridge', cost: 0, color: '#1D142C', secondary: '#8E4952', trim: '#D6B98C' },
+    { id: 'sakura_sunset', slot: 'background', name: 'Sakura Sunset', cost: 450, color: '#DB2777', secondary: '#FDBA74', trim: '#FBCFE8' },
+    { id: 'rose_candle', slot: 'background', name: 'Rose Candlelight', cost: 550, color: '#4C0519', secondary: '#FBBF24', trim: '#FB7185' },
+    { id: 'starlight_love', slot: 'background', name: 'Starlight Lovers', cost: 650, color: '#0F172A', secondary: '#DB2777', trim: '#FEF08A' },
+    { id: 'paris_night', slot: 'background', name: 'Parisian Lights', cost: 800, color: '#1E1B4B', secondary: '#F59E0B', trim: '#FDA4AF' },
+    { id: 'aurora_eternity', slot: 'background', name: 'Aurora Eternity', cost: 950, color: '#064E3B', secondary: '#EC4899', trim: '#FDE68A' },
+  ],
 };
 
 export interface CosmeticPack {
@@ -277,6 +285,7 @@ export const COSMETIC_PACKS: CosmeticPack[] = [
       helmet: 'heart_crown',
       outfit: 'velvet_date',
       tower: 'candle_villa',
+      background: 'rose_candle',
     },
     accent: '#FB7185',
     contrastBg: '#2A0613',
@@ -293,6 +302,7 @@ export const COSMETIC_PACKS: CosmeticPack[] = [
       helmet: 'cupid_halo',
       outfit: 'ivory_vow',
       tower: 'rose_palace',
+      background: 'sakura_sunset',
     },
     accent: '#FEF08A',
     contrastBg: '#1F0F1C',
@@ -309,6 +319,7 @@ export const COSMETIC_PACKS: CosmeticPack[] = [
       helmet: 'rose_beret',
       outfit: 'stargaze_suit',
       tower: 'moon_chapel',
+      background: 'starlight_love',
     },
     accent: '#38BDF8',
     contrastBg: '#090D1F',
@@ -331,9 +342,10 @@ export const DEFAULT_EQUIPPED: Record<CosmeticSlot, string> = {
   helmet: 'plume',
   outfit: 'steel',
   tower: 'stone',
+  background: 'twilight',
 };
 
-export const DEFAULT_OWNED_COSMETICS: string[] = ['slate', 'plume', 'steel', 'stone'];
+export const DEFAULT_OWNED_COSMETICS: string[] = ['slate', 'plume', 'steel', 'stone', 'twilight'];
 
 export function getCosmetic(slot: CosmeticSlot, id?: string): CosmeticItem {
   return COSMETICS[slot].find((c) => c.id === id) || COSMETICS[slot][0];

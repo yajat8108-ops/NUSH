@@ -1903,13 +1903,13 @@ export default function StickmanArcherGame() {
           if (!e.rig) e.rig = createRig();
           stepRig(e.rig, dt, e.vx, !e.falling && e.kind !== 'bat');
 
-          // Falling off platform physics!
+          // Falling off platform physics! (Also RING OUT if knocked past left/right screen bounds)
           if (e.falling) {
             e.vy += CONFIG.gravity * dt;
             e.x += e.vx * dt;
             e.y += e.vy * dt;
             e.fallRot += (e.vx >= 0 ? 1 : -1) * 5.6 * dt;
-            if (e.y > CONFIG.worldH + 55) {
+            if (e.y > CONFIG.worldH + 55 || e.x < -140 || e.x > CONFIG.worldW + 140) {
               killEnemy(e, false, true);
             }
             continue;
@@ -1917,9 +1917,16 @@ export default function StickmanArcherGame() {
 
           if (e.kind === 'bat') {
             e.bobPhase += dt * 3.1;
-            e.y = e.baseY + Math.sin(e.bobPhase) * 38 + Math.cos(e.bobPhase * 0.6) * 14;
+            e.y = Math.max(95, Math.min(CONFIG.worldH - 110, e.baseY + Math.sin(e.bobPhase) * 38 + Math.cos(e.bobPhase * 0.6) * 14));
             e.x += (Math.sin(e.bobPhase * 0.5) * 36 + e.vx) * dt;
             e.vx *= Math.pow(0.08, dt);
+            // Prevent bats from ever getting knocked offscreen and soft-locking the wave!
+            if (e.x < -80 || e.x > CONFIG.worldW + 80) {
+              killEnemy(e, false, true);
+              continue;
+            }
+            if (e.x < 310 && Math.abs(e.vx) < 80) e.x = 310;
+            if (e.x > CONFIG.worldW - 55 && Math.abs(e.vx) < 80) e.x = CONFIG.worldW - 55;
           } else {
             // Horizontal knockback slide + friction
             e.x += e.vx * dt;
@@ -2495,16 +2502,10 @@ export default function StickmanArcherGame() {
       // Blit pre-rendered static sky/aurora/moon/mountains backdrop in a single GPU call!
       ctx.drawImage(bgCanvas, 0, 0);
 
-      // Active Romantic Theme driven by equipped tower (works automatically for both packs & individual romantic towers!)
+      // Active Background Theme driven by equipped Background cosmetic (works independently of tower!)
       const eqTower = saveRef.current.equipped?.tower || 'stone';
-      const romanticTheme: 'none' | 'sakura_sunset' | 'rose_candle' | 'starlight_love' =
-        eqTower === 'rose_palace' || eqTower === 'sakura'
-          ? 'sakura_sunset'
-          : eqTower === 'candle_villa'
-          ? 'rose_candle'
-          : eqTower === 'moon_chapel'
-          ? 'starlight_love'
-          : 'none';
+      const eqBg = saveRef.current.equipped?.background || 'twilight';
+      const romanticTheme = eqBg;
 
       const drawHeart = (hx: number, hy: number, sz: number, color: string, alpha = 1) => {
         ctx.save();
@@ -2621,6 +2622,117 @@ export default function StickmanArcherGame() {
           const hx = ((h * 168 + 60 + Math.sin(sim.time * 0.8 + h) * 20) % CONFIG.worldW);
           const hy = CONFIG.worldH - ((sim.time * 16 + h * 95) % (CONFIG.worldH + 40));
           drawHeart(hx, hy, 7, '#F472B6', 0.42);
+        }
+      } else if (romanticTheme === 'paris_night') {
+        // Luxury Parisian Night: deep indigo to warm champagne-gold horizon
+        const pg = ctx.createLinearGradient(0, 0, 0, CONFIG.worldH);
+        pg.addColorStop(0, 'rgba(15, 23, 42, 0.72)');
+        pg.addColorStop(0.55, 'rgba(76, 29, 77, 0.45)');
+        pg.addColorStop(0.86, 'rgba(217, 119, 6, 0.36)');
+        pg.addColorStop(1, 'rgba(253, 224, 71, 0.42)');
+        ctx.fillStyle = pg;
+        ctx.fillRect(0, 0, CONFIG.worldW, CONFIG.worldH);
+
+        // Soft glowing Eiffel Tower silhouette centered in the distance
+        const ex = CONFIG.worldW * 0.5;
+        const ey = CONFIG.worldH - 20;
+        ctx.save();
+        ctx.fillStyle = 'rgba(20, 12, 26, 0.78)';
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.55)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(ex - 72, ey);
+        ctx.quadraticCurveTo(ex - 26, ey - 160, ex - 6, ey - 335);
+        ctx.lineTo(ex + 6, ey - 335);
+        ctx.quadraticCurveTo(ex + 26, ey - 160, ex + 72, ey);
+        ctx.lineTo(ex + 32, ey);
+        ctx.quadraticCurveTo(ex, ey - 72, ex - 32, ey);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Viewing deck beams
+        ctx.fillStyle = 'rgba(254, 240, 138, 0.55)';
+        ctx.fillRect(ex - 38, ey - 110, 76, 5);
+        ctx.fillRect(ex - 22, ey - 205, 44, 4);
+        // Shimmering spire beacon
+        const beacon = ctx.createRadialGradient(ex, ey - 340, 2, ex, ey - 340, 56);
+        beacon.addColorStop(0, 'rgba(254, 249, 195, 0.9)');
+        beacon.addColorStop(1, 'rgba(251, 191, 36, 0)');
+        ctx.fillStyle = beacon;
+        ctx.beginPath(); ctx.arc(ex, ey - 340, 56, 0, Math.PI * 2); ctx.fill();
+        // Twinkling Eiffel fairy sparkles
+        for (let sp = 0; sp < 14; sp++) {
+          const sx = ex + Math.sin(sp * 4.1) * (12 + (sp % 4) * 10);
+          const sy = ey - 45 - sp * 19;
+          const tw = 0.35 + 0.65 * Math.abs(Math.sin(sim.time * 4.5 + sp * 1.9));
+          ctx.fillStyle = `rgba(254, 240, 138, ${tw})`;
+          ctx.beginPath(); ctx.arc(sx, sy, 2.2, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+
+        // Warm drifting rose-gold hearts
+        for (let h = 0; h < 10; h++) {
+          const hx = ((h * 118 + Math.sin(sim.time * 0.7 + h) * 18) % CONFIG.worldW);
+          const hy = CONFIG.worldH - ((sim.time * (14 + (h % 3) * 5) + h * 72) % (CONFIG.worldH + 40));
+          drawHeart(hx, hy, 6.5 + (h % 2) * 2.5, h % 2 === 0 ? '#FDA4AF' : '#FEF08A', 0.5);
+        }
+      } else if (romanticTheme === 'aurora_eternity') {
+        // Luxury Aurora Eternity: deep emerald, rose-magenta & champagne sky
+        const ag = ctx.createLinearGradient(0, 0, 0, CONFIG.worldH);
+        ag.addColorStop(0, 'rgba(6, 78, 59, 0.55)');
+        ag.addColorStop(0.45, 'rgba(131, 24, 67, 0.42)');
+        ag.addColorStop(0.82, 'rgba(15, 23, 42, 0.55)');
+        ag.addColorStop(1, 'rgba(236, 72, 153, 0.25)');
+        ctx.fillStyle = ag;
+        ctx.fillRect(0, 0, CONFIG.worldW, CONFIG.worldH);
+
+        // Sweeping emerald + pink + gold aurora curtains
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        for (let c = 0; c < 3; c++) {
+          ctx.beginPath();
+          const by = 88 + c * 52;
+          ctx.moveTo(0, by);
+          for (let x = 0; x <= CONFIG.worldW; x += 64) {
+            ctx.lineTo(x, by + Math.sin(x * 0.0055 + sim.time * (0.45 + c * 0.12) + c * 2) * 34);
+          }
+          ctx.strokeStyle =
+            c === 0
+              ? 'rgba(52, 211, 153, 0.22)'
+              : c === 1
+              ? 'rgba(244, 114, 182, 0.22)'
+              : 'rgba(253, 224, 71, 0.16)';
+          ctx.lineWidth = 42;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Twin glowing eternal stars
+        [
+          { x: 760, y: 112, c: '#FDE68A' },
+          { x: 805, y: 142, c: '#FBCFE8' },
+        ].forEach((st, idx) => {
+          const r = 34 + Math.sin(sim.time * 2.5 + idx) * 6;
+          const sg = ctx.createRadialGradient(st.x, st.y, 2, st.x, st.y, r);
+          sg.addColorStop(0, '#FFFFFF');
+          sg.addColorStop(0.3, st.c);
+          sg.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = sg;
+          ctx.beginPath(); ctx.arc(st.x, st.y, r, 0, Math.PI * 2); ctx.fill();
+        });
+
+        // Rising golden stardust & pink hearts
+        for (let h = 0; h < 12; h++) {
+          const hx = ((h * 96 + Math.sin(sim.time * 0.9 + h) * 20) % CONFIG.worldW);
+          const hy = CONFIG.worldH - ((sim.time * (18 + (h % 4) * 5) + h * 60) % (CONFIG.worldH + 40));
+          if (h % 2 === 0) drawHeart(hx, hy, 7.5, '#F472B6', 0.55);
+          else {
+            ctx.fillStyle = '#6EE7B7';
+            ctx.globalAlpha = 0.65;
+            ctx.beginPath(); ctx.arc(hx, hy, 3, 0, Math.PI * 2); ctx.fill();
+            ctx.globalAlpha = 1;
+          }
         }
       }
 
@@ -4198,7 +4310,10 @@ export default function StickmanArcherGame() {
               🪙 {save.coins}
             </span>
             {Math.abs(hud.wind) > 6 && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-200">
+              <span
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-sky-400/60"
+                style={{ background: '#0C4A6E', color: '#E0F2FE' }}
+              >
                 <Wind className="w-3 h-3" />
                 {hud.wind > 0 ? `→ ${hud.wind}` : `← ${Math.abs(hud.wind)}`}
               </span>
@@ -4569,13 +4684,14 @@ export default function StickmanArcherGame() {
                   </div>
                   {upgradeTab === 'style' ? (
                     <div className="space-y-1.5 max-h-[260px] overflow-y-auto pr-0.5">
-                      <div className="grid grid-cols-5 gap-1 font-mono text-[9px] font-black sticky top-0 bg-[#1B141D]/95 pb-1 z-10">
+                      <div className="grid grid-cols-6 gap-1 font-mono text-[8.5px] font-black sticky top-0 bg-[#1B141D]/95 pb-1 z-10">
                         {([
                           { id: 'packs', label: 'PACKS' },
                           { id: 'cape', label: 'CAPE' },
                           { id: 'helmet', label: 'HELM' },
                           { id: 'outfit', label: 'FIT' },
                           { id: 'tower', label: 'TOWER' },
+                          { id: 'background', label: 'BG' },
                         ] as const).map((s) => (
                           <button
                             key={s.id}
