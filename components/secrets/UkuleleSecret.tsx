@@ -423,41 +423,93 @@ const UKE_SONGS: UkeSong[] = [
   },
 ];
 
-// Generate a Karplus-Strong plucked nylon-string buffer for realistic ukulele tone!
+const UKE_AUDIO_PRESETS: Record<UkePreset, { sustain: number; bright: number; loss: number }> = {
+  nylon: { sustain: 1.0, bright: 0.62, loss: 0.2 },
+  koa: { sustain: 1.25, bright: 0.48, loss: 0.28 },
+  lofi: { sustain: 0.7, bright: 0.26, loss: 0.45 },
+};
+
+// Extended Karplus-Strong: finger-shaped excitation, pluck position, allpass fractional tuning,
+// decay time set in seconds so high notes ring naturally, plus fingertip attack click.
 function createPluckBuffer(
   ctx: AudioContext,
   freq: number,
-  durationSec: number,
-  damping: number,
-  brightness: number
+  presetCfg: { sustain: number; bright: number; loss: number },
+  muted = false
 ): AudioBuffer {
   const sr = ctx.sampleRate;
-  const len = Math.max(1, Math.floor(sr * durationSec));
-  const buffer = ctx.createBuffer(1, len, sr);
-  const data = buffer.getChannelData(0);
-  const delayLen = Math.max(2, Math.round(sr / Math.max(60, freq)));
-  const ring = new Float32Array(delayLen);
+  const t60 = muted ? 0.09 : 2.4 * presetCfg.sustain * Math.pow(262 / Math.max(60, freq), 0.45);
+  const len = Math.max(1, Math.floor(sr * Math.min(3.2, t60 + 0.15)));
+  const buf = ctx.createBuffer(1, len, sr);
+  const d = buf.getChannelData(0);
 
-  // Softened nylon thumb/nail excitation noise (less harsh than guitar pick)
-  let prev = 0;
-  for (let i = 0; i < delayLen; i++) {
-    const white = Math.random() * 2 - 1;
-    // Slight pluck-position comb notch + lowpass softening
-    const softened = prev * (1 - brightness) + white * brightness;
-    ring[i] = softened * Math.sin((Math.PI * i) / delayLen);
-    prev = softened;
+  const S = presetCfg.loss;
+  const period = sr / Math.max(60, freq);
+  let N = Math.floor(period - S);
+  let frac = period - S - N;
+  if (frac < 0.1) {
+    N -= 1;
+    frac += 1;
   }
+  N = Math.max(2, N);
+  const C = (1 - frac) / (1 + frac);
+  const gain = Math.min(0.99995, Math.pow(10, -3 / (t60 * Math.max(60, freq))));
+
+  const beta = 0.16 + Math.random() * 0.08;
+  const raw = new Float32Array(N);
+  let lp = 0;
+  for (let i = 0; i < N; i++) {
+    const x = i / N;
+    const shape = x < beta ? x / beta : (1 - x) / (1 - beta);
+    lp += presetCfg.bright * (Math.random() * 2 - 1 - lp);
+    raw[i] = 0.55 * (shape - 0.5) + 0.6 * lp;
+  }
+
+  const ring = new Float32Array(N);
+  const off = Math.max(1, Math.round(beta * N));
+  let mean = 0;
+  for (let i = 0; i < N; i++) {
+    ring[i] = raw[i] - 0.7 * raw[(i - off + N) % N];
+    mean += ring[i];
+  }
+  mean /= N;
+  for (let i = 0; i < N; i++) ring[i] -= mean;
 
   let idx = 0;
+  let prev = 0;
+  let apX = 0;
+  let apY = 0;
+  let peak = 0;
   for (let i = 0; i < len; i++) {
-    const nextIdx = (idx + 1) % delayLen;
-    const sample = ring[idx];
-    data[i] = sample;
-    // Classic KS averaging filter with nylon damping
-    ring[idx] = 0.5 * (ring[idx] + ring[nextIdx]) * damping;
-    idx = nextIdx;
+    const out = ring[idx];
+    d[i] = out;
+    const abs = Math.abs(out);
+    if (abs > peak) peak = abs;
+    const low = gain * ((1 - S) * out + S * prev);
+    prev = out;
+    const ap = C * low + apX - C * apY;
+    apX = low;
+    apY = ap;
+    ring[idx] = ap;
+    idx = (idx + 1) % N;
   }
-  return buffer;
+
+  const norm = 0.8 / (peak || 1);
+  const noiseLen = Math.floor(sr * 0.006);
+  const fadeLen = Math.floor(sr * 0.08);
+  const attackLen = sr * 0.0015;
+  let hp = 0;
+  for (let i = 0; i < len; i++) {
+    d[i] *= norm;
+    if (i < noiseLen) {
+      const w = Math.random() * 2 - 1;
+      d[i] += (w - hp) * 0.05 * (1 - i / noiseLen);
+      hp = w;
+    }
+    if (i < attackLen) d[i] *= i / attackLen;
+    if (i > len - fadeLen) d[i] *= (len - i) / fadeLen;
+  }
+  return buf;
 }
 
 function ChordDiagram({
@@ -576,6 +628,7 @@ export default function UkuleleSecret({ onClose }: UkuleleSecretProps) {
   const [capo, setCapo] = useState<number>(0); // Real capo: shifts pitch only, chord shapes stay fixed!
   const [tempoScale, setTempoScale] = useState<number>(1.0);
   const [metronomeOn, setMetronomeOn] = useState<boolean>(false);
+  const [chuckOn, setChuckOn] = useState<boolean>(false);
   const [showSettings, setShowSettings] = useState<boolean>(false);
   const [show3D, setShow3D] = useState<boolean>(true);
   const [selectedSong, setSelectedSong] = useState<UkeSong>(UKE_SONGS[0]);
@@ -596,10 +649,10 @@ export default function UkuleleSecret({ onClose }: UkuleleSecretProps) {
   const swipeGestureRef = useRef<{ lastY: number; lastDir: 'D' | 'U' | null; lastAt: number } | null>(null);
 
   const audioCtxRef = useRef<AudioContext | null>(null);
-  const masterRef = useRef<GainNode | null>(null);
+  const masterRef = useRef<AudioNode | null>(null);
   const bodyFilterRef = useRef<BiquadFilterNode | null>(null);
-  const reverbSendRef = useRef<GainNode | null>(null);
-  const ksCacheRef = useRef<Map<string, AudioBuffer>>(new Map());
+  const ksCacheRef = useRef<Map<string, AudioBuffer[]>>(new Map());
+  const voicesRef = useRef<Array<{ src: AudioBufferSourceNode; g: GainNode; t: number } | undefined>>([]);
   const activeNodesRef = useRef<Set<AudioScheduledSourceNode>>(new Set());
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const tabScrollRef = useRef<HTMLDivElement | null>(null);
@@ -648,6 +701,7 @@ export default function UkuleleSecret({ onClose }: UkuleleSecretProps) {
       try { node.stop(); } catch {}
     });
     activeNodesRef.current.clear();
+    voicesRef.current = [];
     setIsAutoStrumming(false);
     setIsAutoTabs(false);
     setActiveStrumBeat(-1);
@@ -670,41 +724,63 @@ export default function UkuleleSecret({ onClose }: UkuleleSecretProps) {
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       const ctx = new AC({ latencyHint: 'interactive' });
 
-      const master = ctx.createGain();
-      master.gain.setValueAtTime(0.92, ctx.currentTime);
+      // Signal path: strings -> ukulele body resonances -> (dry + small room) -> limiter
+      const master = ctx.createDynamicsCompressor();
+      master.threshold.value = -10;
+      master.knee.value = 8;
+      master.ratio.value = 6;
+      master.attack.value = 0.003;
+      master.release.value = 0.2;
       master.connect(ctx.destination);
 
-      // Gentle wooden ukulele body resonance peaking filter
-      const body = ctx.createBiquadFilter();
-      body.type = 'peaking';
-      body.frequency.setValueAtTime(280, ctx.currentTime);
-      body.Q.setValueAtTime(1.4, ctx.currentTime);
-      body.gain.setValueAtTime(4.5, ctx.currentTime);
-      body.connect(master);
+      const filt = (type: BiquadFilterType, f: number, q: number, gain = 0) => {
+        const n = ctx.createBiquadFilter();
+        n.type = type;
+        n.frequency.value = f;
+        n.Q.value = q;
+        n.gain.value = gain;
+        return n;
+      };
+      // Small ukulele body: low cut, air resonance, top-plate modes, soft top end
+      const chain = [
+        filt('highpass', 180, 0.7),
+        filt('peaking', 370, 2.6, 6),
+        filt('peaking', 560, 3.5, 4),
+        filt('peaking', 830, 4, -3),
+        filt('peaking', 1150, 3, 3),
+        filt('lowpass', 6500, 0.6),
+      ];
+      for (let i = 1; i < chain.length; i++) chain[i - 1].connect(chain[i]);
+      const tail = chain[chain.length - 1];
+      tail.connect(master);
 
-      // Soft warm room reverb impulse
+      // Shorter, softer small-room reverb impulse (0.9s)
       try {
         const rate = ctx.sampleRate;
-        const len = Math.floor(rate * 1.15);
+        const len = Math.floor(rate * 0.9);
         const imp = ctx.createBuffer(2, len, rate);
         for (let ch = 0; ch < 2; ch++) {
           const d = imp.getChannelData(ch);
-          for (let i = 0; i < len; i++) {
-            d[i] = (Math.random() * 2 - 1) * Math.exp(-(i / rate) * 4.8);
+          let lp = 0;
+          for (let i = Math.floor(rate * 0.012); i < len; i++) {
+            lp += 0.35 * (Math.random() * 2 - 1 - lp);
+            d[i] = lp * Math.exp(-(i / rate) * 7);
           }
         }
         const conv = ctx.createConvolver();
         conv.buffer = imp;
         const send = ctx.createGain();
-        send.gain.setValueAtTime(0.18, ctx.currentTime);
+        send.gain.value = 0.16;
+        tail.connect(send);
         send.connect(conv);
         conv.connect(master);
-        reverbSendRef.current = send;
       } catch {}
 
       audioCtxRef.current = ctx;
       masterRef.current = master;
-      bodyFilterRef.current = body;
+      bodyFilterRef.current = chain[0];
+      voicesRef.current = [];
+      ksCacheRef.current.clear();
     }
     if (audioCtxRef.current.state === 'suspended') {
       audioCtxRef.current.resume().catch(() => {});
@@ -738,41 +814,53 @@ export default function UkuleleSecret({ onClose }: UkuleleSecretProps) {
     [getAudio]
   );
 
-  // Karplus-Strong plucked nylon-string synthesis with exact half-sample phase delay tuning fix!
+  // Extended Karplus-Strong pluck with 4 takes per note, velocity tone filter, and 1-voice-per-string
   const pluckMidi = useCallback(
-    (midi: number, stringIdx: number, delaySec = 0, gainScale = 1, atTime?: number) => {
+    (midi: number, stringIdx: number, delaySec = 0, gainScale = 1, atTime?: number, muted = false) => {
       try {
         const { ctx, body } = getAudio();
-        const t = (atTime ?? ctx.currentTime) + delaySec;
-        const freq = midiToFreq(midi);
-        const key = `${preset}-${midi}`;
-
-        let buf = ksCacheRef.current.get(key);
-        if (!buf) {
-          const damping = preset === 'koa' ? 0.9945 : preset === 'lofi' ? 0.989 : 0.9935;
-          const brightness = preset === 'nylon' ? 0.58 : preset === 'koa' ? 0.42 : 0.28;
-          buf = createPluckBuffer(ctx, freq, 1.9, damping, brightness);
-          if (ksCacheRef.current.size > 110) ksCacheRef.current.clear();
-          ksCacheRef.current.set(key, buf);
+        const key = `${preset}-${midi}-${muted}`;
+        let takes = ksCacheRef.current.get(key);
+        if (!takes) {
+          takes = [];
+          ksCacheRef.current.set(key, takes);
+        }
+        let buf: AudioBuffer;
+        if (takes.length < 4) {
+          buf = createPluckBuffer(ctx, midiToFreq(midi), UKE_AUDIO_PRESETS[preset], muted);
+          takes.push(buf);
+        } else {
+          buf = takes[Math.floor(Math.random() * takes.length)];
         }
 
+        const t = Math.max(ctx.currentTime, (atTime ?? ctx.currentTime) + delaySec);
         const src = ctx.createBufferSource();
         src.buffer = buf;
-        const n = Math.max(2, Math.round(ctx.sampleRate / freq));
-        src.playbackRate.value = (freq * (n - 0.5)) / ctx.sampleRate;
+        src.detune.value = (Math.random() - 0.5) * 5;
+
+        const soft = ctx.createBiquadFilter();
+        soft.type = 'lowpass';
+        soft.Q.value = 0.5;
+        const vel = Math.min(1, gainScale);
+        soft.frequency.value = 1800 + 6000 * vel * vel;
 
         const g = ctx.createGain();
-        g.gain.setValueAtTime(0.75 * gainScale, t);
-        g.gain.setValueAtTime(0.75 * gainScale, t + 1.45);
-        g.gain.linearRampToValueAtTime(0, t + 1.88);
-
-        src.connect(g);
+        g.gain.value = 0.42 * gainScale;
+        src.connect(soft);
+        soft.connect(g);
         g.connect(body);
-        if (reverbSendRef.current) g.connect(reverbSendRef.current);
+
+        // One string, one note: a new pluck fades out whatever that string was playing
+        const old = voicesRef.current[stringIdx];
+        if (old && old.t <= t) {
+          old.g.gain.setTargetAtTime(0, Math.max(ctx.currentTime, t - 0.004), 0.006);
+          try { old.src.stop(t + 0.05); } catch {}
+        }
+        voicesRef.current[stringIdx] = { src, g, t };
+
+        src.start(t);
         activeNodesRef.current.add(src);
         src.onended = () => activeNodesRef.current.delete(src);
-        src.start(t);
-        src.stop(t + 1.9);
 
         const delayMs = Math.max(0, (t - ctx.currentTime) * 1000);
         if (delayMs <= 8) {
@@ -788,24 +876,58 @@ export default function UkuleleSecret({ onClose }: UkuleleSecretProps) {
     [getAudio, preset]
   );
 
+  // Percussive palm-mute "chuck" slap
+  const playChuckSlap = useCallback(
+    (atTime: number) => {
+      try {
+        const { ctx, body } = getAudio();
+        const len = Math.floor(ctx.sampleRate * 0.05);
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+          d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.009));
+        }
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = 1900;
+        bp.Q.value = 0.8;
+        const g = ctx.createGain();
+        g.gain.value = 0.3;
+        src.connect(bp);
+        bp.connect(g);
+        g.connect(body);
+        src.start(atTime);
+        activeNodesRef.current.add(src);
+        src.onended = () => activeNodesRef.current.delete(src);
+      } catch {}
+    },
+    [getAudio]
+  );
+
   const strumChord = useCallback(
-    (chordName: string, dir: 'D' | 'U' = 'D', strength = 1, atTime?: number) => {
+    (chordName: string, dir: 'D' | 'U' = 'D', strength = 1, atTime?: number, chuck = false) => {
       const def = CHORDS[chordName];
       if (!def) return;
+      const { ctx } = getAudio();
+      const t0 = (atTime ?? ctx.currentTime) + Math.random() * 0.007;
+      const spread = (dir === 'D' ? 0.014 : 0.01) * (0.8 + Math.random() * 0.5);
+      // Up-strums mostly catch the strings nearest the floor (G barely touched)
       const order = dir === 'D' ? [0, 1, 2, 3] : [3, 2, 1, 0];
+      const weight = dir === 'D' ? [1, 0.92, 0.9, 0.86] : [0.9, 0.8, 0.65, 0.35];
       order.forEach((sIdx, i) => {
-        // Real capo: chord shape stays fixed while pitch rises by +capo semitones!
         const midi = ukeStrings[sIdx].midi + def.frets[sIdx] + capo;
-        const stagger = i * (dir === 'D' ? 0.021 : 0.016);
-        pluckMidi(midi, sIdx, stagger, (dir === 'D' ? 0.96 : 0.8) * strength, atTime);
+        pluckMidi(midi, sIdx, i * spread, weight[i] * strength * (0.9 + Math.random() * 0.18), t0, chuck);
       });
+      if (chuck) playChuckSlap(t0);
       if (atTime === undefined) {
         setLastStrumDir(dir);
         if (strumFlashRef.current) clearTimeout(strumFlashRef.current);
         strumFlashRef.current = setTimeout(() => setLastStrumDir(null), 170);
       }
     },
-    [pluckMidi, ukeStrings, capo]
+    [getAudio, pluckMidi, playChuckSlap, ukeStrings, capo]
   );
 
   const playFretNote = useCallback(
@@ -871,8 +993,9 @@ export default function UkuleleSecret({ onClose }: UkuleleSecretProps) {
         if (metronomeOn && beatIdx % stepsPerBeat === 0) {
           playMetronomeClick(beatIdx === 0, eventTime);
         }
-        if (step === 'D') strumChord(bar.shape, 'D', beatIdx === 0 ? 1.0 : 0.86, eventTime);
-        else if (step === 'U') strumChord(bar.shape, 'U', 0.72, eventTime);
+        const isChuck = chuckOn && step === 'D' && beatIdx === (selectedSong.timeSig === '6/8' ? 3 : 2);
+        if (step === 'D') strumChord(bar.shape, 'D', beatIdx === 0 ? 1.0 : 0.82, eventTime, isChuck);
+        else if (step === 'U') strumChord(bar.shape, 'U', 0.68, eventTime);
 
         const t = setTimeout(() => {
           setActiveChordIdx(barIdx);
@@ -1137,6 +1260,18 @@ export default function UkuleleSecret({ onClose }: UkuleleSecretProps) {
                   }`}
                 >
                   ⏱ Click: {metronomeOn ? 'ON' : 'OFF'}
+                </button>
+
+                <button
+                  onClick={() => setChuckOn((v) => !v)}
+                  className={`px-3 py-1.5 rounded-xl font-bold border cursor-pointer ${
+                    chuckOn
+                      ? 'bg-amber-400/25 border-amber-400 text-amber-200'
+                      : 'bg-white/5 border-white/15 text-gray-300'
+                  }`}
+                  title="Percussive palm-mute chuck on beat 2 (beat 4 in 6/8)"
+                >
+                  ✋ Chuck: {chuckOn ? 'ON' : 'OFF'}
                 </button>
               </div>
             </motion.div>
@@ -1559,7 +1694,8 @@ export default function UkuleleSecret({ onClose }: UkuleleSecretProps) {
             {[3, 2, 1, 0].map((sIdx) => {
               const st = ukeStrings[sIdx];
               const isVib = vibratingStrings[sIdx] && Date.now() - vibratingStrings[sIdx] < 240;
-              const activeChordFret = CHORDS[currentBar?.shape || 'C']?.frets[sIdx] ?? -1;
+              const rawChordFret = CHORDS[currentBar?.shape || 'C']?.frets[sIdx] ?? -1;
+              const activeChordFret = rawChordFret > 0 ? rawChordFret + capo : -1;
               return (
                 <div key={st.name} className="relative flex items-center h-10">
                   <span className="w-8 font-mono text-xs font-black text-amber-300 text-left shrink-0">

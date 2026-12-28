@@ -93,10 +93,8 @@ export default function Ukulele3D({
     const width = container.clientWidth || 640;
     const height = container.clientHeight || 340;
 
+    // Render instance created before fitCamera uses it
     const scene = new THREE.Scene();
-
-    const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 60);
-    camera.position.set(0.3, -1.65, 9.2);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -105,12 +103,23 @@ export default function Ukulele3D({
     renderer.toneMappingExposure = 1.15;
     container.appendChild(renderer.domElement);
 
+    const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 60);
+    const fitCamera = (w: number, h: number) => {
+      const aspect = Math.max(0.45, w / Math.max(1, h));
+      camera.aspect = aspect;
+      // Pull camera back on narrow phone screens so headstock + full neck + body always fit
+      const dist = aspect < 1.1 ? Math.min(18.5, 9.6 / (aspect * 0.72)) : 9.2;
+      camera.position.set(0.3, -1.65, dist);
+      controls.maxDistance = Math.max(14.5, dist + 5);
+      camera.updateProjectionMatrix();
+    };
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
     controls.minDistance = 4.2;
-    controls.maxDistance = 14.5;
+    controls.maxDistance = 20;
     controls.target.set(0, 0.1, 0);
+    fitCamera(width, height);
 
     // Warm studio lighting
     scene.add(new THREE.HemisphereLight('#fff7ed', '#2a1810', 0.95));
@@ -433,12 +442,11 @@ export default function Ukulele3D({
     renderer.domElement.addEventListener('pointerup', onPointerUp);
     renderer.domElement.addEventListener('pointermove', onPointerMove);
 
-    // Resize observer
+    // Resize observer — refits camera smoothly on phone rotation/resize
     const ro = new ResizeObserver(() => {
       const w = container.clientWidth || 640;
       const h = container.clientHeight || 340;
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
+      fitCamera(w, h);
       renderer.setSize(w, h);
     });
     ro.observe(container);
@@ -462,9 +470,9 @@ export default function Ukulele3D({
         }
       }
 
-      // Position chord fingering dots
+      // Position chord fingering dots offset by active Capo (so C + Capo 2 shows at fret 5!)
       fingerDotsRef.current.forEach((dot, s) => {
-        const fret = af[s];
+        const fret = af[s] > 0 ? af[s] + cp : 0;
         if (fret > 0 && fret <= FRET_COUNT) {
           const midY = (fretYPositions[fret - 1] + fretYPositions[fret]) / 2;
           dot.position.set(stringX[s], midY, topZ + 0.14);
