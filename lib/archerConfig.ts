@@ -262,6 +262,8 @@ export interface CosmeticPack {
   items: Record<CosmeticSlot, string>;
   accent: string;
   contrastBg: string;
+  sceneTheme: 'rose_candle' | 'sakura_sunset' | 'starlight_love';
+  sceneLabel: string;
 }
 
 export const COSMETIC_PACKS: CosmeticPack[] = [
@@ -278,6 +280,8 @@ export const COSMETIC_PACKS: CosmeticPack[] = [
     },
     accent: '#FB7185',
     contrastBg: '#2A0613',
+    sceneTheme: 'rose_candle',
+    sceneLabel: 'Candlelit Rose Sky + Hearts',
   },
   {
     id: 'cupid_ivory',
@@ -292,6 +296,8 @@ export const COSMETIC_PACKS: CosmeticPack[] = [
     },
     accent: '#FEF08A',
     contrastBg: '#1F0F1C',
+    sceneTheme: 'sakura_sunset',
+    sceneLabel: 'Sakura Sunset + Falling Petals',
   },
   {
     id: 'midnight_date',
@@ -306,6 +312,8 @@ export const COSMETIC_PACKS: CosmeticPack[] = [
     },
     accent: '#38BDF8',
     contrastBg: '#090D1F',
+    sceneTheme: 'starlight_love',
+    sceneLabel: 'Crescent Moon + Sky Lanterns',
   },
 ];
 

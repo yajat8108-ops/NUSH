@@ -2495,6 +2495,135 @@ export default function StickmanArcherGame() {
       // Blit pre-rendered static sky/aurora/moon/mountains backdrop in a single GPU call!
       ctx.drawImage(bgCanvas, 0, 0);
 
+      // Active Romantic Theme driven by equipped tower (works automatically for both packs & individual romantic towers!)
+      const eqTower = saveRef.current.equipped?.tower || 'stone';
+      const romanticTheme: 'none' | 'sakura_sunset' | 'rose_candle' | 'starlight_love' =
+        eqTower === 'rose_palace' || eqTower === 'sakura'
+          ? 'sakura_sunset'
+          : eqTower === 'candle_villa'
+          ? 'rose_candle'
+          : eqTower === 'moon_chapel'
+          ? 'starlight_love'
+          : 'none';
+
+      const drawHeart = (hx: number, hy: number, sz: number, color: string, alpha = 1) => {
+        ctx.save();
+        ctx.translate(hx, hy);
+        ctx.scale(sz, sz);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(0, 0.35);
+        ctx.bezierCurveTo(-0.55, -0.1, -1.0, -0.75, -0.48, -1.0);
+        ctx.bezierCurveTo(-0.18, -1.14, 0, -0.82, 0, -0.62);
+        ctx.bezierCurveTo(0, -0.82, 0.18, -1.14, 0.48, -1.0);
+        ctx.bezierCurveTo(1.0, -0.75, 0.55, -0.1, 0, 0.35);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      };
+
+      if (romanticTheme === 'sakura_sunset') {
+        // Warm Sakura Sunset gradient wash
+        const sg = ctx.createLinearGradient(0, 0, 0, CONFIG.worldH);
+        sg.addColorStop(0, 'rgba(76, 29, 77, 0.58)');
+        sg.addColorStop(0.45, 'rgba(219, 39, 119, 0.32)');
+        sg.addColorStop(0.78, 'rgba(251, 146, 60, 0.30)');
+        sg.addColorStop(1, 'rgba(253, 186, 116, 0.38)');
+        ctx.fillStyle = sg;
+        ctx.fillRect(0, 0, CONFIG.worldW, CONFIG.worldH);
+
+        // Glowing blush full moon
+        const mg = ctx.createRadialGradient(845, 118, 12, 845, 118, 150);
+        mg.addColorStop(0, 'rgba(255, 241, 242, 0.85)');
+        mg.addColorStop(0.35, 'rgba(251, 113, 133, 0.35)');
+        mg.addColorStop(1, 'rgba(251, 113, 133, 0)');
+        ctx.fillStyle = mg;
+        ctx.beginPath(); ctx.arc(845, 118, 150, 0, Math.PI * 2); ctx.fill();
+
+        // Falling cherry-blossom petals
+        for (let p = 0; p < 24; p++) {
+          const px = (((p * 83 + sim.time * (22 + (p % 4) * 7 + sim.wind * 0.45)) % CONFIG.worldW) + CONFIG.worldW) % CONFIG.worldW;
+          const py = ((p * 49 + sim.time * (28 + (p % 3) * 10)) % CONFIG.worldH);
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.rotate(sim.time * 1.6 + p);
+          ctx.fillStyle = p % 2 === 0 ? '#FBCFE8' : '#FDA4AF';
+          ctx.globalAlpha = 0.72;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 5.5, 2.8, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.globalAlpha = 1;
+      } else if (romanticTheme === 'rose_candle') {
+        // Deep velvet burgundy + golden candlelight horizon
+        const rg = ctx.createLinearGradient(0, 0, 0, CONFIG.worldH);
+        rg.addColorStop(0, 'rgba(42, 6, 19, 0.55)');
+        rg.addColorStop(0.55, 'rgba(136, 19, 55, 0.35)');
+        rg.addColorStop(0.85, 'rgba(225, 29, 72, 0.25)');
+        rg.addColorStop(1, 'rgba(251, 191, 36, 0.28)');
+        ctx.fillStyle = rg;
+        ctx.fillRect(0, 0, CONFIG.worldW, CONFIG.worldH);
+
+        // Warm bokeh fairy-light orbs
+        for (let b = 0; b < 14; b++) {
+          const bx = ((b * 97 + Math.sin(sim.time * 0.4 + b) * 26) % CONFIG.worldW);
+          const by = 320 + ((b * 43) % 230) + Math.cos(sim.time * 0.7 + b) * 12;
+          const br = 12 + (b % 3) * 9;
+          const bg = ctx.createRadialGradient(bx, by, 1, bx, by, br);
+          bg.addColorStop(0, 'rgba(254, 240, 138, 0.28)');
+          bg.addColorStop(1, 'rgba(249, 115, 22, 0)');
+          ctx.fillStyle = bg;
+          ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // Gently rising glowing hearts
+        for (let h = 0; h < 12; h++) {
+          const hx = ((h * 113 + Math.sin(sim.time * 0.9 + h * 1.4) * 22) % CONFIG.worldW);
+          const hy = CONFIG.worldH - ((sim.time * (18 + (h % 4) * 5) + h * 65) % (CONFIG.worldH + 40));
+          drawHeart(hx, hy, 7 + (h % 3) * 3, h % 2 === 0 ? '#FB7185' : '#FDE047', 0.45 + 0.2 * Math.sin(sim.time * 2 + h));
+        }
+      } else if (romanticTheme === 'starlight_love') {
+        // Dreamy indigo-rose aurora wash
+        const lg = ctx.createLinearGradient(0, 0, 0, CONFIG.worldH);
+        lg.addColorStop(0, 'rgba(15, 23, 42, 0.45)');
+        lg.addColorStop(0.5, 'rgba(88, 28, 135, 0.30)');
+        lg.addColorStop(1, 'rgba(219, 39, 119, 0.24)');
+        ctx.fillStyle = lg;
+        ctx.fillRect(0, 0, CONFIG.worldW, CONFIG.worldH);
+
+        // Giant glowing crescent moon
+        ctx.save();
+        const cmx = 845;
+        const cmy = 118;
+        ctx.fillStyle = '#FEF9C3';
+        ctx.beginPath(); ctx.arc(cmx, cmy, 46, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#1E1535';
+        ctx.beginPath(); ctx.arc(cmx + 18, cmy - 10, 42, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+
+        // Floating golden sky lanterns rising gently
+        for (let l = 0; l < 10; l++) {
+          const lx = ((l * 124 + Math.sin(sim.time * 0.6 + l) * 18) % CONFIG.worldW);
+          const ly = CONFIG.worldH - ((sim.time * (14 + (l % 3) * 4) + l * 78) % (CONFIG.worldH + 60));
+          const glow = ctx.createRadialGradient(lx, ly, 2, lx, ly, 22);
+          glow.addColorStop(0, 'rgba(254, 240, 138, 0.75)');
+          glow.addColorStop(0.45, 'rgba(249, 115, 22, 0.30)');
+          glow.addColorStop(1, 'rgba(249, 115, 22, 0)');
+          ctx.fillStyle = glow;
+          ctx.beginPath(); ctx.arc(lx, ly, 22, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#FDE68A';
+          ctx.beginPath(); ctx.roundRect(lx - 5, ly - 7, 10, 13, 2); ctx.fill();
+        }
+        // Subtle floating pastel hearts
+        for (let h = 0; h < 7; h++) {
+          const hx = ((h * 168 + 60 + Math.sin(sim.time * 0.8 + h) * 20) % CONFIG.worldW);
+          const hy = CONFIG.worldH - ((sim.time * 16 + h * 95) % (CONFIG.worldH + 40));
+          drawHeart(hx, hy, 7, '#F472B6', 0.42);
+        }
+      }
+
       // Animated sweeping aurora ribbons across the upper sky
       ctx.save();
       ctx.globalCompositeOperation = 'screen';
@@ -2652,23 +2781,68 @@ export default function StickmanArcherGame() {
           ctx.lineWidth = 1.2;
           ctx.stroke();
 
-          // Warm arched glowing tower window near bottom
+          // Warm arched glowing tower window near bottom (Heart stained-glass window on romantic towers!)
           const wx = p.x + p.w / 2;
           const wy = p.y + 116;
-          ctx.fillStyle = '#18181B';
-          ctx.beginPath();
-          ctx.arc(wx, wy, 10, Math.PI, 0);
-          ctx.lineTo(wx + 10, wy + 22);
-          ctx.lineTo(wx - 10, wy + 22);
-          ctx.closePath();
-          ctx.fill();
-          const winGlow = ctx.createRadialGradient(wx, wy + 8, 2, wx, wy + 8, 18);
-          winGlow.addColorStop(0, 'rgba(253,224,71,0.55)');
-          winGlow.addColorStop(1, 'rgba(249,115,22,0)');
-          ctx.fillStyle = winGlow;
-          ctx.beginPath();
-          ctx.arc(wx, wy + 8, 18, 0, Math.PI * 2);
-          ctx.fill();
+          const isRomanticTower =
+            !isRemoteTower &&
+            (eqTower === 'rose_palace' || eqTower === 'candle_villa' || eqTower === 'moon_chapel' || eqTower === 'sakura');
+
+          if (isRomanticTower) {
+            // Heart emblem stamped on the flowing team banner
+            drawHeart(bX + 7 + bWave * 0.45, p.y + 118, 4.8, bannerTrim, 0.95);
+
+            // Twinkling fairy-light garland across the top ledge
+            ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+            ctx.lineWidth = 1.1;
+            ctx.beginPath();
+            ctx.moveTo(p.x + 6, p.y + 11);
+            ctx.quadraticCurveTo(p.x + p.w / 2, p.y + 21, p.x + p.w - 6, p.y + 11);
+            ctx.stroke();
+            for (let fl = 0; fl < 7; fl++) {
+              const t = fl / 6;
+              const fx = p.x + 10 + t * (p.w - 20);
+              const fy = p.y + 11 + Math.sin(t * Math.PI) * 5.5;
+              const twinkle = 0.6 + 0.4 * Math.sin(sim.time * 5 + fl * 1.3);
+              ctx.fillStyle = fl % 2 === 0 ? `rgba(254,240,138,${twinkle})` : `rgba(251,113,133,${twinkle})`;
+              ctx.beginPath(); ctx.arc(fx, fy, 2.7, 0, Math.PI * 2); ctx.fill();
+            }
+
+            // Climbing rose vine & rosebuds along the right edge
+            ctx.strokeStyle = '#15803D';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(p.x + p.w - 10, p.y + 185);
+            ctx.bezierCurveTo(p.x + p.w - 18, p.y + 150, p.x + p.w - 4, p.y + 110, p.x + p.w - 12, p.y + 72);
+            ctx.stroke();
+            [86, 118, 152].forEach((ry, ri) => {
+              drawHeart(p.x + p.w - 10 + (ri % 2 === 0 ? -4 : 3), p.y + ry, 4.2, '#FB7185', 0.95);
+            });
+
+            // Glowing heart stained-glass window
+            const winGlow = ctx.createRadialGradient(wx, wy + 8, 2, wx, wy + 8, 24);
+            winGlow.addColorStop(0, 'rgba(251,113,133,0.75)');
+            winGlow.addColorStop(1, 'rgba(244,63,94,0)');
+            ctx.fillStyle = winGlow;
+            ctx.beginPath(); ctx.arc(wx, wy + 8, 24, 0, Math.PI * 2); ctx.fill();
+            drawHeart(wx, wy + 16, 13, '#FB7185', 0.95);
+            drawHeart(wx, wy + 14.5, 8, '#FFF1F2', 0.85);
+          } else {
+            ctx.fillStyle = '#18181B';
+            ctx.beginPath();
+            ctx.arc(wx, wy, 10, Math.PI, 0);
+            ctx.lineTo(wx + 10, wy + 22);
+            ctx.lineTo(wx - 10, wy + 22);
+            ctx.closePath();
+            ctx.fill();
+            const winGlow = ctx.createRadialGradient(wx, wy + 8, 2, wx, wy + 8, 18);
+            winGlow.addColorStop(0, 'rgba(253,224,71,0.55)');
+            winGlow.addColorStop(1, 'rgba(249,115,22,0)');
+            ctx.fillStyle = winGlow;
+            ctx.beginPath();
+            ctx.arc(wx, wy + 8, 18, 0, Math.PI * 2);
+            ctx.fill();
+          }
 
           // Flickering battlement torch sconce
           const tx = isRemoteTower ? p.x + 12 : p.x + p.w - 12;
@@ -4441,7 +4615,7 @@ export default function StickmanArcherGame() {
                                   opacity: !allOwned && !canBuy ? 0.85 : 1,
                                 }}
                               >
-                                <div className="flex items-center justify-between gap-2 mb-1.5">
+                                <div className="flex items-center justify-between gap-2 mb-1">
                                   <span className="font-mono text-[11px] font-black text-white">
                                     {pack.emoji} {pack.name}
                                   </span>
@@ -4452,6 +4626,9 @@ export default function StickmanArcherGame() {
                                     SAVE {savePct}%
                                   </span>
                                 </div>
+                                <p className="font-mono text-[9px] text-pink-200/90 mb-1.5">
+                                  ✨ Includes: {pack.sceneLabel}
+                                </p>
                                 <div className="flex items-center justify-between gap-2">
                                   <div className="flex items-center gap-1">
                                     {[capeItem, helmItem, outfitItem, towerItem].map((it) => (
