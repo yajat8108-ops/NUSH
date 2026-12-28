@@ -1,0 +1,305 @@
+'use client';
+
+/* ──────────────────────────────────────────────────────────────────────────
+   SINGLE TUNING CONFIG — Stickman Archer balance, upgrades & save data
+   ────────────────────────────────────────────────────────────────────────── */
+export const CONFIG = {
+  worldW: 1120,
+  worldH: 600,
+  gravity: 610,
+  minSpeed: 400,
+  maxSpeed: 1050,
+  maxPullPx: 170,
+  previewDots: 12,
+  previewStepSec: 0.078,
+
+  // Hitbox damage multipliers
+  headMult: 2.5,
+  bodyMult: 1.0,
+  limbMult: 0.6,
+
+  // Juice
+  headshotSlowMoSec: 0.24,
+  headshotSlowScale: 0.26,
+  headshotShake: 11,
+  bodyShake: 5,
+
+  // Player base stats (generous Ragdoll-Archers feel!)
+  playerBaseHp: 320,
+  playerBaseDmg: 30,
+  playerBaseStamina: 240,
+  playerBaseStaminaRegen: 11,
+  playerBaseArmor: 5,
+  playerShotStaminaCost: 20,
+  playerHoldDrainBase: 14,
+  playerHoldDrainPull: 14,
+  playerJumpStaminaCost: 18,
+  playerJumpVy: -395,
+  playerX: 165,
+  playerPlatY: 420,
+  playerPlatW: 148,
+  rapidFireDuration: 3.8,
+  rapidFireCooldown: 13,
+  rapidFireInterval: 0.21,
+
+  // Physics: knockback & sliding
+  slideFriction: 680,
+  playerKnockbackScale: 1.0,
+  enemyKnockbackScale: 1.15,
+
+  // Spells (with authentic Ragdoll-Archers weight & stamina profiles!)
+  spells: {
+    ember: {
+      name: 'Ember',
+      short: 'FIRE',
+      desc: 'Long burn DoT',
+      cooldown: 5.5,
+      dmgMult: 1.15,
+      weight: 1.08,
+      staminaCost: 24,
+      burnTicks: 10,
+      burnInterval: 0.65,
+      burnDmg: 9,
+      knockback: 235,
+      color: '#F97316',
+    },
+    frost: {
+      name: 'Frost',
+      short: 'FROST',
+      desc: 'Slows enemies',
+      cooldown: 6.5,
+      dmgMult: 0.95,
+      weight: 0.96,
+      staminaCost: 20,
+      slowSec: 5.0,
+      slowFactor: 0.4,
+      knockback: 190,
+      color: '#38BDF8',
+    },
+    storm: {
+      name: 'Storm',
+      short: 'ELECTRO',
+      desc: 'Chains lightning',
+      cooldown: 8.0,
+      dmgMult: 1.1,
+      weight: 0.92,
+      staminaCost: 26,
+      chainRange: 280,
+      chainMult: 0.7,
+      knockback: 265,
+      color: '#FACC15',
+    },
+    chainsaw: {
+      name: 'Chainsaw',
+      short: 'SAW',
+      desc: 'Heavy shred + bleed',
+      cooldown: 9.0,
+      dmgMult: 1.4,
+      weight: 1.32,
+      staminaCost: 32,
+      knockback: 340,
+      color: '#F43F5E',
+    },
+    hook: {
+      name: 'Hook',
+      short: 'HOOK',
+      desc: 'Yanks off ledge!',
+      cooldown: 6.0,
+      dmgMult: 1.08,
+      weight: 1.12,
+      staminaCost: 24,
+      pullVx: -560,
+      color: '#A78BFA',
+    },
+  },
+
+  // Floating Pickups (Apple, 2 AM Maggi, Bomb)
+  pickupBaseRadius: 24,
+  pickupMinInterval: 3.2,
+  pickupMaxInterval: 5.2,
+  appleHeal: 55,
+  maggiHeal: 40,
+  bombRadius: 195,
+  bombDamage: 88,
+  bombKnockback: 440,
+
+  // Economy
+  coinKillBase: 26,
+  coinKillPerWave: 7,
+  coinHeadshotBonus: 18,
+  coinFallKoBonus: 24,
+  coinBossBonus: 110,
+
+  // Upgrades (Core + Combat/Mastery)
+  upgrades: [
+    { id: 'armor', label: 'ARMOR +4', baseCost: 80, stepCost: 65, color: '#F87171', maxLvl: 12, group: 'core' },
+    { id: 'health', label: 'HEALTH +60', baseCost: 75, stepCost: 55, color: '#EF4444', maxLvl: 15, group: 'core' },
+    { id: 'stamina', label: 'STAMINA +35', baseCost: 70, stepCost: 50, color: '#60A5FA', maxLvl: 12, group: 'core' },
+    { id: 'regen', label: 'STAMINA REFRESH +2.5', baseCost: 65, stepCost: 45, color: '#38BDF8', maxLvl: 10, group: 'core' },
+    { id: 'speed', label: 'PULL SPEED +8%', baseCost: 70, stepCost: 55, color: '#FACC15', maxLvl: 10, group: 'core' },
+    { id: 'damage', label: 'DAMAGE +10', baseCost: 85, stepCost: 65, color: '#FB923C', maxLvl: 14, group: 'core' },
+    { id: 'cooldown', label: 'COOLDOWN -7%', baseCost: 90, stepCost: 70, color: '#C084FC', maxLvl: 7, group: 'core' },
+    // New Combat & Mastery Upgrades
+    { id: 'crit', label: 'HEADSHOT +12%', baseCost: 110, stepCost: 85, color: '#FDE047', maxLvl: 6, group: 'mastery' },
+    { id: 'knockback', label: 'KNOCKBACK +10%', baseCost: 100, stepCost: 75, color: '#A78BFA', maxLvl: 6, group: 'mastery' },
+    { id: 'multishot', label: 'VOLLEY +12%', baseCost: 135, stepCost: 105, color: '#34D399', maxLvl: 5, group: 'mastery' },
+    { id: 'bounty', label: 'GOLD BOUNTY +15%', baseCost: 95, stepCost: 75, color: '#FBBF24', maxLvl: 6, group: 'mastery' },
+    { id: 'mastery', label: 'SPELL POWER +12%', baseCost: 125, stepCost: 95, color: '#FB7185', maxLvl: 6, group: 'mastery' },
+  ] as const,
+
+  storageKey: 'mage_archer_save_v2',
+};
+
+export type SpellId = 'none' | 'ember' | 'frost' | 'storm' | 'chainsaw' | 'hook';
+export type ActiveSpellId = Exclude<SpellId, 'none'>;
+export type UpgradeId = (typeof CONFIG.upgrades)[number]['id'];
+export type EnemyKind = 'archer' | 'shield' | 'bat' | 'mage' | 'boss';
+export type PickupKind = 'apple' | 'maggi' | 'bomb';
+export type ScreenState = 'home' | 'playing' | 'paused';
+
+export const SPELL_UPGRADE_META: Record<
+  ActiveSpellId,
+  { baseCost: number; stepCost: number; maxLvl: number; perk: string }
+> = {
+  ember: { baseCost: 95, stepCost: 75, maxLvl: 5, perk: '+Burn & Dmg' },
+  frost: { baseCost: 90, stepCost: 70, maxLvl: 5, perk: '+Slow & Dmg' },
+  storm: { baseCost: 110, stepCost: 85, maxLvl: 5, perk: '+Chain & Dmg' },
+  chainsaw: { baseCost: 115, stepCost: 90, maxLvl: 5, perk: '+Shred & KB' },
+  hook: { baseCost: 95, stepCost: 75, maxLvl: 5, perk: '+Yank & CD' },
+};
+
+export const DEFAULT_SPELL_LEVELS: Record<ActiveSpellId, number> = {
+  ember: 0,
+  frost: 0,
+  storm: 0,
+  chainsaw: 0,
+  hook: 0,
+};
+
+export function getSpellUpgradeCost(spell: ActiveSpellId, currentLvl: number): number {
+  const m = SPELL_UPGRADE_META[spell];
+  return m.baseCost + currentLvl * m.stepCost;
+}
+
+export function getSpellEffectiveStats(spell: ActiveSpellId, lvl: number) {
+  const base = CONFIG.spells[spell];
+  const l = Math.max(0, lvl);
+  return {
+    dmgMult: base.dmgMult * (1 + l * 0.15),
+    cooldown: spell === 'hook' ? Math.max(3.2, base.cooldown - l * 0.35) : Math.max(2.8, base.cooldown - l * 0.2),
+    knockback: 'knockback' in base ? base.knockback + (spell === 'chainsaw' ? l * 42 : l * 18) : 0,
+    burnTicks: CONFIG.spells.ember.burnTicks + l * 2,
+    burnDmg: CONFIG.spells.ember.burnDmg + l * 2,
+    slowSec: CONFIG.spells.frost.slowSec + l * 0.85,
+    slowFactor: Math.max(0.2, CONFIG.spells.frost.slowFactor - l * 0.035),
+    chainRange: CONFIG.spells.storm.chainRange + l * 48,
+    chainMult: Math.min(1.1, CONFIG.spells.storm.chainMult + l * 0.08),
+    bleedTicks: 5 + l * 1,
+    pullVx: CONFIG.spells.hook.pullVx - l * 75,
+  };
+}
+
+export interface SaveData {
+  coins: number;
+  bestWave: number;
+  bestKills: number;
+  pvpWins: number;
+  pvpLosses: number;
+  levels: Record<UpgradeId, number>;
+  spellLevels: Record<ActiveSpellId, number>;
+}
+
+export const DEFAULT_LEVELS: Record<UpgradeId, number> = {
+  armor: 0,
+  health: 0,
+  stamina: 0,
+  regen: 0,
+  speed: 0,
+  damage: 0,
+  cooldown: 0,
+  crit: 0,
+  knockback: 0,
+  multishot: 0,
+  bounty: 0,
+  mastery: 0,
+};
+
+export const DEFAULT_SAVE: SaveData = {
+  coins: 120,
+  bestWave: 1,
+  bestKills: 0,
+  pvpWins: 0,
+  pvpLosses: 0,
+  levels: { ...DEFAULT_LEVELS },
+  spellLevels: { ...DEFAULT_SPELL_LEVELS },
+};
+
+export function loadSave(): SaveData {
+  try {
+    if (typeof window === 'undefined') return DEFAULT_SAVE;
+    const raw = window.localStorage.getItem(CONFIG.storageKey);
+    if (!raw) return DEFAULT_SAVE;
+    const p = JSON.parse(raw);
+    return {
+      coins: typeof p.coins === 'number' ? p.coins : DEFAULT_SAVE.coins,
+      bestWave: typeof p.bestWave === 'number' ? p.bestWave : 1,
+      bestKills: typeof p.bestKills === 'number' ? p.bestKills : 0,
+      pvpWins: typeof p.pvpWins === 'number' ? p.pvpWins : 0,
+      pvpLosses: typeof p.pvpLosses === 'number' ? p.pvpLosses : 0,
+      levels: { ...DEFAULT_LEVELS, ...(p.levels || {}) },
+      spellLevels: { ...DEFAULT_SPELL_LEVELS, ...(p.spellLevels || {}) },
+    };
+  } catch {
+    return DEFAULT_SAVE;
+  }
+}
+
+export function persistSave(data: SaveData) {
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(CONFIG.storageKey, JSON.stringify(data));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function getUpgradeCost(id: UpgradeId, currentLevel: number): number {
+  const u = CONFIG.upgrades.find((item) => item.id === id)!;
+  return u.baseCost + currentLevel * u.stepCost;
+}
+
+export interface ComputedStats {
+  maxHp: number;
+  maxStamina: number;
+  staminaRegen: number;
+  armor: number;
+  dmg: number;
+  speedMult: number;
+  cdMult: number;
+  headMult: number;
+  knockMult: number;
+  recoilMult: number;
+  volleyChance: number;
+  bountyMult: number;
+  spellMult: number;
+}
+
+export function computeStats(s: SaveData, equalized = false): ComputedStats {
+  const lv = equalized ? DEFAULT_LEVELS : s.levels;
+  return {
+    maxHp: CONFIG.playerBaseHp + lv.health * 60,
+    maxStamina: CONFIG.playerBaseStamina + lv.stamina * 35,
+    staminaRegen: CONFIG.playerBaseStaminaRegen + lv.regen * 2.5,
+    armor: CONFIG.playerBaseArmor + lv.armor * 4,
+    dmg: CONFIG.playerBaseDmg + lv.damage * 10,
+    speedMult: 1 + lv.speed * 0.08,
+    cdMult: Math.max(0.35, 1 - lv.cooldown * 0.07),
+    headMult: CONFIG.headMult * (1 + lv.crit * 0.12),
+    knockMult: 1 + lv.knockback * 0.1,
+    recoilMult: Math.max(0.45, 1 - lv.knockback * 0.07),
+    volleyChance: lv.multishot * 0.12,
+    bountyMult: 1 + lv.bounty * 0.15,
+    spellMult: 1 + lv.mastery * 0.12,
+  };
+}

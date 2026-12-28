@@ -19,215 +19,31 @@ import {
   Users,
   User,
   Wifi,
+  Volume2,
+  VolumeX,
+  Wind,
+  Trophy,
 } from 'lucide-react';
-import { SoundEngine } from '@/lib/audio';
+import { ArcherAudio } from '@/lib/archerAudio';
 import { ArcherNetSession, DuelPacket, NetRole, NetStatus } from '@/lib/archerNet';
-
-/* ──────────────────────────────────────────────────────────────────────────
-   SINGLE TUNING CONFIG — adjust any balance value here
-   ────────────────────────────────────────────────────────────────────────── */
-const CONFIG = {
-  worldW: 1120,
-  worldH: 600,
-  gravity: 610,
-  minSpeed: 400,
-  maxSpeed: 1050,
-  maxPullPx: 170,
-  previewDots: 10,
-  previewStepSec: 0.082,
-
-  // Hitbox damage multipliers
-  headMult: 2.5,
-  bodyMult: 1.0,
-  limbMult: 0.6,
-
-  // Juice
-  headshotSlowMoSec: 0.24,
-  headshotSlowScale: 0.26,
-  headshotShake: 11,
-  bodyShake: 5,
-
-  // Player base stats (generous Ragdoll-Archers feel!)
-  playerBaseHp: 320,
-  playerBaseDmg: 30,
-  playerBaseStamina: 240,
-  playerBaseStaminaRegen: 11,
-  playerBaseArmor: 5,
-  playerShotStaminaCost: 20,
-  playerHoldDrainBase: 14,   // stamina/sec just holding the bow
-  playerHoldDrainPull: 14,   // extra stamina/sec at full draw
-  playerJumpStaminaCost: 18,
-  playerJumpVy: -395,
-  playerX: 165,
-  playerPlatY: 420,
-  playerPlatW: 148,
-  rapidFireDuration: 3.8,
-  rapidFireCooldown: 13,
-  rapidFireInterval: 0.21,
-
-  // Physics: knockback & sliding
-  slideFriction: 680,
-  playerKnockbackScale: 1.0,
-  enemyKnockbackScale: 1.15,
-
-  // Spells (with authentic Ragdoll-Archers weight & stamina profiles!)
-  spells: {
-    ember: {
-      name: 'Ember',
-      short: 'FIRE',
-      desc: 'Long burn DoT',
-      cooldown: 5.5,
-      dmgMult: 1.15,
-      weight: 1.08,
-      staminaCost: 24,
-      burnTicks: 10,      // ~6.5 seconds of fiery burn!
-      burnInterval: 0.65,
-      burnDmg: 9,
-      knockback: 235,
-      color: '#F97316',
-    },
-    frost: {
-      name: 'Frost',
-      short: 'FROST',
-      desc: 'Slows enemies',
-      cooldown: 6.5,
-      dmgMult: 0.95,
-      weight: 0.96,
-      staminaCost: 20,
-      slowSec: 5.0,
-      slowFactor: 0.4,
-      knockback: 190,
-      color: '#38BDF8',
-    },
-    storm: {
-      name: 'Storm',
-      short: 'ELECTRO',
-      desc: 'Chains lightning',
-      cooldown: 8.0,
-      dmgMult: 1.1,
-      weight: 0.92,
-      staminaCost: 26,
-      chainRange: 280,
-      chainMult: 0.7,
-      knockback: 265,
-      color: '#FACC15',
-    },
-    chainsaw: {
-      name: 'Chainsaw',
-      short: 'SAW',
-      desc: 'Heavy shred + bleed',
-      cooldown: 9.0,
-      dmgMult: 1.4,
-      weight: 1.32,
-      staminaCost: 32,
-      knockback: 340,
-      color: '#F43F5E',
-    },
-    hook: {
-      name: 'Hook',
-      short: 'HOOK',
-      desc: 'Yanks off ledge!',
-      cooldown: 6.0,
-      dmgMult: 1.08,
-      weight: 1.12,
-      staminaCost: 24,
-      pullVx: -560,
-      color: '#A78BFA',
-    },
-  },
-
-  // Floating Pickups (Apple, 2 AM Maggi, Bomb)
-  pickupBaseRadius: 24,
-  pickupMinInterval: 3.2,
-  pickupMaxInterval: 5.2,
-  appleHeal: 55,
-  maggiHeal: 40,
-  bombRadius: 195,
-  bombDamage: 88,
-  bombKnockback: 440,
-
-  // Economy
-  coinKillBase: 26,
-  coinKillPerWave: 7,
-  coinHeadshotBonus: 18,
-  coinFallKoBonus: 24,
-  coinBossBonus: 110,
-
-  // Upgrades (Ragdoll-Archers style home screen)
-  upgrades: [
-    { id: 'armor', label: 'ARMOR +4', baseCost: 80, stepCost: 65, color: '#F87171', maxLvl: 12 },
-    { id: 'health', label: 'HEALTH +60', baseCost: 75, stepCost: 55, color: '#EF4444', maxLvl: 15 },
-    { id: 'stamina', label: 'STAMINA +35', baseCost: 70, stepCost: 50, color: '#60A5FA', maxLvl: 12 },
-    { id: 'regen', label: 'STAMINA REFRESH +2.5', baseCost: 65, stepCost: 45, color: '#38BDF8', maxLvl: 10 },
-    { id: 'speed', label: 'PULL SPEED +8%', baseCost: 70, stepCost: 55, color: '#FACC15', maxLvl: 10 },
-    { id: 'damage', label: 'DAMAGE +10', baseCost: 85, stepCost: 65, color: '#FB923C', maxLvl: 14 },
-    { id: 'cooldown', label: 'COOLDOWN -7%', baseCost: 90, stepCost: 70, color: '#C084FC', maxLvl: 7 },
-  ] as const,
-
-  storageKey: 'mage_archer_save_v2',
-};
-
-type SpellId = 'none' | 'ember' | 'frost' | 'storm' | 'chainsaw' | 'hook';
-type UpgradeId = typeof CONFIG.upgrades[number]['id'];
-type EnemyKind = 'archer' | 'shield' | 'bat' | 'mage' | 'boss';
-type PickupKind = 'apple' | 'maggi' | 'bomb';
-type ScreenState = 'home' | 'playing' | 'paused';
-
-interface SaveData {
-  coins: number;
-  bestWave: number;
-  bestKills: number;
-  levels: Record<UpgradeId, number>;
-}
-
-const DEFAULT_LEVELS: Record<UpgradeId, number> = {
-  armor: 0,
-  health: 0,
-  stamina: 0,
-  regen: 0,
-  speed: 0,
-  damage: 0,
-  cooldown: 0,
-};
-
-const DEFAULT_SAVE: SaveData = {
-  coins: 120,
-  bestWave: 1,
-  bestKills: 0,
-  levels: { ...DEFAULT_LEVELS },
-};
-
-function loadSave(): SaveData {
-  try {
-    if (typeof window === 'undefined') return DEFAULT_SAVE;
-    const raw = window.localStorage.getItem(CONFIG.storageKey);
-    if (!raw) return DEFAULT_SAVE;
-    const p = JSON.parse(raw);
-    return {
-      coins: typeof p.coins === 'number' ? p.coins : DEFAULT_SAVE.coins,
-      bestWave: typeof p.bestWave === 'number' ? p.bestWave : 1,
-      bestKills: typeof p.bestKills === 'number' ? p.bestKills : 0,
-      levels: { ...DEFAULT_LEVELS, ...(p.levels || {}) },
-    };
-  } catch {
-    return DEFAULT_SAVE;
-  }
-}
-
-function persistSave(data: SaveData) {
-  try {
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem(CONFIG.storageKey, JSON.stringify(data));
-    }
-  } catch {
-    // ignore storage errors
-  }
-}
-
-function getUpgradeCost(id: UpgradeId, currentLevel: number): number {
-  const u = CONFIG.upgrades.find((item) => item.id === id)!;
-  return u.baseCost + currentLevel * u.stepCost;
-}
+import {
+  ActiveSpellId,
+  CONFIG,
+  DEFAULT_SAVE,
+  EnemyKind,
+  PickupKind,
+  SPELL_UPGRADE_META,
+  SaveData,
+  ScreenState,
+  SpellId,
+  UpgradeId,
+  computeStats,
+  getSpellEffectiveStats,
+  getSpellUpgradeCost,
+  getUpgradeCost,
+  loadSave,
+  persistSave,
+} from '@/lib/archerConfig';
 
 interface Platform {
   x: number;
@@ -428,8 +244,22 @@ export default function StickmanArcherGame() {
   const [netRole, setNetRole] = useState<NetRole>('host');
   const netRef = useRef<ArcherNetSession | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [lastDeathSummary, setLastDeathSummary] = useState<{ wave: number; kills: number; reason: string } | null>(null);
+  const [lastDeathSummary, setLastDeathSummary] = useState<{ wave: number; kills: number; reason: string; isPvp?: boolean; won?: boolean } | null>(null);
   const [selectedStartSpell, setSelectedStartSpell] = useState<SpellId>('ember');
+  const [equalStats, setEqualStats] = useState(false);
+  const equalStatsRef = useRef(false);
+  equalStatsRef.current = equalStats;
+  const [upgradeTab, setUpgradeTab] = useState<'core' | 'mastery'>('core');
+  const [muted, setMuted] = useState(false);
+  const [rematchReady, setRematchReady] = useState(false);
+  const toggleMute = useCallback(() => {
+    setMuted((prev) => {
+      const next = !prev;
+      ArcherAudio.muted = next;
+      if (!next) ArcherAudio.click();
+      return next;
+    });
+  }, []);
 
   const enterFullscreen = useCallback(() => {
     setIsFullscreen(true);
@@ -486,6 +316,8 @@ export default function StickmanArcherGame() {
     bossHp: 0,
     bossMaxHp: 0,
     waveBanner: '',
+    wind: 0,
+    combo: 0,
   });
 
   useEffect(() => {
@@ -505,18 +337,7 @@ export default function StickmanArcherGame() {
     });
   }, []);
 
-  const getStats = (s: SaveData) => {
-    const lv = s.levels;
-    return {
-      maxHp: CONFIG.playerBaseHp + lv.health * 60,
-      maxStamina: CONFIG.playerBaseStamina + lv.stamina * 35,
-      staminaRegen: CONFIG.playerBaseStaminaRegen + lv.regen * 2.5,
-      armor: CONFIG.playerBaseArmor + lv.armor * 4,
-      dmg: CONFIG.playerBaseDmg + lv.damage * 10,
-      speedMult: 1 + lv.speed * 0.08,
-      cdMult: Math.max(0.35, 1 - lv.cooldown * 0.07),
-    };
-  };
+  const getStats = (s: SaveData) => computeStats(s, simRef.current.isPvp && equalStatsRef.current);
 
   const simRef = useRef({
     screen: 'home' as ScreenState,
@@ -568,6 +389,14 @@ export default function StickmanArcherGame() {
     waveAppleCount: 0,
     waveMaggiCount: 0,
     waveBombCount: 0,
+
+    // Wind & Combo mechanics
+    wind: 0,
+    windTarget: 0,
+    windTimer: 7.5,
+    combo: 0,
+    comboTimer: 0,
+    hitstop: 0,
 
     // Spells & cooldowns
     activeSpell: 'none' as SpellId,
@@ -853,7 +682,7 @@ export default function StickmanArcherGame() {
   }, [spawnPickupInternal]);
 
   const startNewGame = useCallback(() => {
-    SoundEngine.pop();
+    ArcherAudio.jump();
     const st = getStats(saveRef.current);
     const sim = simRef.current;
     sim.isPvp = false;
@@ -889,14 +718,21 @@ export default function StickmanArcherGame() {
     sim.rapidTimer = 0;
     sim.camX = 0;
     sim.camTargetX = 0;
+    sim.wind = 0;
+    sim.windTarget = 0;
+    sim.windTimer = 8;
+    sim.combo = 0;
+    sim.comboTimer = 0;
+    sim.hitstop = 0;
     setLastDeathSummary(null);
+    setRematchReady(false);
     buildWave(1);
     setScreen('playing');
     enterFullscreen();
   }, [buildWave, selectedStartSpell, enterFullscreen]);
 
   const launchPvpMatch = useCallback((role: NetRole) => {
-    SoundEngine.confettiPop();
+    ArcherAudio.upgrade();
     const st = getStats(saveRef.current);
     const sim = simRef.current;
     sim.isPvp = true;
@@ -1090,7 +926,7 @@ export default function StickmanArcherGame() {
             maxLife: 1.0,
             big: pkt.isHead,
           });
-          // Send updated real HP immediately back to attacker!
+          // Send updated real HP immediately back to attacker (with full visual flags)!
           netRef.current?.sendImmediateState({
             type: 'state',
             x: sim.playerX,
@@ -1101,16 +937,22 @@ export default function StickmanArcherGame() {
             maxHp: sim.playerMaxHp,
             stamina: sim.playerStamina,
             maxStamina: sim.playerMaxStamina,
-            armorLv: saveRef.current.levels.armor,
+            armorLv: equalStatsRef.current ? 0 : saveRef.current.levels.armor,
             walkPhase: sim.walkPhase,
             dragging: sim.dragging,
             pullRatio: sim.dragging ? Math.min(1, Math.hypot(sim.dragVec.dx, sim.dragVec.dy) / CONFIG.maxPullPx) : 0,
+            activeSpell: sim.activeSpell,
+            burning: sim.playerBurnTicks > 0,
+            slowed: sim.playerSlowTimer > 0,
+            side: 'left',
           });
           if (sim.playerHp <= 0) {
             const winner: NetRole = role === 'host' ? 'guest' : 'host';
             netRef.current?.send({ type: 'ko', winner, reason: 'Opponent defeated you!' });
-            setLastDeathSummary({ wave: 1, kills: 0, reason: 'DEFEAT · Knocked out in duel!' });
-            netRef.current?.close();
+            ArcherAudio.defeat();
+            updateSave((prev) => ({ ...prev, pvpLosses: (prev.pvpLosses || 0) + 1 }));
+            setLastDeathSummary({ wave: 1, kills: 0, reason: 'DEFEAT · Knocked out in duel!', isPvp: true, won: false });
+            setRematchReady(true);
             sim.isPvp = false;
             sim.screen = 'home';
             setScreen('home');
@@ -1131,24 +973,50 @@ export default function StickmanArcherGame() {
           });
         } else if (pkt.type === 'ko') {
           const iWon = pkt.winner === role;
+          if (iWon) {
+            ArcherAudio.victory();
+            updateSave((prev) => ({ ...prev, pvpWins: (prev.pvpWins || 0) + 1, coins: prev.coins + 60 }));
+          } else {
+            ArcherAudio.defeat();
+            updateSave((prev) => ({ ...prev, pvpLosses: (prev.pvpLosses || 0) + 1 }));
+          }
           setLastDeathSummary({
             wave: 1,
             kills: iWon ? 1 : 0,
-            reason: iWon ? 'VICTORY! You won the duel!' : pkt.reason,
+            reason: iWon ? 'VICTORY! You won the duel! (+60🪙)' : pkt.reason,
+            isPvp: true,
+            won: iWon,
           });
-          netRef.current?.close();
+          setRematchReady(true);
           sim.isPvp = false;
           sim.screen = 'home';
           setScreen('home');
         } else if (pkt.type === 'rematch') {
+          if (typeof pkt.equalStats === 'boolean') setEqualStats(pkt.equalStats);
+          setRematchReady(false);
           launchPvpMatch(role);
         }
       }
     );
     netRef.current = session;
+    setRematchReady(false);
     if (role === 'host') session.host(roomCode);
     else session.join(roomCode);
-  }, [roomCode, launchPvpMatch]);
+  }, [roomCode, launchPvpMatch, updateSave]);
+
+  const requestRematch = useCallback(() => {
+    const sim = simRef.current;
+    if (netRef.current && netStatus === 'connected') {
+      ArcherAudio.click();
+      setRematchReady(false);
+      netRef.current.send({ type: 'rematch', equalStats: equalStatsRef.current });
+      launchPvpMatch(netRole);
+    } else if (lastDeathSummary?.isPvp) {
+      startOnlineDuel(netRole);
+    } else {
+      sim.screen = 'home';
+    }
+  }, [netStatus, netRole, launchPvpMatch, lastDeathSummary, startOnlineDuel]);
 
   useEffect(() => {
     const onUnload = () => netRef.current?.close();
@@ -1186,7 +1054,7 @@ export default function StickmanArcherGame() {
     const sim = simRef.current;
     if (sim.screen !== 'playing' || !sim.playerGrounded || sim.playerFalling) return;
     if (sim.playerStamina < CONFIG.playerJumpStaminaCost) {
-      SoundEngine.error();
+      ArcherAudio.error();
       return;
     }
     sim.playerStamina -= CONFIG.playerJumpStaminaCost;
@@ -1194,13 +1062,13 @@ export default function StickmanArcherGame() {
     sim.playerGrounded = false;
     // Slight nudge back toward center of tower when jumping for recovery
     sim.playerVx += (CONFIG.playerX - sim.playerX) * 1.1;
-    SoundEngine.pop();
+    ArcherAudio.jump();
   }, []);
 
   const triggerRapidFire = useCallback(() => {
     const sim = simRef.current;
     if (sim.screen !== 'playing' || sim.cdRapid > 0) return;
-    SoundEngine.confettiPop();
+    ArcherAudio.upgrade();
     const st = getStats(saveRef.current);
     sim.rapidTimer = CONFIG.rapidFireDuration;
     sim.rapidFireTick = 0;
@@ -1211,36 +1079,69 @@ export default function StickmanArcherGame() {
     const sim = simRef.current;
     if (sim.screen !== 'playing') {
       setSelectedStartSpell(spell);
-      SoundEngine.click();
+      ArcherAudio.click();
       return;
     }
-    if (spell === 'ember' && sim.cdEmber > 0) { SoundEngine.error(); return; }
-    if (spell === 'frost' && sim.cdFrost > 0) { SoundEngine.error(); return; }
-    if (spell === 'storm' && sim.cdStorm > 0) { SoundEngine.error(); return; }
-    if (spell === 'chainsaw' && sim.cdChainsaw > 0) { SoundEngine.error(); return; }
-    if (spell === 'hook' && sim.cdHook > 0) { SoundEngine.error(); return; }
-    SoundEngine.click();
+    if (spell === 'ember' && sim.cdEmber > 0) { ArcherAudio.error(); return; }
+    if (spell === 'frost' && sim.cdFrost > 0) { ArcherAudio.error(); return; }
+    if (spell === 'storm' && sim.cdStorm > 0) { ArcherAudio.error(); return; }
+    if (spell === 'chainsaw' && sim.cdChainsaw > 0) { ArcherAudio.error(); return; }
+    if (spell === 'hook' && sim.cdHook > 0) { ArcherAudio.error(); return; }
+    ArcherAudio.click();
     sim.activeSpell = sim.activeSpell === spell ? 'none' : spell;
   }, []);
 
   const buyUpgrade = (id: UpgradeId) => {
-    updateSave((prev) => {
-      const u = CONFIG.upgrades.find((item) => item.id === id)!;
-      const lvl = prev.levels[id] || 0;
-      if (lvl >= u.maxLvl) {
-        SoundEngine.error();
-        return prev;
-      }
-      const cost = getUpgradeCost(id, lvl);
-      if (prev.coins < cost) {
-        SoundEngine.error();
-        return prev;
-      }
-      SoundEngine.confettiPop();
+    const prev = saveRef.current;
+    const u = CONFIG.upgrades.find((item) => item.id === id)!;
+    const lvl = prev.levels[id] || 0;
+    if (lvl >= u.maxLvl) {
+      ArcherAudio.error();
+      return;
+    }
+    const cost = getUpgradeCost(id, lvl);
+    if (prev.coins < cost) {
+      ArcherAudio.error();
+      return;
+    }
+    ArcherAudio.upgrade();
+    updateSave((cur) => {
+      const curLvl = cur.levels[id] || 0;
+      const curCost = getUpgradeCost(id, curLvl);
+      if (curLvl >= u.maxLvl || cur.coins < curCost) return cur;
       return {
-        ...prev,
-        coins: prev.coins - cost,
-        levels: { ...prev.levels, [id]: lvl + 1 },
+        ...cur,
+        coins: cur.coins - curCost,
+        levels: { ...cur.levels, [id]: curLvl + 1 },
+      };
+    });
+  };
+
+  const getSpellLvl = (sp: ActiveSpellId): number =>
+    simRef.current.isPvp && equalStatsRef.current ? 0 : (saveRef.current.spellLevels?.[sp] || 0);
+
+  const buySpellUpgrade = (spell: ActiveSpellId) => {
+    const prev = saveRef.current;
+    const meta = SPELL_UPGRADE_META[spell];
+    const lvl = prev.spellLevels?.[spell] || 0;
+    if (lvl >= meta.maxLvl) {
+      ArcherAudio.error();
+      return;
+    }
+    const cost = getSpellUpgradeCost(spell, lvl);
+    if (prev.coins < cost) {
+      ArcherAudio.error();
+      return;
+    }
+    ArcherAudio.upgrade();
+    updateSave((cur) => {
+      const curLvl = cur.spellLevels?.[spell] || 0;
+      const curCost = getSpellUpgradeCost(spell, curLvl);
+      if (curLvl >= meta.maxLvl || cur.coins < curCost) return cur;
+      return {
+        ...cur,
+        coins: cur.coins - curCost,
+        spellLevels: { ...cur.spellLevels, [spell]: curLvl + 1 },
       };
     });
   };
@@ -1460,15 +1361,18 @@ export default function StickmanArcherGame() {
       }
       e.hp = 0;
       const sim = simRef.current;
-      SoundEngine.confettiPop();
+      ArcherAudio.upgrade();
       spawnRagdoll(e);
       sim.kills += 1;
-      const reward =
+      const st = getStats(saveRef.current);
+      const comboBonus = Math.min(0.6, sim.combo * 0.08);
+      const baseReward =
         CONFIG.coinKillBase +
         sim.wave * CONFIG.coinKillPerWave +
         (wasHeadshot ? CONFIG.coinHeadshotBonus : 0) +
         (wasFallKo ? CONFIG.coinFallKoBonus : 0) +
         (e.kind === 'boss' ? CONFIG.coinBossBonus : 0);
+      const reward = Math.round(baseReward * st.bountyMult * (1 + comboBonus));
 
       if (wasFallKo) {
         spawnText(e.x, Math.min(CONFIG.worldH - 40, e.y - 30), `RING OUT! +${reward}🪙`, '#FACC15', true);
@@ -1486,7 +1390,7 @@ export default function StickmanArcherGame() {
 
     const triggerDeath = (reason: string) => {
       const sim = simRef.current;
-      SoundEngine.error();
+      ArcherAudio.error();
       if (sim.isPvp) {
         const winner: NetRole = sim.netRole === 'host' ? 'guest' : 'host';
         netRef.current?.send({ type: 'ko', winner, reason: 'Opponent knocked you out!' });
@@ -1516,7 +1420,7 @@ export default function StickmanArcherGame() {
       if (!freeStamina) {
         if (sim.playerStamina < CONFIG.playerShotStaminaCost * 0.5) {
           spawnText(sim.playerX, sim.playerY - 96, 'LOW STAMINA!', '#60A5FA');
-          SoundEngine.error();
+          ArcherAudio.error();
           return;
         }
         sim.playerStamina = Math.max(0, sim.playerStamina - CONFIG.playerShotStaminaCost * (0.65 + power * 0.35));
@@ -1546,7 +1450,7 @@ export default function StickmanArcherGame() {
         sim.playerVx -= Math.cos(angle) * (28 + power * 26);
       }
 
-      SoundEngine.click();
+      ArcherAudio.click();
       sim.arrows.push({
         x: sim.playerX,
         y: sim.playerY - 46,
@@ -1598,12 +1502,21 @@ export default function StickmanArcherGame() {
       });
       if (e.stuckArrows.length > 7) e.stuckArrows.shift();
 
-      // Knockback sliding impulse! (Smaller on bosses)
+      // Knockback sliding impulse! (Smaller on bosses, boosted by Knockback + Spell upgrades)
+      const stNow = getStats(saveRef.current);
+      const spEff = spell === 'none' ? null : getSpellEffectiveStats(spell, getSpellLvl(spell));
       const kbBase =
-        spell === 'none' ? (isHead ? 260 : 175) : spell === 'hook' ? CONFIG.spells.hook.pullVx : CONFIG.spells[spell].knockback;
+        spell === 'none' ? (isHead ? 260 : 175) : spell === 'hook' ? spEff!.pullVx : spEff!.knockback;
       const dir = spell === 'hook' ? 1 : arrowVx >= 0 ? 1 : -1;
       const bossFactor = e.kind === 'boss' ? 0.35 : 1;
-      e.vx += dir * kbBase * CONFIG.enemyKnockbackScale * bossFactor;
+      e.vx += dir * kbBase * CONFIG.enemyKnockbackScale * bossFactor * stNow.knockMult;
+
+      // Combo streak tracking
+      sim.combo += 1;
+      sim.comboTimer = 5.5;
+      if (sim.combo >= 3) {
+        spawnText(e.x, e.y - 122, `${sim.combo}x COMBO!`, '#34D399', sim.combo >= 5);
+      }
 
       // Spring-ragdoll impulse on enemy hit!
       if (!e.rig) e.rig = createRig();
@@ -1612,6 +1525,7 @@ export default function StickmanArcherGame() {
       sim.shake = isHead ? CONFIG.headshotShake : CONFIG.bodyShake;
       if (isHead) {
         sim.slowMoTimer = CONFIG.headshotSlowMoSec;
+        sim.hitstop = 0.042;
         spawnText(e.x, e.y - 88, `HEADSHOT -${d}`, '#FACC15', true);
         spawnBurst(e.x, e.y - 60, '#FACC15', 18);
       } else {
@@ -1620,17 +1534,20 @@ export default function StickmanArcherGame() {
       }
 
       if (spell === 'ember') {
-        e.burnTicks = CONFIG.spells.ember.burnTicks;
+        const eff = getSpellEffectiveStats('ember', getSpellLvl('ember'));
+        e.burnTicks = eff.burnTicks;
         e.burnTimer = CONFIG.spells.ember.burnInterval;
         spawnBurst(e.x, e.y - 42, '#F97316', 18, 160, -0.35);
         spawnText(e.x, e.y - 104, 'IGNITED! 🔥', '#F97316');
       } else if (spell === 'frost') {
-        e.slowTimer = CONFIG.spells.frost.slowSec;
+        const eff = getSpellEffectiveStats('frost', getSpellLvl('frost'));
+        e.slowTimer = eff.slowSec;
       } else if (spell === 'storm') {
+        const eff = getSpellEffectiveStats('storm', getSpellLvl('storm'));
         sim.enemies.forEach((other) => {
           if (other.id === e.id || other.hp <= 0) return;
-          if (Math.hypot(other.x - e.x, other.y - e.y) <= CONFIG.spells.storm.chainRange) {
-            const chainDmg = Math.round(d * CONFIG.spells.storm.chainMult);
+          if (Math.hypot(other.x - e.x, other.y - e.y) <= eff.chainRange) {
+            const chainDmg = Math.round(d * eff.chainMult);
             other.hp = Math.max(0, other.hp - chainDmg);
             other.hitFlash = 0.16;
             other.vx += (other.x >= e.x ? 1 : -1) * 180;
@@ -1640,10 +1557,11 @@ export default function StickmanArcherGame() {
           }
         });
       } else if (spell === 'hook') {
+        const eff = getSpellEffectiveStats('hook', getSpellLvl('hook'));
         // Massive grapple yank + upward pop + long stagger so enemies fly right off their ledge!
         e.atkCooldown += 1.8;
         if (!e.falling && e.kind !== 'bat') {
-          e.vx = Math.min(e.vx, e.kind === 'boss' ? -240 : -520);
+          e.vx = Math.min(e.vx, e.kind === 'boss' ? -240 : eff.pullVx);
           e.vy = -140;
           e.y -= 6;
         }
@@ -1653,7 +1571,8 @@ export default function StickmanArcherGame() {
         // Latch the exact same chain tether from our bow to the enemy and actively reel them in!
         sim.tethers.push({ from: 'player', targetKind: 'enemy', targetId: e.id, life: 0.65, maxLife: 0.65 });
       } else if (spell === 'chainsaw') {
-        e.burnTicks = Math.max(e.burnTicks, 5);
+        const eff = getSpellEffectiveStats('chainsaw', getSpellLvl('chainsaw'));
+        e.burnTicks = Math.max(e.burnTicks, eff.bleedTicks);
         e.burnTimer = 0.5;
         spawnBurst(e.x, e.y - 40, '#F43F5E', 20);
         spawnText(e.x, e.y - 96, 'SHRED! 🪚', '#F43F5E');
@@ -1662,7 +1581,7 @@ export default function StickmanArcherGame() {
       if (e.hp <= 0) {
         killEnemy(e, isHead);
       } else {
-        SoundEngine.pop();
+        ArcherAudio.jump();
       }
     };
 
@@ -1672,8 +1591,9 @@ export default function StickmanArcherGame() {
       const reduced = Math.max(4, Math.round(rawDmg - st.armor * 0.75));
       sim.playerHp = Math.max(0, sim.playerHp - reduced);
       sim.playerHitFlash = 0.22;
-      sim.playerVx += knockDir * knockForce * CONFIG.playerKnockbackScale;
+      sim.playerVx += knockDir * knockForce * CONFIG.playerKnockbackScale * st.recoilMult;
       sim.shake = 7;
+      if (rawDmg > 0) sim.combo = 0;
       spawnText(sim.playerX, sim.playerY - 86, `-${reduced}`, '#F87171');
       if (sim.playerHp <= 0) {
         triggerDeath('Defeated in battle');
@@ -1688,7 +1608,7 @@ export default function StickmanArcherGame() {
       spawnBurst(bx, by, '#F97316', 28, 320, 0.35);
       spawnBurst(bx, by, '#FACC15', 16, 260, -0.2);
       spawnText(bx, by - 26, 'BOOM! 💥', '#FACC15', true);
-      SoundEngine.confettiPop();
+      ArcherAudio.upgrade();
 
       // Damage & blast enemies away (often off platforms!)
       for (const e of sim.enemies) {
@@ -1719,7 +1639,15 @@ export default function StickmanArcherGame() {
       last = now;
 
       const sim = simRef.current;
-      const dt = sim.slowMoTimer > 0 ? rawDt * CONFIG.headshotSlowScale : rawDt;
+      if (sim.hitstop > 0) {
+        sim.hitstop = Math.max(0, sim.hitstop - rawDt);
+      }
+      const dt =
+        sim.hitstop > 0
+          ? rawDt * 0.08
+          : sim.slowMoTimer > 0
+          ? rawDt * CONFIG.headshotSlowScale
+          : rawDt;
       if (sim.slowMoTimer > 0) sim.slowMoTimer = Math.max(0, sim.slowMoTimer - rawDt);
       sim.time += dt;
 
@@ -2001,13 +1929,17 @@ export default function StickmanArcherGame() {
             if (e.kind === 'mage') {
               sim.orbs.push({ x: e.x, y: e.y - 46, vx: -155, vy: -30, dmg: 10 + sim.wave * 1.6, life: 0, color: '#38BDF8' });
             } else if (e.kind === 'boss') {
+              const enraged = e.hp < e.maxHp * 0.5;
+              if (enraged) e.atkCooldown = Math.max(1.05, e.atkCooldown * 0.72);
               e.patternFlip = (e.patternFlip + 1) % 2;
               if (e.patternFlip === 0) {
-                [-0.12, 0, 0.12].forEach((offset) => {
+                const fan = enraged ? [-0.2, -0.1, 0, 0.1, 0.2] : [-0.12, 0, 0.12];
+                fan.forEach((offset) => {
                   const ang = Math.atan2(vy, vx) + offset;
-                  const spd = Math.hypot(vx, vy);
+                  const spd = Math.hypot(vx, vy) * (enraged ? 1.08 : 1);
                   sim.arrows.push({ x: e.x, y: e.y - 54, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, owner: 'enemy', spell: 'ember', dmg: 12 + sim.wave * 1.6, life: 0, trail: [] });
                 });
+                if (enraged) spawnText(e.x, e.y - 120, 'ENRAGED!', '#FB7185', true);
               } else {
                 sim.orbs.push(
                   { x: e.x, y: e.y - 68, vx: -145, vy: -85, dmg: 13 + sim.wave * 1.7, life: 0, color: '#F97316' },
@@ -2043,16 +1975,34 @@ export default function StickmanArcherGame() {
           }
         }
 
+        // Shifting wind (starts gently from Wave 2+, smooth interpolation) & combo decay
+        if (!sim.isPvp && sim.wave >= 2) {
+          sim.windTimer -= dt;
+          if (sim.windTimer <= 0) {
+            sim.windTimer = 6.5 + Math.random() * 4.5;
+            const maxWind = Math.min(115, 28 + sim.wave * 9);
+            sim.windTarget = (Math.random() * 2 - 1) * maxWind;
+          }
+          sim.wind += (sim.windTarget - sim.wind) * Math.min(1, dt * 1.4);
+        } else {
+          sim.wind += (0 - sim.wind) * Math.min(1, dt * 2);
+        }
+        if (sim.comboTimer > 0) {
+          sim.comboTimer -= dt;
+          if (sim.comboTimer <= 0) sim.combo = 0;
+        }
+
         // Arrows
         for (let i = sim.arrows.length - 1; i >= 0; i--) {
           const a = sim.arrows[i];
           a.life += dt;
           const arrowWeight = a.spell === 'none' ? 1.0 : CONFIG.spells[a.spell].weight;
+          a.vx += sim.wind * dt;
           a.vy += CONFIG.gravity * arrowWeight * dt;
           a.x += a.vx * dt;
           a.y += a.vy * dt;
           a.trail.push({ x: a.x, y: a.y });
-          if (a.trail.length > 14) a.trail.shift();
+          if (a.trail.length > 18) a.trail.shift();
 
           // Live mid-flight elemental particles per arrow type!
           if (a.spell === 'ember' && Math.random() < 0.7) {
@@ -2130,7 +2080,7 @@ export default function StickmanArcherGame() {
                   a.carriedPickup = 'apple';
                   spawnBurst(pk.x, pk.y, '#EF4444', 16);
                   spawnText(pk.x, pk.y - 20, `+${CONFIG.appleHeal} HP 🍎`, '#4ADE80', true);
-                  SoundEngine.chime();
+                  ArcherAudio.deflect();
                 } else if (pk.kind === 'maggi') {
                   sim.playerHp = Math.min(sim.playerMaxHp, sim.playerHp + CONFIG.maggiHeal);
                   sim.playerStamina = sim.playerMaxStamina;
@@ -2138,7 +2088,7 @@ export default function StickmanArcherGame() {
                   sim.cdEmber = 0; sim.cdFrost = 0; sim.cdStorm = 0; sim.cdChainsaw = 0; sim.cdHook = 0;
                   spawnBurst(pk.x, pk.y, '#FACC15', 20);
                   spawnText(pk.x, pk.y - 22, '2AM MAGGI! FULL STAMINA 🍜', '#FACC15', true);
-                  SoundEngine.confettiPop();
+                  ArcherAudio.upgrade();
                 } else {
                   explodeBomb(pk.x, pk.y);
                   remove = true;
@@ -2154,7 +2104,7 @@ export default function StickmanArcherGame() {
                 if (Math.hypot(a.x - o.x, a.y - o.y) < 23) {
                   spawnBurst(o.x, o.y, o.color, 12);
                   spawnText(o.x, o.y - 16, 'DEFLECTED!', '#38BDF8');
-                  SoundEngine.chime();
+                  ArcherAudio.deflect();
                   sim.orbs.splice(j, 1);
                   remove = true;
                   break;
@@ -2170,7 +2120,8 @@ export default function StickmanArcherGame() {
               const inLegs = Math.abs(a.x - rp.x) < 19 && a.y > rp.y - 22 && a.y <= rp.y + 4;
               if (headDist < 16 || inBody || inLegs) {
                 const isHead = headDist < 16;
-                const mult = isHead ? CONFIG.headMult : inBody ? CONFIG.bodyMult : CONFIG.limbMult;
+                const stHit = getStats(saveRef.current);
+                const mult = isHead ? stHit.headMult : inBody ? CONFIG.bodyMult : CONFIG.limbMult;
                 const d = Math.max(1, Math.round(a.dmg * mult));
                 rp.hitFlash = 0.2;
                 // Spring-ragdoll impulse on remote opponent hit!
@@ -2219,7 +2170,7 @@ export default function StickmanArcherGame() {
                   color: a.spell === 'none' ? '#D6B98C' : CONFIG.spells[a.spell].color,
                 });
                 if (rp.stuckArrows.length > 6) rp.stuckArrows.shift();
-                SoundEngine.pop();
+                ArcherAudio.jump();
                 netRef.current?.send({
                   type: 'hit',
                   dmg: d,
@@ -2263,19 +2214,20 @@ export default function StickmanArcherGame() {
                       color: '#475569',
                       isShield: true,
                     });
-                    SoundEngine.confettiPop();
+                    ArcherAudio.upgrade();
                   } else {
                     spawnText(e.x - 16, e.y - 44, `BLOCK -${shieldDmg}`, '#93C5FD');
                     spawnBurst(a.x, a.y, '#CBD5E1', 9);
-                    SoundEngine.click();
+                    ArcherAudio.click();
                   }
                   remove = true;
                   break;
                 }
 
                 const ang = Math.atan2(a.vy, a.vx);
+                const stHit = getStats(saveRef.current);
                 if (headDist < 15.5 * scale) {
-                  damageEnemy(e, a.dmg * CONFIG.headMult, true, a.spell, a.x - e.x, a.y - e.y, ang, a.vx);
+                  damageEnemy(e, a.dmg * stHit.headMult, true, a.spell, a.x - e.x, a.y - e.y, ang, a.vx);
                   remove = true;
                   break;
                 } else if (inBody) {
@@ -2409,6 +2361,8 @@ export default function StickmanArcherGame() {
             bossHp: boss ? Math.round(boss.hp) : 0,
             bossMaxHp: boss ? boss.maxHp : 0,
             waveBanner: sim.waveBannerTimer > 0 ? sim.waveBannerText : '',
+            wind: Math.round(sim.wind),
+            combo: sim.combo,
           });
         }
       }
@@ -2476,6 +2430,54 @@ export default function StickmanArcherGame() {
       // Blit pre-rendered static sky/aurora/moon/mountains backdrop in a single GPU call!
       ctx.drawImage(bgCanvas, 0, 0);
 
+      // Animated sweeping aurora ribbons across the upper sky
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      const aurShift = sim.time * 0.28;
+      for (let r = 0; r < 2; r++) {
+        ctx.beginPath();
+        const baseY = r === 0 ? 118 : 162;
+        ctx.moveTo(0, baseY);
+        for (let x = 0; x <= CONFIG.worldW; x += 80) {
+          const y = baseY + Math.sin(x * 0.0052 + aurShift + r * 2.1) * 26 + Math.cos(x * 0.009 - aurShift * 0.7) * 12;
+          ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = r === 0 ? 'rgba(125,211,252,0.09)' : 'rgba(244,114,182,0.075)';
+        ctx.lineWidth = r === 0 ? 44 : 36;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Subtle drifting parallax cloud bands
+      ctx.fillStyle = 'rgba(255,244,230,0.045)';
+      for (let c = 0; c < 4; c++) {
+        const cw = 210 + (c % 2) * 85;
+        const speed = 6 + c * 2.5 + sim.wind * 0.14;
+        const cx = (((c * 310 + sim.time * speed) % (CONFIG.worldW + cw * 2)) + (CONFIG.worldW + cw * 2)) % (CONFIG.worldW + cw * 2) - cw;
+        const cy = 96 + (c % 3) * 58;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, cw * 0.5, 18 + (c % 2) * 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Occasional shooting star streaking smoothly across the night sky
+      const shootCycle = sim.time % 9.5;
+      if (shootCycle < 0.75) {
+        const p = shootCycle / 0.75;
+        const sx = 240 + p * 680;
+        const sy = 42 + p * 128;
+        const grad = ctx.createLinearGradient(sx, sy, sx - 90, sy - 18);
+        grad.addColorStop(0, `rgba(255,248,220,${(1 - p) * 0.85})`);
+        grad.addColorStop(1, 'rgba(255,248,220,0)');
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx - 90, sy - 18);
+        ctx.stroke();
+      }
+
       // Twinkling stars (using precomputed coordinates, fillRect is faster than arc)
       ctx.fillStyle = '#FFF7E8';
       for (let i = 0; i < stars.length; i++) {
@@ -2486,8 +2488,8 @@ export default function StickmanArcherGame() {
       ctx.globalAlpha = 1;
 
       // Drifting cyan & warm gold atmospheric dust motes (lightweight rects)
-      for (let d = 0; d < 22; d++) {
-        const dx = ((d * 97 + sim.time * (12 + (d % 4) * 4)) % CONFIG.worldW);
+      for (let d = 0; d < 24; d++) {
+        const dx = (((d * 97 + sim.time * (12 + (d % 4) * 4 + sim.wind * 0.35)) % CONFIG.worldW) + CONFIG.worldW) % CONFIG.worldW;
         const dy = ((d * 61 - sim.time * (8 + (d % 3) * 3)) % CONFIG.worldH + CONFIG.worldH) % CONFIG.worldH;
         ctx.fillStyle = d % 2 === 0 ? '#7DD3FC' : '#FDE68A';
         ctx.globalAlpha = 0.18 + 0.2 * Math.sin(sim.time * 2 + d);
@@ -2495,6 +2497,29 @@ export default function StickmanArcherGame() {
         ctx.fillRect(dx, dy, sz, sz);
       }
       ctx.globalAlpha = 1;
+
+      // Subtle wind streaks reflecting live wind force!
+      if (Math.abs(sim.wind) > 8) {
+        ctx.strokeStyle = 'rgba(224,242,254,0.16)';
+        ctx.lineWidth = 1.4;
+        const wDir = Math.sign(sim.wind);
+        const streakLen = 18 + Math.min(44, Math.abs(sim.wind) * 0.4);
+        ctx.beginPath();
+        for (let ws = 0; ws < 8; ws++) {
+          const wx = (((ws * 173 + sim.time * sim.wind * 2.4) % CONFIG.worldW) + CONFIG.worldW) % CONFIG.worldW;
+          const wy = 90 + ws * 58;
+          ctx.moveTo(wx, wy);
+          ctx.lineTo(wx + wDir * streakLen, wy);
+        }
+        ctx.stroke();
+      }
+
+      // Soft warm/purple bottom abyss glow so towers pop with depth
+      const abyssGlow = ctx.createLinearGradient(0, CONFIG.worldH - 110, 0, CONFIG.worldH);
+      abyssGlow.addColorStop(0, 'rgba(139,92,246,0)');
+      abyssGlow.addColorStop(1, 'rgba(15,10,28,0.52)');
+      ctx.fillStyle = abyssGlow;
+      ctx.fillRect(0, CONFIG.worldH - 110, CONFIG.worldW, 110);
 
       ctx.save();
       ctx.translate(-sim.camX, 0);
@@ -3289,10 +3314,11 @@ export default function StickmanArcherGame() {
         ctx.stroke();
         ctx.restore();
 
+        const spPreviewWeight = sim.activeSpell === 'none' ? 1.0 : CONFIG.spells[sim.activeSpell].weight;
         for (let i = 1; i <= CONFIG.previewDots; i++) {
           const t = i * CONFIG.previewStepSec;
-          const px = sim.playerX + pvx * t;
-          const py = sim.playerY - 46 + pvy * t + 0.5 * CONFIG.gravity * t * t;
+          const px = sim.playerX + pvx * t + 0.5 * sim.wind * t * t;
+          const py = sim.playerY - 46 + pvy * t + 0.5 * CONFIG.gravity * spPreviewWeight * t * t;
           const dotR = Math.max(2, 4.8 - i * 0.26);
           const alpha = Math.max(0.18, 0.94 - i * 0.08);
           // Zero-cost layered halo instead of expensive shadowBlur!
@@ -3713,7 +3739,7 @@ export default function StickmanArcherGame() {
     const power = Math.max(0.22, len / CONFIG.maxPullPx);
     const ang = Math.atan2(-sim.dragVec.dy, -sim.dragVec.dx);
     if (sim.playerStamina < CONFIG.playerShotStaminaCost * 0.5) {
-      SoundEngine.error();
+      ArcherAudio.error();
       return;
     }
     sim.playerStamina = Math.max(0, sim.playerStamina - CONFIG.playerShotStaminaCost * (0.65 + power * 0.35));
@@ -3728,18 +3754,23 @@ export default function StickmanArcherGame() {
     const speed = (CONFIG.minSpeed + power * (CONFIG.maxSpeed - CONFIG.minSpeed)) * st.speedMult * speedFatigue;
 
     let dmg = st.dmg * dmgFatigue;
-    if (sp === 'ember') { dmg *= CONFIG.spells.ember.dmgMult; sim.cdEmber = CONFIG.spells.ember.cooldown * st.cdMult; }
-    else if (sp === 'frost') { dmg *= CONFIG.spells.frost.dmgMult; sim.cdFrost = CONFIG.spells.frost.cooldown * st.cdMult; }
-    else if (sp === 'storm') { dmg *= CONFIG.spells.storm.dmgMult; sim.cdStorm = CONFIG.spells.storm.cooldown * st.cdMult; }
-    else if (sp === 'chainsaw') { dmg *= CONFIG.spells.chainsaw.dmgMult; sim.cdChainsaw = CONFIG.spells.chainsaw.cooldown * st.cdMult; }
-    else if (sp === 'hook') { dmg *= CONFIG.spells.hook.dmgMult; sim.cdHook = CONFIG.spells.hook.cooldown * st.cdMult; }
+    if (sp !== 'none') {
+      const spEff = getSpellEffectiveStats(sp, getSpellLvl(sp));
+      dmg *= spEff.dmgMult * st.spellMult;
+      const cd = spEff.cooldown * st.cdMult;
+      if (sp === 'ember') sim.cdEmber = cd;
+      else if (sp === 'frost') sim.cdFrost = cd;
+      else if (sp === 'storm') sim.cdStorm = cd;
+      else if (sp === 'chainsaw') sim.cdChainsaw = cd;
+      else if (sp === 'hook') sim.cdHook = cd;
+    }
     sim.activeSpell = 'none';
 
     if (!sim.playerFalling && sim.playerGrounded) {
-      sim.playerVx -= Math.cos(ang) * (28 + power * 26);
+      sim.playerVx -= Math.cos(ang) * (28 + power * 26) * st.recoilMult;
     }
 
-    SoundEngine.click();
+    ArcherAudio.bowRelease(power, sp);
     const arrowPkt = {
       x: sim.playerX,
       y: sim.playerY - 46,
@@ -3756,6 +3787,30 @@ export default function StickmanArcherGame() {
     });
     if (sim.isPvp) {
       netRef.current?.send({ type: 'fire', ...arrowPkt, side: 'left' });
+    }
+
+    // Volley (Multi-Shot) perk: chance to loose a bonus twin arrow at a slight spread!
+    if (st.volleyChance > 0 && Math.random() < st.volleyChance) {
+      const spread = (Math.random() < 0.5 ? -1 : 1) * 0.045;
+      const vAng = ang + spread;
+      const volleyPkt = {
+        x: sim.playerX,
+        y: sim.playerY - 48,
+        vx: Math.cos(vAng) * speed * 0.96,
+        vy: Math.sin(vAng) * speed * 0.96,
+        spell: 'none' as SpellId,
+        dmg: dmg * 0.72,
+      };
+      sim.arrows.push({
+        ...volleyPkt,
+        owner: 'player',
+        life: 0,
+        trail: [],
+      });
+      if (sim.isPvp) {
+        netRef.current?.send({ type: 'fire', ...volleyPkt, side: 'left' });
+      }
+      sim.texts.push({ x: sim.playerX + 18, y: sim.playerY - 82, text: 'VOLLEY!', color: '#34D399', life: 0, maxLife: 0.75 });
     }
   };
 
@@ -3798,6 +3853,17 @@ export default function StickmanArcherGame() {
             <span className="px-2.5 py-1 rounded-full" style={{ background: 'var(--bg-main)', color: 'var(--accent-strong)' }}>
               🪙 {save.coins}
             </span>
+            {Math.abs(hud.wind) > 6 && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-200">
+                <Wind className="w-3 h-3" />
+                {hud.wind > 0 ? `→ ${hud.wind}` : `← ${Math.abs(hud.wind)}`}
+              </span>
+            )}
+            {hud.combo >= 2 && (
+              <span className="px-2.5 py-1 rounded-full bg-emerald-500/25 border border-emerald-400/50 text-emerald-200">
+                {hud.combo}x
+              </span>
+            )}
           </div>
 
           <div className="flex items-center gap-1.5 flex-wrap">
@@ -3839,6 +3905,14 @@ export default function StickmanArcherGame() {
               aria-label="Home Menu"
             >
               <Home className="w-3.5 h-3.5" />
+            </button>
+            <button
+              onClick={toggleMute}
+              className="p-2 rounded-xl cursor-pointer bg-white/10 text-white hover:bg-white/20"
+              title={muted ? 'Unmute Audio' : 'Mute Audio'}
+              aria-label="Toggle Mute"
+            >
+              {muted ? <VolumeX className="w-3.5 h-3.5 text-rose-300" /> : <Volume2 className="w-3.5 h-3.5" />}
             </button>
             <button
               onClick={toggleFullscreen}
@@ -3952,10 +4026,18 @@ export default function StickmanArcherGame() {
             >
               {/* Top Mode Switcher (1P AI vs 2P ONLINE) & Stats Bar */}
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/15 pb-2">
-                <div className="flex items-center gap-2 font-mono text-xs sm:text-sm font-black">
+                <div className="flex items-center gap-2 font-mono text-xs sm:text-sm font-black flex-wrap">
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/45 border border-[#D6B98C]/40 text-[#FACC15]">
                     <Skull className="w-3.5 h-3.5" /> {save.coins}
                   </span>
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/40 border border-white/15 text-[10px] text-white/80">
+                    <Trophy className="w-3 h-3 text-[#FACC15]" /> W{save.bestWave} · {save.bestKills}K
+                  </span>
+                  {(save.pvpWins > 0 || save.pvpLosses > 0) && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-500/20 border border-rose-400/35 text-[10px] text-rose-200">
+                      2P {save.pvpWins}W–{save.pvpLosses}L
+                    </span>
+                  )}
                   <div className="inline-flex rounded-full bg-black/50 p-0.5 border border-white/15 text-[11px]">
                     <button
                       onClick={() => setGameMode('ai')}
@@ -4015,7 +4097,19 @@ export default function StickmanArcherGame() {
                       {netDetail || 'Both play from the left side on your own screen!'}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <button
+                      onClick={() => setEqualStats((v) => !v)}
+                      className="px-3 py-1.5 rounded-full font-black text-[10px] cursor-pointer border transition"
+                      style={{
+                        background: equalStats ? '#10B981' : '#0B0810',
+                        borderColor: equalStats ? '#6EE7B7' : 'rgba(214,185,140,0.4)',
+                        color: equalStats ? '#052E16' : '#E2E8F0',
+                      }}
+                      title="Ignore coin upgrades for a pure-skill duel"
+                    >
+                      {equalStats ? 'EQUAL STATS: ON' : 'EQUAL STATS: OFF'}
+                    </button>
                     <button
                       onClick={() => startOnlineDuel('host')}
                       className="px-4 py-1.5 rounded-full font-black cursor-pointer hover:brightness-110 active:scale-95"
@@ -4034,11 +4128,32 @@ export default function StickmanArcherGame() {
                 </div>
               )}
 
-              {/* Death banner if returning from death */}
+              {/* Death / Victory banner with instant REMATCH for 2P duels */}
               {lastDeathSummary && (
-                <div className="px-3 py-1.5 rounded-xl bg-rose-500/20 border border-rose-400/40 font-mono text-[11px] text-rose-200 flex items-center justify-between">
-                  <span>💀 {lastDeathSummary.reason} — Wave {lastDeathSummary.wave}, {lastDeathSummary.kills} Kills</span>
-                  <span className="text-[#FACC15]">Upgrade &amp; drop right back in!</span>
+                <div
+                  className={`px-3 py-2 rounded-xl border font-mono text-[11px] flex flex-wrap items-center justify-between gap-2 ${
+                    lastDeathSummary.won
+                      ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-100'
+                      : 'bg-rose-500/20 border-rose-400/40 text-rose-200'
+                  }`}
+                >
+                  <span>
+                    {lastDeathSummary.won ? '🏆' : '💀'} {lastDeathSummary.reason}
+                    {!lastDeathSummary.isPvp && ` — Wave ${lastDeathSummary.wave}, ${lastDeathSummary.kills} Kills`}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    {(lastDeathSummary.isPvp || rematchReady) && (
+                      <button
+                        onClick={requestRematch}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full font-black text-[11px] cursor-pointer bg-[#FACC15] text-[#211713] hover:brightness-110 active:scale-95 transition"
+                      >
+                        <RotateCcw className="w-3 h-3" /> REMATCH
+                      </button>
+                    )}
+                    {!lastDeathSummary.isPvp && (
+                      <span className="text-[#FACC15]">Upgrade &amp; drop right back in!</span>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -4074,9 +4189,31 @@ export default function StickmanArcherGame() {
                   </div>
                 </div>
 
-                {/* CENTER: Coin Upgrades Stack (exactly like screenshot!) */}
+                {/* CENTER: Coin Upgrades Stack with Core / Mastery Tabs */}
                 <div className="md:col-span-5 flex flex-col justify-center gap-1.5">
-                  {CONFIG.upgrades.map((u) => {
+                  <div className="flex items-center gap-1 mb-0.5 font-mono text-[10px] font-black">
+                    <button
+                      onClick={() => setUpgradeTab('core')}
+                      className={`flex-1 py-1 rounded-lg border cursor-pointer transition ${
+                        upgradeTab === 'core'
+                          ? 'bg-[#D6B98C] text-[#211713] border-[#D6B98C]'
+                          : 'bg-black/35 text-white/70 border-white/15 hover:bg-white/10'
+                      }`}
+                    >
+                      CORE (7)
+                    </button>
+                    <button
+                      onClick={() => setUpgradeTab('mastery')}
+                      className={`flex-1 py-1 rounded-lg border cursor-pointer transition ${
+                        upgradeTab === 'mastery'
+                          ? 'bg-[#34D399] text-[#052E16] border-[#6EE7B7]'
+                          : 'bg-black/35 text-white/70 border-white/15 hover:bg-white/10'
+                      }`}
+                    >
+                      MASTERY (5)
+                    </button>
+                  </div>
+                  {CONFIG.upgrades.filter((u) => u.group === upgradeTab).map((u) => {
                     const lvl = save.levels[u.id] || 0;
                     const maxed = lvl >= u.maxLvl;
                     const cost = getUpgradeCost(u.id, lvl);
@@ -4106,29 +4243,51 @@ export default function StickmanArcherGame() {
                   })}
                 </div>
 
-                {/* RIGHT: Vertical Arrow / Spell Strip */}
+                {/* RIGHT: Vertical Arrow / Spell Strip + Inline Spell Upgrades */}
                 <div className="md:col-span-3 flex flex-col justify-center gap-1.5">
                   <p className="font-mono text-[10px] font-bold tracking-widest text-white/60 text-center">
-                    STARTING ARROW
+                    SPELLS &amp; UPGRADES
                   </p>
                   {spellStrip.map((sp) => {
+                    const spId = sp.id as ActiveSpellId;
                     const active = selectedStartSpell === sp.id;
+                    const meta = SPELL_UPGRADE_META[spId];
+                    const lvl = save.spellLevels?.[spId] || 0;
+                    const maxed = lvl >= meta.maxLvl;
+                    const cost = getSpellUpgradeCost(spId, lvl);
+                    const canBuy = !maxed && save.coins >= cost;
                     return (
-                      <button
-                        key={sp.id}
-                        onClick={() => selectSpell(sp.id)}
-                        className={`w-full px-3 py-2 rounded-lg font-mono text-[11px] font-black flex items-center justify-between border transition cursor-pointer ${
-                          active
-                            ? 'bg-[#F4ECE4] text-[#1B171D] border-[#D6B98C] scale-[1.02]'
-                            : 'bg-black/35 text-white border-white/15 hover:bg-white/10'
-                        }`}
-                      >
-                        <span className="flex items-center gap-1.5" style={{ color: active ? '#1B171D' : sp.color }}>
-                          {sp.icon}
-                          {sp.label}
-                        </span>
-                        <span className="text-[9px] opacity-70">{active ? 'READY' : 'PICK'}</span>
-                      </button>
+                      <div key={sp.id} className="flex items-stretch gap-1">
+                        <button
+                          onClick={() => selectSpell(sp.id)}
+                          className={`flex-1 min-w-0 px-2.5 py-1.5 rounded-lg font-mono text-[11px] font-black flex items-center justify-between border transition cursor-pointer ${
+                            active
+                              ? 'bg-[#F4ECE4] text-[#1B171D] border-[#D6B98C]'
+                              : 'bg-black/35 text-white border-white/15 hover:bg-white/10'
+                          }`}
+                          title={`Select starting spell (${meta.perk})`}
+                        >
+                          <span className="flex items-center gap-1.5 truncate" style={{ color: active ? '#1B171D' : sp.color }}>
+                            {sp.icon}
+                            {sp.label}
+                          </span>
+                          <span className="text-[9px] opacity-75 shrink-0 ml-1">Lv.{lvl}</span>
+                        </button>
+                        <button
+                          onClick={() => buySpellUpgrade(spId)}
+                          disabled={maxed}
+                          title={`Upgrade ${sp.label}: ${meta.perk}`}
+                          className={`px-2 py-1 rounded-lg font-mono text-[10px] font-black border flex items-center gap-0.5 shrink-0 transition cursor-pointer active:scale-95 ${
+                            maxed
+                              ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/35 cursor-default'
+                              : canBuy
+                              ? 'bg-[#FACC15] text-[#211713] border-[#FDE047] hover:brightness-110'
+                              : 'bg-black/35 text-white/45 border-white/10'
+                          }`}
+                        >
+                          {maxed ? 'MAX' : `▲${cost}`}
+                        </button>
+                      </div>
                     );
                   })}
                 </div>

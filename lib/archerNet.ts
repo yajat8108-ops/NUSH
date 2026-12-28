@@ -54,7 +54,7 @@ export type DuelPacket =
       holdDuration: number;
     }
   | { type: 'ko'; winner: NetRole; reason: string }
-  | { type: 'rematch' };
+  | { type: 'rematch'; equalStats?: boolean };
 
 // Firebase Realtime Database REST + Server-Sent Events (SSE) streaming transport.
 // Zero extra npm packages, zero NAT/UDP blocks, zero 429 limits on Spark free tier.
