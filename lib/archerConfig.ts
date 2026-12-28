@@ -217,26 +217,106 @@ export const COSMETICS: Record<CosmeticSlot, CosmeticItem[]> = {
     { id: 'crimson', slot: 'cape', name: 'Crimson Royal', cost: 90, color: '#9F1239', secondary: '#FB7185' },
     { id: 'starlight', slot: 'cape', name: 'Starlight', cost: 140, color: '#6D28D9', secondary: '#C4B5FD' },
     { id: 'gold', slot: 'cape', name: 'Sovereign Gold', cost: 220, color: '#D97706', secondary: '#FDE047' },
+    // High-contrast Romantic Capes
+    { id: 'rose_silk', slot: 'cape', name: 'Velvet Rose', cost: 160, color: '#E11D48', secondary: '#FFF1F2', trim: '#FDE047' },
+    { id: 'cupid_wing', slot: 'cape', name: 'Cupid Ivory', cost: 180, color: '#FFF7ED', secondary: '#FB7185', trim: '#E11D48' },
+    { id: 'midnight_love', slot: 'cape', name: 'Midnight Heart', cost: 190, color: '#09090B', secondary: '#F43F5E', trim: '#FDE047' },
   ],
   helmet: [
     { id: 'plume', slot: 'helmet', name: 'Classic Plume', cost: 0, color: '#D6B98C', secondary: '#EF4444' },
     { id: 'crown', slot: 'helmet', name: 'Royal Crown', cost: 160, color: '#FACC15', secondary: '#FB7185' },
     { id: 'samurai', slot: 'helmet', name: 'Ronin Horns', cost: 180, color: '#F43F5E', secondary: '#FDE68A' },
     { id: 'wizard', slot: 'helmet', name: 'Archmage Hat', cost: 150, color: '#38BDF8', secondary: '#E0F2FE' },
+    // High-contrast Romantic Helmets
+    { id: 'heart_crown', slot: 'helmet', name: 'Heart Tiara', cost: 190, color: '#FDA4AF', secondary: '#9F1239', trim: '#FFF1F2' },
+    { id: 'cupid_halo', slot: 'helmet', name: 'Cupid Halo', cost: 210, color: '#FEF08A', secondary: '#F43F5E', trim: '#FFFFFF' },
+    { id: 'rose_beret', slot: 'helmet', name: 'Rose Plume', cost: 170, color: '#FFF1F2', secondary: '#E11D48', trim: '#FDE047' },
   ],
   outfit: [
     { id: 'steel', slot: 'outfit', name: 'Iron Guard', cost: 0, color: '#52525B', secondary: '#71717A', trim: '#D6B98C' },
     { id: 'shadow', slot: 'outfit', name: 'Midnight Rogue', cost: 120, color: '#1E1B4B', secondary: '#312E81', trim: '#818CF8' },
     { id: 'rose', slot: 'outfit', name: 'Sakura Knight', cost: 140, color: '#831843', secondary: '#9D174D', trim: '#FDA4AF' },
     { id: 'paladin', slot: 'outfit', name: 'Solar Paladin', cost: 210, color: '#78350F', secondary: '#92400E', trim: '#FDE047' },
+    // High-contrast Romantic Clothes / Outfits
+    { id: 'velvet_date', slot: 'outfit', name: 'Velvet Tux', cost: 180, color: '#4C0519', secondary: '#9F1239', trim: '#FEF08A' },
+    { id: 'ivory_vow', slot: 'outfit', name: 'Ivory Vow', cost: 200, color: '#F8FAFC', secondary: '#FB7185', trim: '#9F1239' },
+    { id: 'stargaze_suit', slot: 'outfit', name: 'Starlight Vow', cost: 190, color: '#0F172A', secondary: '#F472B6', trim: '#38BDF8' },
   ],
   tower: [
     { id: 'stone', slot: 'tower', name: 'Castle Stone', cost: 0, color: '#52525B', secondary: '#3730A3', trim: '#D6B98C' },
     { id: 'obsidian', slot: 'tower', name: 'Obsidian Spire', cost: 150, color: '#1E1B4B', secondary: '#7C3AED', trim: '#C4B5FD' },
     { id: 'sandstone', slot: 'tower', name: 'Sun Citadel', cost: 170, color: '#92400E', secondary: '#DC2626', trim: '#FDE68A' },
     { id: 'sakura', slot: 'tower', name: 'Rose Keep', cost: 190, color: '#4C1D3D', secondary: '#DB2777', trim: '#FBCFE8' },
+    // High-contrast Romantic Towers
+    { id: 'rose_palace', slot: 'tower', name: 'Crimson Palace', cost: 210, color: '#FFF1F2', secondary: '#E11D48', trim: '#FDE047' },
+    { id: 'moon_chapel', slot: 'tower', name: 'Moon Chapel', cost: 220, color: '#0F172A', secondary: '#F472B6', trim: '#E0F2FE' },
+    { id: 'candle_villa', slot: 'tower', name: 'Candlelit Arch', cost: 200, color: '#7C2D12', secondary: '#F43F5E', trim: '#FEF08A' },
   ],
 };
+
+export interface CosmeticPack {
+  id: string;
+  name: string;
+  emoji: string;
+  packCost: number;
+  items: Record<CosmeticSlot, string>;
+  accent: string;
+  contrastBg: string;
+}
+
+export const COSMETIC_PACKS: CosmeticPack[] = [
+  {
+    id: 'velvet_romance',
+    name: 'Velvet Romance Pack',
+    emoji: '🌹',
+    packCost: 480, // Individually: 160 + 190 + 180 + 200 = 730 (Save 250 / ~34%)
+    items: {
+      cape: 'rose_silk',
+      helmet: 'heart_crown',
+      outfit: 'velvet_date',
+      tower: 'candle_villa',
+    },
+    accent: '#FB7185',
+    contrastBg: '#2A0613',
+  },
+  {
+    id: 'cupid_ivory',
+    name: 'Cupid Ivory Pack',
+    emoji: '💘',
+    packCost: 520, // Individually: 180 + 210 + 200 + 210 = 800 (Save 280 / 35%)
+    items: {
+      cape: 'cupid_wing',
+      helmet: 'cupid_halo',
+      outfit: 'ivory_vow',
+      tower: 'rose_palace',
+    },
+    accent: '#FEF08A',
+    contrastBg: '#1F0F1C',
+  },
+  {
+    id: 'midnight_date',
+    name: 'Midnight Date Pack',
+    emoji: '🌙',
+    packCost: 495, // Individually: 190 + 170 + 190 + 220 = 770 (Save 275 / ~36%)
+    items: {
+      cape: 'midnight_love',
+      helmet: 'rose_beret',
+      outfit: 'stargaze_suit',
+      tower: 'moon_chapel',
+    },
+    accent: '#38BDF8',
+    contrastBg: '#090D1F',
+  },
+];
+
+export function getPackIndividualCost(pack: CosmeticPack): number {
+  return (
+    getCosmetic('cape', pack.items.cape).cost +
+    getCosmetic('helmet', pack.items.helmet).cost +
+    getCosmetic('outfit', pack.items.outfit).cost +
+    getCosmetic('tower', pack.items.tower).cost
+  );
+}
 
 export const DEFAULT_EQUIPPED: Record<CosmeticSlot, string> = {
   cape: 'slate',

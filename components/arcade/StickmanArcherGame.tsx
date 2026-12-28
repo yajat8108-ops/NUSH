@@ -30,6 +30,7 @@ import {
   ActiveSpellId,
   CONFIG,
   COSMETICS,
+  COSMETIC_PACKS,
   CosmeticSlot,
   DEFAULT_SAVE,
   EnemyKind,
@@ -41,6 +42,7 @@ import {
   UpgradeId,
   computeStats,
   getCosmetic,
+  getPackIndividualCost,
   getSpellEffectiveStats,
   getSpellUpgradeCost,
   getUpgradeCost,
@@ -253,7 +255,7 @@ export default function StickmanArcherGame() {
   const equalStatsRef = useRef(false);
   equalStatsRef.current = equalStats;
   const [upgradeTab, setUpgradeTab] = useState<'core' | 'mastery' | 'style'>('core');
-  const [styleSlot, setStyleSlot] = useState<CosmeticSlot>('cape');
+  const [styleSlot, setStyleSlot] = useState<'packs' | CosmeticSlot>('packs');
   const [muted, setMuted] = useState(false);
   const [rematchReady, setRematchReady] = useState(false);
   const toggleMute = useCallback(() => {
@@ -1145,6 +1147,37 @@ export default function StickmanArcherGame() {
         coins: s.coins - item.cost,
         ownedCosmetics: [...(s.ownedCosmetics || []), id],
         equipped: { ...s.equipped, [slot]: id },
+      };
+    });
+  };
+
+  const buyOrEquipPack = (packId: string) => {
+    const pack = COSMETIC_PACKS.find((p) => p.id === packId);
+    if (!pack) return;
+    const cur = saveRef.current;
+    const itemIds = Object.values(pack.items);
+    const allOwned = itemIds.every((id) => cur.ownedCosmetics?.includes(id));
+    if (allOwned) {
+      ArcherAudio.click();
+      updateSave((s) => ({
+        ...s,
+        equipped: { ...s.equipped, ...pack.items },
+      }));
+      return;
+    }
+    if (cur.coins < pack.packCost) {
+      ArcherAudio.error();
+      return;
+    }
+    ArcherAudio.upgrade();
+    updateSave((s) => {
+      const ownedNow = itemIds.every((id) => s.ownedCosmetics?.includes(id));
+      if (ownedNow || s.coins < pack.packCost) return s;
+      return {
+        ...s,
+        coins: s.coins - pack.packCost,
+        ownedCosmetics: Array.from(new Set([...(s.ownedCosmetics || []), ...itemIds])),
+        equipped: { ...s.equipped, ...pack.items },
       };
     });
   };
@@ -3104,6 +3137,48 @@ export default function StickmanArcherGame() {
               ctx.fill();
               ctx.fillStyle = helmCos.secondary;
               ctx.fillRect(-15, -68, 30, 3);
+            } else if (isLocal && helmCos?.id === 'heart_crown') {
+              ctx.fillStyle = helmCos.color;
+              ctx.beginPath();
+              ctx.moveTo(-10, -66);
+              ctx.lineTo(-9, -76);
+              ctx.lineTo(-4, -71);
+              ctx.lineTo(0, -79);
+              ctx.lineTo(4, -71);
+              ctx.lineTo(9, -76);
+              ctx.lineTo(10, -66);
+              ctx.closePath();
+              ctx.fill();
+              ctx.fillStyle = helmCos.secondary;
+              ctx.beginPath();
+              ctx.arc(-2.6, -71.5, 2.6, 0, Math.PI * 2);
+              ctx.arc(2.6, -71.5, 2.6, 0, Math.PI * 2);
+              ctx.moveTo(-5, -70.5);
+              ctx.lineTo(0, -66);
+              ctx.lineTo(5, -70.5);
+              ctx.fill();
+            } else if (isLocal && helmCos?.id === 'cupid_halo') {
+              ctx.strokeStyle = helmCos.color;
+              ctx.lineWidth = 3;
+              ctx.beginPath();
+              ctx.ellipse(0, -82, 13, 4.2, 0, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.fillStyle = helmCos.secondary;
+              ctx.beginPath();
+              ctx.arc(0, -82, 2.6, 0, Math.PI * 2);
+              ctx.fill();
+            } else if (isLocal && helmCos?.id === 'rose_beret') {
+              ctx.fillStyle = helmCos.color;
+              ctx.beginPath();
+              ctx.ellipse(-1, -70, 12.5, 5.8, -0.15, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.strokeStyle = helmCos.secondary;
+              ctx.lineWidth = 1.6;
+              ctx.stroke();
+              ctx.fillStyle = helmCos.secondary;
+              ctx.beginPath();
+              ctx.arc(8, -73, 3.6, 0, Math.PI * 2);
+              ctx.fill();
             }
 
             // Ragdoll Archers progressive piece-by-piece armor (exact wiki order!)
@@ -4319,12 +4394,13 @@ export default function StickmanArcherGame() {
                     </button>
                   </div>
                   {upgradeTab === 'style' ? (
-                    <div className="space-y-1.5">
-                      <div className="grid grid-cols-4 gap-1 font-mono text-[9px] font-black">
+                    <div className="space-y-1.5 max-h-[260px] overflow-y-auto pr-0.5">
+                      <div className="grid grid-cols-5 gap-1 font-mono text-[9px] font-black sticky top-0 bg-[#1B141D]/95 pb-1 z-10">
                         {([
+                          { id: 'packs', label: 'PACKS' },
                           { id: 'cape', label: 'CAPE' },
                           { id: 'helmet', label: 'HELM' },
-                          { id: 'outfit', label: 'CLOTHES' },
+                          { id: 'outfit', label: 'FIT' },
                           { id: 'tower', label: 'TOWER' },
                         ] as const).map((s) => (
                           <button
@@ -4332,53 +4408,128 @@ export default function StickmanArcherGame() {
                             onClick={() => setStyleSlot(s.id)}
                             className={`py-1 rounded border cursor-pointer transition ${
                               styleSlot === s.id
-                                ? 'bg-white/20 text-[#FDE68A] border-[#FDE68A]/70'
-                                : 'bg-black/35 text-white/60 border-white/10 hover:bg-white/10'
+                                ? 'bg-[#F472B6] text-[#2A0A1B] border-[#FBCFE8]'
+                                : 'bg-black/35 text-white/70 border-white/15 hover:bg-white/10'
                             }`}
                           >
                             {s.label}
                           </button>
                         ))}
                       </div>
-                      {COSMETICS[styleSlot].map((item) => {
-                        const owned = save.ownedCosmetics?.includes(item.id) || item.cost === 0;
-                        const equipped = save.equipped?.[styleSlot] === item.id;
-                        const canBuy = !owned && save.coins >= item.cost;
-                        return (
-                          <button
-                            key={item.id}
-                            onClick={() => buyOrEquipCosmetic(styleSlot, item.id)}
-                            className={`w-full flex items-center gap-2 rounded-lg p-1.5 pr-3 border transition cursor-pointer active:scale-[0.99] ${
-                              equipped
-                                ? 'bg-[#F472B6]/20 border-[#F472B6]'
-                                : canBuy || owned
-                                ? 'bg-white/10 border-white/20 hover:bg-white/15'
-                                : 'bg-black/25 border-white/10 opacity-75'
-                            }`}
-                          >
-                            <span
-                              className="w-6 h-6 rounded-md border border-white/30 shrink-0"
-                              style={{
-                                background: `linear-gradient(135deg, ${item.color} 50%, ${item.secondary} 50%)`,
-                              }}
-                            />
-                            <span className="font-mono text-[11px] font-black tracking-wide text-left flex-1 text-white">
-                              {item.name}
-                            </span>
-                            <span
-                              className={`min-w-[66px] px-2 py-1 rounded font-mono text-[10px] font-black flex items-center justify-center gap-1 ${
-                                equipped
-                                  ? 'bg-[#F472B6] text-[#2A0A1B]'
-                                  : owned
-                                  ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/40'
-                                  : 'bg-[#F4ECE4] text-[#1B171D]'
-                              }`}
-                            >
-                              {equipped ? 'EQUIPPED' : owned ? 'EQUIP' : (<><Skull className="w-3 h-3" />{item.cost}</>)}
-                            </span>
-                          </button>
-                        );
-                      })}
+                      {styleSlot === 'packs'
+                        ? COSMETIC_PACKS.map((pack) => {
+                            const itemIds = Object.values(pack.items);
+                            const allOwned = itemIds.every((id) => save.ownedCosmetics?.includes(id));
+                            const allEquipped = (Object.keys(pack.items) as CosmeticSlot[]).every(
+                              (slot) => save.equipped?.[slot] === pack.items[slot]
+                            );
+                            const indivCost = getPackIndividualCost(pack);
+                            const savePct = Math.round((1 - pack.packCost / indivCost) * 100);
+                            const canBuy = !allOwned && save.coins >= pack.packCost;
+                            const capeItem = getCosmetic('cape', pack.items.cape);
+                            const helmItem = getCosmetic('helmet', pack.items.helmet);
+                            const outfitItem = getCosmetic('outfit', pack.items.outfit);
+                            const towerItem = getCosmetic('tower', pack.items.tower);
+                            return (
+                              <button
+                                key={pack.id}
+                                onClick={() => buyOrEquipPack(pack.id)}
+                                className="w-full rounded-xl p-2 border-2 transition cursor-pointer active:scale-[0.99] text-left"
+                                style={{
+                                  background: pack.contrastBg,
+                                  borderColor: allEquipped ? '#FFFFFF' : pack.accent,
+                                  opacity: !allOwned && !canBuy ? 0.85 : 1,
+                                }}
+                              >
+                                <div className="flex items-center justify-between gap-2 mb-1.5">
+                                  <span className="font-mono text-[11px] font-black text-white">
+                                    {pack.emoji} {pack.name}
+                                  </span>
+                                  <span
+                                    className="px-1.5 py-0.5 rounded text-[9px] font-mono font-black"
+                                    style={{ background: pack.accent, color: '#111827' }}
+                                  >
+                                    SAVE {savePct}%
+                                  </span>
+                                </div>
+                                <div className="flex items-center justify-between gap-2">
+                                  <div className="flex items-center gap-1">
+                                    {[capeItem, helmItem, outfitItem, towerItem].map((it) => (
+                                      <span
+                                        key={it.id}
+                                        title={it.name}
+                                        className="w-5 h-5 rounded-md border border-white/60"
+                                        style={{
+                                          background: `linear-gradient(135deg, ${it.color} 50%, ${it.secondary} 50%)`,
+                                        }}
+                                      />
+                                    ))}
+                                    <span className="font-mono text-[9px] text-white/75 ml-1">4 pcs</span>
+                                  </div>
+                                  <span
+                                    className={`px-2 py-1 rounded font-mono text-[10px] font-black flex items-center gap-1 ${
+                                      allEquipped
+                                        ? 'bg-white text-[#111827]'
+                                        : allOwned
+                                        ? 'bg-emerald-400 text-[#052E16]'
+                                        : 'bg-[#F4ECE4] text-[#111827]'
+                                    }`}
+                                  >
+                                    {allEquipped ? (
+                                      'EQUIPPED'
+                                    ) : allOwned ? (
+                                      'EQUIP PACK'
+                                    ) : (
+                                      <>
+                                        <span className="line-through text-rose-700/80 text-[9px]">{indivCost}</span>
+                                        <Skull className="w-3 h-3" />
+                                        {pack.packCost}
+                                      </>
+                                    )}
+                                  </span>
+                                </div>
+                              </button>
+                            );
+                          })
+                        : COSMETICS[styleSlot].map((item) => {
+                            const owned = save.ownedCosmetics?.includes(item.id) || item.cost === 0;
+                            const equipped = save.equipped?.[styleSlot] === item.id;
+                            const canBuy = !owned && save.coins >= item.cost;
+                            return (
+                              <button
+                                key={item.id}
+                                onClick={() => buyOrEquipCosmetic(styleSlot, item.id)}
+                                className={`w-full flex items-center gap-2 rounded-lg p-1.5 pr-3 border transition cursor-pointer active:scale-[0.99] ${
+                                  equipped
+                                    ? 'bg-[#F472B6]/25 border-[#FFFFFF]'
+                                    : canBuy || owned
+                                    ? 'bg-white/10 border-white/25 hover:bg-white/15'
+                                    : 'bg-black/30 border-white/10 opacity-75'
+                                }`}
+                              >
+                                <span
+                                  className="w-6 h-6 rounded-md border border-white/50 shrink-0"
+                                  style={{
+                                    background: `linear-gradient(135deg, ${item.color} 50%, ${item.secondary} 50%)`,
+                                  }}
+                                />
+                                <span className="font-mono text-[11px] font-black tracking-wide text-left flex-1 text-white">
+                                  {item.name}
+                                </span>
+                                <span
+                                  className={`min-w-[66px] px-2 py-1 rounded font-mono text-[10px] font-black flex items-center justify-center gap-1 ${
+                                    equipped
+                                      ? 'bg-white text-[#111827]'
+                                      : owned
+                                      ? 'bg-emerald-400 text-[#052E16]'
+                                      : 'bg-[#F4ECE4] text-[#111827]'
+                                  }`}
+                                >
+                                  {equipped ? 'EQUIPPED' : owned ? 'EQUIP' : (<><Skull className="w-3 h-3" />{item.cost}</>)}
+                                </span>
+                              </button>
+                            );
+                          })}
                     </div>
                   ) : (
                     CONFIG.upgrades.filter((u) => u.group === upgradeTab).map((u) => {
