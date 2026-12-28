@@ -590,7 +590,10 @@ export default function UkuleleSecret({ onClose }: UkuleleSecretProps) {
   const [practiceStreak, setPracticeStreak] = useState<number>(0);
   const [currentLyric, setCurrentLyric] = useState<string>('');
   const [vibratingStrings, setVibratingStrings] = useState<Record<number, number>>({});
+  const [lastStrumDir, setLastStrumDir] = useState<'D' | 'U' | null>(null);
+  const strumFlashRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const strumDragYRef = useRef<number | null>(null);
+  const swipeGestureRef = useRef<{ lastY: number; lastDir: 'D' | 'U' | null; lastAt: number } | null>(null);
 
   const audioCtxRef = useRef<AudioContext | null>(null);
   const masterRef = useRef<GainNode | null>(null);
@@ -796,6 +799,11 @@ export default function UkuleleSecret({ onClose }: UkuleleSecretProps) {
         const stagger = i * (dir === 'D' ? 0.021 : 0.016);
         pluckMidi(midi, sIdx, stagger, (dir === 'D' ? 0.96 : 0.8) * strength, atTime);
       });
+      if (atTime === undefined) {
+        setLastStrumDir(dir);
+        if (strumFlashRef.current) clearTimeout(strumFlashRef.current);
+        strumFlashRef.current = setTimeout(() => setLastStrumDir(null), 170);
+      }
     },
     [pluckMidi, ukeStrings, capo]
   );
@@ -938,14 +946,41 @@ export default function UkuleleSecret({ onClose }: UkuleleSecretProps) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat) return;
+      const bar = songChords[activeChordIdx] || songChords[0];
       if (e.key === 'Escape') {
         onClose();
         return;
       }
-      if (e.key === ' ') {
+      if (e.key === ' ' || e.key === 'ArrowDown') {
         e.preventDefault();
-        const bar = songChords[activeChordIdx] || songChords[0];
-        if (bar) strumChord(bar.shape, 'D');
+        if (bar) strumChord(bar.shape, 'D', 1.0);
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (bar) strumChord(bar.shape, 'U', 0.92);
+        return;
+      }
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        const prev = (activeChordIdx - 1 + songChords.length) % songChords.length;
+        setActiveChordIdx(prev);
+        const b = songChords[prev];
+        if (b) {
+          setCurrentLyric(`${capo > 0 ? `${b.shape} (sounds ${b.sounding})` : b.shape} — ${b.lyric}`);
+          strumChord(b.shape, 'D', 0.95);
+        }
+        return;
+      }
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        const next = (activeChordIdx + 1) % songChords.length;
+        setActiveChordIdx(next);
+        const b = songChords[next];
+        if (b) {
+          setCurrentLyric(`${capo > 0 ? `${b.shape} (sounds ${b.sounding})` : b.shape} — ${b.lyric}`);
+          strumChord(b.shape, 'D', 0.95);
+        }
         return;
       }
       const n = parseInt(e.key, 10);
@@ -958,7 +993,7 @@ export default function UkuleleSecret({ onClose }: UkuleleSecretProps) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, songChords, activeChordIdx, uniqueChordNames, strumChord]);
+  }, [onClose, songChords, activeChordIdx, uniqueChordNames, strumChord, capo]);
 
   const currentBar = songChords[activeChordIdx] || songChords[0];
   const practiceTarget = practiceMode ? tabPositions[practiceIdx] : null;
@@ -1215,47 +1250,105 @@ export default function UkuleleSecret({ onClose }: UkuleleSecretProps) {
           </div>
         )}
 
-        {/* Touch-First Chord Stepper & Strum Arrows Bar */}
+        {/* Touch-First Chord Stepper, Arrow Keys & Continuous Hand-Swipe Strum Zone */}
         {currentBar && (
-          <div className="flex flex-wrap items-center justify-center gap-2 p-2.5 rounded-2xl bg-black/45 border border-amber-400/30 mb-3">
-            <button
-              onClick={() => {
-                const prev = (activeChordIdx - 1 + songChords.length) % songChords.length;
-                setActiveChordIdx(prev);
-                const b = songChords[prev];
-                setCurrentLyric(`${capo > 0 ? `${b.shape} (sounds ${b.sounding})` : b.shape} — ${b.lyric}`);
-                strumChord(b.shape, 'D');
+          <div className="space-y-2 mb-3">
+            <div className="flex flex-wrap items-center justify-center gap-2 p-2.5 rounded-2xl bg-black/45 border border-amber-400/30">
+              <button
+                onClick={() => {
+                  const prev = (activeChordIdx - 1 + songChords.length) % songChords.length;
+                  setActiveChordIdx(prev);
+                  const b = songChords[prev];
+                  setCurrentLyric(`${capo > 0 ? `${b.shape} (sounds ${b.sounding})` : b.shape} — ${b.lyric}`);
+                  strumChord(b.shape, 'D');
+                }}
+                className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-amber-100 font-mono text-xs font-black cursor-pointer active:scale-95 touch-manipulation"
+                aria-label="Previous Chord (Left Arrow)"
+                title="Previous chord (← Arrow)"
+              >
+                ◀ Prev
+              </button>
+              <button
+                onClick={() => strumChord(currentBar.shape, 'D', 1.0)}
+                className={`px-5 py-2.5 rounded-xl font-mono text-xs sm:text-sm font-black cursor-pointer transition active:scale-95 touch-manipulation shadow-md ${
+                  lastStrumDir === 'D'
+                    ? 'bg-amber-200 text-[#1a120d] scale-105 ring-2 ring-amber-300'
+                    : 'bg-amber-400 text-[#1a120d] hover:brightness-110'
+                }`}
+                title="Strum down (↓ Arrow or Space)"
+              >
+                ↓ STRUM {currentBar.shape}
+              </button>
+              <button
+                onClick={() => strumChord(currentBar.shape, 'U', 0.92)}
+                className={`px-5 py-2.5 rounded-xl font-mono text-xs sm:text-sm font-black cursor-pointer transition active:scale-95 touch-manipulation shadow-md ${
+                  lastStrumDir === 'U'
+                    ? 'bg-rose-200 text-[#1a120d] scale-105 ring-2 ring-rose-300'
+                    : 'bg-rose-400 text-[#1a120d] hover:brightness-110'
+                }`}
+                title="Strum up (↑ Arrow)"
+              >
+                ↑ UP-STRUM
+              </button>
+              <button
+                onClick={() => {
+                  const next = (activeChordIdx + 1) % songChords.length;
+                  setActiveChordIdx(next);
+                  const b = songChords[next];
+                  setCurrentLyric(`${capo > 0 ? `${b.shape} (sounds ${b.sounding})` : b.shape} — ${b.lyric}`);
+                  strumChord(b.shape, 'D');
+                }}
+                className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-amber-100 font-mono text-xs font-black cursor-pointer active:scale-95 touch-manipulation"
+                aria-label="Next Chord (Right Arrow)"
+                title="Next chord (→ Arrow)"
+              >
+                Next ▶
+              </button>
+            </div>
+
+            {/* Wide Continuous Hand-Swipe Strum Pad (Phone & Touch) */}
+            <div
+              onPointerDown={(e) => {
+                e.preventDefault();
+                e.currentTarget.setPointerCapture?.(e.pointerId);
+                swipeGestureRef.current = { lastY: e.clientY, lastDir: null, lastAt: 0 };
               }}
-              className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-amber-100 font-mono text-xs font-black cursor-pointer active:scale-95 touch-manipulation"
-              aria-label="Previous Chord"
-            >
-              ◀ Prev
-            </button>
-            <button
-              onClick={() => strumChord(currentBar.shape, 'D', 1.0)}
-              className="px-5 py-2.5 rounded-xl bg-amber-400 text-[#1a120d] font-mono text-xs sm:text-sm font-black cursor-pointer hover:brightness-110 active:scale-95 touch-manipulation shadow-md"
-            >
-              ↓ STRUM {currentBar.shape}
-            </button>
-            <button
-              onClick={() => strumChord(currentBar.shape, 'U', 0.9)}
-              className="px-5 py-2.5 rounded-xl bg-rose-400 text-[#1a120d] font-mono text-xs sm:text-sm font-black cursor-pointer hover:brightness-110 active:scale-95 touch-manipulation shadow-md"
-            >
-              ↑ UP-STRUM
-            </button>
-            <button
-              onClick={() => {
-                const next = (activeChordIdx + 1) % songChords.length;
-                setActiveChordIdx(next);
-                const b = songChords[next];
-                setCurrentLyric(`${capo > 0 ? `${b.shape} (sounds ${b.sounding})` : b.shape} — ${b.lyric}`);
-                strumChord(b.shape, 'D');
+              onPointerMove={(e) => {
+                const g = swipeGestureRef.current;
+                if (!g || !currentBar) return;
+                const dy = e.clientY - g.lastY;
+                if (Math.abs(dy) >= 22) {
+                  const dir: 'D' | 'U' = dy > 0 ? 'D' : 'U';
+                  const now = performance.now();
+                  if (dir !== g.lastDir || now - g.lastAt > 180) {
+                    const strength = Math.min(1.15, Math.max(0.68, Math.abs(dy) / 36));
+                    strumChord(currentBar.shape, dir, strength);
+                    g.lastDir = dir;
+                    g.lastAt = now;
+                  }
+                  g.lastY = e.clientY;
+                }
               }}
-              className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-amber-100 font-mono text-xs font-black cursor-pointer active:scale-95 touch-manipulation"
-              aria-label="Next Chord"
+              onPointerUp={() => { swipeGestureRef.current = null; }}
+              onPointerCancel={() => { swipeGestureRef.current = null; }}
+              onTouchMove={(e) => e.preventDefault()}
+              className={`w-full py-3.5 px-4 rounded-2xl border-2 border-dashed flex items-center justify-center gap-3 font-mono text-xs font-black cursor-ns-resize select-none touch-none transition ${
+                lastStrumDir === 'D'
+                  ? 'bg-amber-400/20 border-amber-300 text-amber-200'
+                  : lastStrumDir === 'U'
+                  ? 'bg-rose-400/20 border-rose-300 text-rose-200'
+                  : 'bg-[#170f0a] border-amber-400/35 text-amber-100/80'
+              }`}
             >
-              Next ▶
-            </button>
+              <span className="text-base">{lastStrumDir === 'D' ? '👇👇' : lastStrumDir === 'U' ? '👆👆' : '↕️'}</span>
+              <span>
+                {lastStrumDir === 'D'
+                  ? `STRUM ↓ ${currentBar.shape}`
+                  : lastStrumDir === 'U'
+                  ? `STRUM ↑ ${currentBar.shape}`
+                  : 'Swipe finger ↑ / ↓ here to strum · Keyboard ← → chords · ↑ ↓ strum'}
+              </span>
+            </div>
           </div>
         )}
 
