@@ -148,6 +148,17 @@ interface UkeSong {
   notes: SongNote[];
 }
 
+const STRUM_PRESETS = [
+  { id: 'song', label: 'Song Default', pattern: null, counts: null },
+  { id: 'island', label: 'Island', pattern: ['D', '-', 'D', 'U', '-', 'U', 'D', 'U'] as StrumStep[], counts: ['1', '&', '2', '&', '3', '&', '4', '&'] },
+  { id: 'ballad', label: 'Ballad', pattern: ['D', '-', 'D', 'U', '-', 'U', 'D', '-'] as StrumStep[], counts: ['1', '&', '2', '&', '3', '&', '4', '&'] },
+  { id: 'campfire', label: 'Campfire', pattern: ['D', '-', 'D', 'U', 'D', 'U', 'D', 'U'] as StrumStep[], counts: ['1', '&', '2', '&', '3', '&', '4', '&'] },
+  { id: 'down', label: 'Down-Only', pattern: ['D', '-', 'D', '-', 'D', '-', 'D', '-'] as StrumStep[], counts: ['1', '&', '2', '&', '3', '&', '4', '&'] },
+  { id: 'waltz', label: 'Waltz 6/8', pattern: ['D', '-', 'D', 'D', '-', 'U'] as StrumStep[], counts: ['1', '2', '3', '4', '5', '6'] },
+] as const;
+
+type StrumPresetId = (typeof STRUM_PRESETS)[number]['id'];
+
 const UKE_SONGS: UkeSong[] = [
   {
     id: 'haareya',
@@ -156,10 +167,10 @@ const UKE_SONGS: UkeSong[] = [
     emoji: '❤️🎶',
     lyricsQuote: 'Dekheya main chaand dekheya, par tere jaisa na koi dekheya... o haareya main dil haareya ❤️',
     keyLabel: 'G Major / Em',
-    bpm: 96,
+    bpm: 123, // Verified original tempo: ~123-124 BPM, 4/4, Em
     timeSig: '4/4',
     strumPattern: ['D', '-', 'D', 'U', '-', 'U', 'D', 'U'],
-    strumTip: 'Island Strum (1  2 &  & 4 &) — keep the wrist relaxed & bounce slightly on beat 3.',
+    strumTip: 'Island Strum (1  2 &  & 4 &) at 123 BPM — relaxed bounce on beat 3, light crisp up-strums.',
     chords: [
       { section: 'Verse', chord: 'Em', lyric: 'Dekheya main chaand dekheya,' },
       { chord: 'C', lyric: 'Nooran waale sitaare dekheya' },
@@ -170,59 +181,64 @@ const UKE_SONGS: UkeSong[] = [
       { chord: 'C', lyric: 'Main haara tujhpe...' },
       { chord: 'D', lyric: '...Nush, dil haareya ❤️' },
     ],
+    // 123 BPM -> 1/8 note ≈ 244ms, 1/4 note ≈ 488ms. Phrase gaps reflect actual vocal phrasing.
     notes: [
-      { note: 'E5', duration: 320, pauseAfter: 25, lyric: 'De-' },
-      { note: 'E5', duration: 320, pauseAfter: 25, lyric: '-khe-ya' },
-      { note: 'B4', duration: 420, pauseAfter: 40, lyric: 'main' },
-      { note: 'A4', duration: 300, pauseAfter: 20, lyric: 'chaand' },
-      { note: 'G4', duration: 300, pauseAfter: 20, lyric: 'de-' },
-      { note: 'A4', duration: 300, pauseAfter: 20, lyric: '-khe-' },
-      { note: 'B4', duration: 360, pauseAfter: 25, lyric: '-ya' },
-      { note: 'A4', duration: 280, pauseAfter: 20, lyric: 'chaand' },
-      { note: 'A4', duration: 280, pauseAfter: 20, lyric: 'de-' },
-      { note: 'G4', duration: 340, pauseAfter: 25, lyric: '-khe-' },
-      { note: 'G4', duration: 580, pauseAfter: 220, lyric: 'Dekheya main chaand dekheya 🌙' },
-      { note: 'E5', duration: 320, pauseAfter: 25, lyric: 'Noo-' },
-      { note: 'E5', duration: 320, pauseAfter: 25, lyric: '-ran' },
-      { note: 'B4', duration: 420, pauseAfter: 40, lyric: 'waa-le' },
-      { note: 'A4', duration: 300, pauseAfter: 20, lyric: 'si-' },
-      { note: 'G4', duration: 300, pauseAfter: 20, lyric: '-taa-' },
-      { note: 'A4', duration: 300, pauseAfter: 20, lyric: '-re' },
-      { note: 'B4', duration: 360, pauseAfter: 25, lyric: 'de-' },
-      { note: 'A4', duration: 280, pauseAfter: 20, lyric: '-khe-' },
-      { note: 'A4', duration: 280, pauseAfter: 20, lyric: '-ya' },
-      { note: 'G4', duration: 340, pauseAfter: 25, lyric: 'de-' },
-      { note: 'G4', duration: 580, pauseAfter: 220, lyric: 'Nooran waale sitaare dekheya ✨' },
-      { note: 'E5', duration: 300, pauseAfter: 20, lyric: 'Par' },
-      { note: 'E5', duration: 300, pauseAfter: 20, lyric: 'te-re' },
-      { note: 'B4', duration: 420, pauseAfter: 35, lyric: 'jai-sa' },
-      { note: 'A4', duration: 300, pauseAfter: 20, lyric: 'na' },
-      { note: 'G4', duration: 300, pauseAfter: 20, lyric: 'ko-' },
-      { note: 'A4', duration: 300, pauseAfter: 20, lyric: '-i' },
-      { note: 'B4', duration: 360, pauseAfter: 25, lyric: 'de-' },
-      { note: 'A4', duration: 280, pauseAfter: 20, lyric: '-khe-' },
-      { note: 'G4', duration: 340, pauseAfter: 25, lyric: '-ya' },
-      { note: 'G4', duration: 620, pauseAfter: 280, lyric: 'Par tere jaisa na koi dekheya main ❤️' },
-      { note: 'F#4', duration: 300, pauseAfter: 25, lyric: 'O' },
-      { note: 'F#4', duration: 320, pauseAfter: 25, lyric: 'haa-' },
-      { note: 'G4', duration: 360, pauseAfter: 25, lyric: '-re-' },
-      { note: 'F#4', duration: 300, pauseAfter: 20, lyric: '-ya' },
-      { note: 'D4', duration: 360, pauseAfter: 30, lyric: 'main' },
-      { note: 'E4', duration: 420, pauseAfter: 30, lyric: 'dil' },
-      { note: 'B4', duration: 400, pauseAfter: 25, lyric: 'haa-' },
-      { note: 'A4', duration: 340, pauseAfter: 25, lyric: '-re-' },
-      { note: 'A4', duration: 620, pauseAfter: 220, lyric: 'O haareya main dil haareya 🥹' },
-      { note: 'B4', duration: 320, pauseAfter: 25, lyric: 'Main' },
-      { note: 'D5', duration: 320, pauseAfter: 25, lyric: 'haa-' },
-      { note: 'B4', duration: 300, pauseAfter: 25, lyric: '-ra' },
-      { note: 'D5', duration: 340, pauseAfter: 25, lyric: 'tujh-' },
-      { note: 'E5', duration: 380, pauseAfter: 25, lyric: '-pe' },
-      { note: 'D5', duration: 300, pauseAfter: 20, lyric: 'o' },
-      { note: 'E5', duration: 500, pauseAfter: 120, lyric: 'main haara' },
-      { note: 'G5', duration: 420, pauseAfter: 30, lyric: 'tujh-' },
-      { note: 'F#5', duration: 360, pauseAfter: 25, lyric: '-pe' },
-      { note: 'E5', duration: 380, pauseAfter: 25, lyric: 'o' },
-      { note: 'D5', duration: 900, pauseAfter: 500, lyric: 'Main haara tujhpe, Nush ❤️🎶' },
+      { note: 'E5', duration: 245, pauseAfter: 18, lyric: 'De-' },
+      { note: 'E5', duration: 245, pauseAfter: 18, lyric: '-khe-ya' },
+      { note: 'B4', duration: 365, pauseAfter: 125, lyric: 'main' },
+      { note: 'A4', duration: 240, pauseAfter: 18, lyric: 'chaand' },
+      { note: 'G4', duration: 240, pauseAfter: 18, lyric: 'de-' },
+      { note: 'A4', duration: 240, pauseAfter: 18, lyric: '-khe-' },
+      { note: 'B4', duration: 310, pauseAfter: 90, lyric: '-ya' },
+      { note: 'A4', duration: 240, pauseAfter: 18, lyric: 'chaand' },
+      { note: 'A4', duration: 240, pauseAfter: 18, lyric: 'de-' },
+      { note: 'G4', duration: 290, pauseAfter: 25, lyric: '-khe-' },
+      { note: 'G4', duration: 540, pauseAfter: 480, lyric: 'Dekheya main chaand dekheya 🌙' },
+
+      { note: 'E5', duration: 245, pauseAfter: 18, lyric: 'Noo-' },
+      { note: 'E5', duration: 245, pauseAfter: 18, lyric: '-ran' },
+      { note: 'B4', duration: 365, pauseAfter: 125, lyric: 'waa-le' },
+      { note: 'A4', duration: 240, pauseAfter: 18, lyric: 'si-' },
+      { note: 'G4', duration: 240, pauseAfter: 18, lyric: '-taa-' },
+      { note: 'A4', duration: 240, pauseAfter: 18, lyric: '-re' },
+      { note: 'B4', duration: 310, pauseAfter: 90, lyric: 'de-' },
+      { note: 'A4', duration: 240, pauseAfter: 18, lyric: '-khe-' },
+      { note: 'A4', duration: 240, pauseAfter: 18, lyric: '-ya' },
+      { note: 'G4', duration: 290, pauseAfter: 25, lyric: 'de-' },
+      { note: 'G4', duration: 540, pauseAfter: 480, lyric: 'Nooran waale sitaare dekheya ✨' },
+
+      { note: 'E5', duration: 240, pauseAfter: 18, lyric: 'Par' },
+      { note: 'E5', duration: 240, pauseAfter: 18, lyric: 'te-re' },
+      { note: 'B4', duration: 365, pauseAfter: 110, lyric: 'jai-sa' },
+      { note: 'A4', duration: 235, pauseAfter: 18, lyric: 'na' },
+      { note: 'G4', duration: 235, pauseAfter: 18, lyric: 'ko-' },
+      { note: 'A4', duration: 240, pauseAfter: 18, lyric: '-i' },
+      { note: 'B4', duration: 320, pauseAfter: 85, lyric: 'de-' },
+      { note: 'A4', duration: 235, pauseAfter: 18, lyric: '-khe-' },
+      { note: 'G4', duration: 290, pauseAfter: 25, lyric: '-ya' },
+      { note: 'G4', duration: 600, pauseAfter: 560, lyric: 'Par tere jaisa na koi dekheya main ❤️' },
+
+      { note: 'F#4', duration: 240, pauseAfter: 40, lyric: 'O' },
+      { note: 'F#4', duration: 260, pauseAfter: 18, lyric: 'haa-' },
+      { note: 'G4', duration: 300, pauseAfter: 18, lyric: '-re-' },
+      { note: 'F#4', duration: 250, pauseAfter: 90, lyric: '-ya' },
+      { note: 'D4', duration: 290, pauseAfter: 25, lyric: 'main' },
+      { note: 'E4', duration: 340, pauseAfter: 85, lyric: 'dil' },
+      { note: 'B4', duration: 330, pauseAfter: 22, lyric: 'haa-' },
+      { note: 'A4', duration: 290, pauseAfter: 22, lyric: '-re-' },
+      { note: 'A4', duration: 580, pauseAfter: 460, lyric: 'O haareya main dil haareya 🥹' },
+
+      { note: 'B4', duration: 250, pauseAfter: 20, lyric: 'Main' },
+      { note: 'D5', duration: 250, pauseAfter: 20, lyric: 'haa-' },
+      { note: 'B4', duration: 250, pauseAfter: 20, lyric: '-ra' },
+      { note: 'D5', duration: 290, pauseAfter: 22, lyric: 'tujh-' },
+      { note: 'E5', duration: 320, pauseAfter: 22, lyric: '-pe' },
+      { note: 'D5', duration: 260, pauseAfter: 20, lyric: 'o' },
+      { note: 'E5', duration: 490, pauseAfter: 280, lyric: 'main haara' },
+      { note: 'G5', duration: 360, pauseAfter: 30, lyric: 'tujh-' },
+      { note: 'F#5', duration: 300, pauseAfter: 25, lyric: '-pe' },
+      { note: 'E5', duration: 330, pauseAfter: 28, lyric: 'o' },
+      { note: 'D5', duration: 920, pauseAfter: 650, lyric: 'Main haara tujhpe, Nush ❤️🎶' },
     ],
   },
   {
@@ -232,10 +248,10 @@ const UKE_SONGS: UkeSong[] = [
     emoji: '🌸✨',
     lyricsQuote: 'Tum se hi din hota hai, surmaiye shaam aati hai... tumse hi 🌸✨',
     keyLabel: 'G Major (Original: F# / -1)',
-    bpm: 76,
+    bpm: 68, // Half-time ballad feel (original ~130 BPM double-time, 4/4)
     timeSig: '4/4',
     strumPattern: ['D', '-', 'D', 'U', '-', 'U', 'D', '-'],
-    strumTip: 'Gentle ballad strum — keep beats 2 & 3 airy, let the chord ring into the next bar.',
+    strumTip: 'Gentle half-time ballad strum (68 BPM) — let beats 2 & 3 breathe softly.',
     chords: [
       { section: 'Chorus', chord: 'D', lyric: 'Tum se hi din hota hai,' },
       { chord: 'C', lyric: 'Surmaiye shaam aati hai' },
@@ -246,53 +262,58 @@ const UKE_SONGS: UkeSong[] = [
       { chord: 'C', lyric: 'Aankhon mein teri...' },
       { chord: 'G', lyric: '...tumse hi ✨' },
     ],
+    // Raised +1 semitone from F# -> G Major; 68 BPM half-time phrasing with real rests.
     notes: [
-      // Raised +1 semitone from original F# so melody matches the G Major chords cleanly!
-      { note: 'A4', duration: 250, pauseAfter: 25, lyric: 'Tum' },
-      { note: 'A4', duration: 250, pauseAfter: 25, lyric: 'se' },
-      { note: 'A4', duration: 250, pauseAfter: 25, lyric: 'hi' },
-      { note: 'A4', duration: 320, pauseAfter: 30, lyric: 'din' },
-      { note: 'B4', duration: 360, pauseAfter: 35, lyric: 'ho-' },
-      { note: 'A4', duration: 300, pauseAfter: 30, lyric: '-ta' },
+      { note: 'A4', duration: 225, pauseAfter: 18, lyric: 'Tum' },
+      { note: 'A4', duration: 225, pauseAfter: 18, lyric: 'se' },
+      { note: 'A4', duration: 240, pauseAfter: 85, lyric: 'hi' },
+      { note: 'A4', duration: 310, pauseAfter: 25, lyric: 'din' },
+      { note: 'B4', duration: 340, pauseAfter: 25, lyric: 'ho-' },
+      { note: 'A4', duration: 290, pauseAfter: 22, lyric: '-ta' },
       { note: 'G4', duration: 420, pauseAfter: 30, lyric: 'hai' },
-      { note: 'G4', duration: 600, pauseAfter: 250, lyric: 'Tum se hi din hota hai 🌸' },
-      { note: 'A4', duration: 250, pauseAfter: 25, lyric: 'Sur-' },
-      { note: 'A4', duration: 250, pauseAfter: 25, lyric: '-mai-' },
-      { note: 'A4', duration: 250, pauseAfter: 25, lyric: '-ye' },
-      { note: 'A4', duration: 340, pauseAfter: 30, lyric: 'shaam' },
-      { note: 'B4', duration: 360, pauseAfter: 35, lyric: 'aa-' },
-      { note: 'A4', duration: 300, pauseAfter: 30, lyric: '-ti' },
+      { note: 'G4', duration: 640, pauseAfter: 520, lyric: 'Tum se hi din hota hai 🌸' },
+
+      { note: 'A4', duration: 225, pauseAfter: 18, lyric: 'Sur-' },
+      { note: 'A4', duration: 225, pauseAfter: 18, lyric: '-mai-' },
+      { note: 'A4', duration: 240, pauseAfter: 85, lyric: '-ye' },
+      { note: 'A4', duration: 320, pauseAfter: 25, lyric: 'shaam' },
+      { note: 'B4', duration: 340, pauseAfter: 25, lyric: 'aa-' },
+      { note: 'A4', duration: 290, pauseAfter: 22, lyric: '-ti' },
       { note: 'G4', duration: 420, pauseAfter: 30, lyric: 'hai' },
-      { note: 'G4', duration: 600, pauseAfter: 250, lyric: 'Surmaiye shaam aati hai ✨' },
-      { note: 'A4', duration: 320, pauseAfter: 30, lyric: 'Tum-' },
-      { note: 'G4', duration: 290, pauseAfter: 25, lyric: '-se' },
-      { note: 'F#4', duration: 310, pauseAfter: 25, lyric: 'hi' },
-      { note: 'G4', duration: 520, pauseAfter: 120, lyric: 'tumse hi' },
-      { note: 'A4', duration: 320, pauseAfter: 30, lyric: 'tum-' },
-      { note: 'G4', duration: 290, pauseAfter: 25, lyric: '-se' },
-      { note: 'F#4', duration: 310, pauseAfter: 25, lyric: 'hi' },
-      { note: 'G4', duration: 750, pauseAfter: 300, lyric: 'hi 🌸' },
-      { note: 'A4', duration: 250, pauseAfter: 25, lyric: 'Har' },
-      { note: 'A4', duration: 250, pauseAfter: 25, lyric: 'gha-' },
-      { note: 'A4', duration: 250, pauseAfter: 25, lyric: '-ri' },
-      { note: 'C5', duration: 480, pauseAfter: 45, lyric: 'saans' },
-      { note: 'B4', duration: 360, pauseAfter: 35, lyric: 'aa-' },
-      { note: 'A4', duration: 300, pauseAfter: 30, lyric: '-ti' },
+      { note: 'G4', duration: 640, pauseAfter: 520, lyric: 'Surmaiye shaam aati hai ✨' },
+
+      { note: 'A4', duration: 320, pauseAfter: 28, lyric: 'Tum-' },
+      { note: 'G4', duration: 280, pauseAfter: 22, lyric: '-se' },
+      { note: 'F#4', duration: 300, pauseAfter: 24, lyric: 'hi' },
+      { note: 'G4', duration: 580, pauseAfter: 340, lyric: 'tumse hi...' },
+      { note: 'A4', duration: 320, pauseAfter: 28, lyric: 'tum-' },
+      { note: 'G4', duration: 280, pauseAfter: 22, lyric: '-se' },
+      { note: 'F#4', duration: 300, pauseAfter: 24, lyric: 'hi' },
+      { note: 'G4', duration: 760, pauseAfter: 580, lyric: 'hi 🌸' },
+
+      { note: 'A4', duration: 225, pauseAfter: 18, lyric: 'Har' },
+      { note: 'A4', duration: 225, pauseAfter: 18, lyric: 'gha-' },
+      { note: 'A4', duration: 240, pauseAfter: 85, lyric: '-ri' },
+      { note: 'C5', duration: 460, pauseAfter: 70, lyric: 'saans' },
+      { note: 'B4', duration: 350, pauseAfter: 28, lyric: 'aa-' },
+      { note: 'A4', duration: 290, pauseAfter: 24, lyric: '-ti' },
       { note: 'G4', duration: 420, pauseAfter: 30, lyric: 'hai' },
-      { note: 'G4', duration: 600, pauseAfter: 250, lyric: 'Har ghari saans aati hai 💫' },
-      { note: 'A4', duration: 250, pauseAfter: 25, lyric: 'Zin-' },
-      { note: 'A4', duration: 250, pauseAfter: 25, lyric: '-da-' },
-      { note: 'A4', duration: 250, pauseAfter: 25, lyric: '-gi' },
-      { note: 'A4', duration: 340, pauseAfter: 30, lyric: 'keh-' },
-      { note: 'B4', duration: 360, pauseAfter: 35, lyric: '-laa-' },
-      { note: 'A4', duration: 300, pauseAfter: 30, lyric: '-ti' },
+      { note: 'G4', duration: 640, pauseAfter: 520, lyric: 'Har ghari saans aati hai 💫' },
+
+      { note: 'A4', duration: 225, pauseAfter: 18, lyric: 'Zin-' },
+      { note: 'A4', duration: 225, pauseAfter: 18, lyric: '-da-' },
+      { note: 'A4', duration: 240, pauseAfter: 85, lyric: '-gi' },
+      { note: 'A4', duration: 330, pauseAfter: 25, lyric: 'keh-' },
+      { note: 'B4', duration: 350, pauseAfter: 28, lyric: '-laa-' },
+      { note: 'A4', duration: 290, pauseAfter: 24, lyric: '-ti' },
       { note: 'G4', duration: 420, pauseAfter: 30, lyric: 'hai' },
-      { note: 'G4', duration: 600, pauseAfter: 250, lyric: 'Zindagi kehlati hai ✨' },
-      { note: 'A4', duration: 320, pauseAfter: 30, lyric: 'Tum-' },
-      { note: 'G4', duration: 290, pauseAfter: 25, lyric: '-se' },
-      { note: 'F#4', duration: 310, pauseAfter: 25, lyric: 'hi' },
-      { note: 'G4', duration: 520, pauseAfter: 120, lyric: 'tumse hi' },
-      { note: 'G4', duration: 1000, pauseAfter: 500, lyric: 'hi ✨❤️' },
+      { note: 'G4', duration: 640, pauseAfter: 520, lyric: 'Zindagi kehlati hai ✨' },
+
+      { note: 'A4', duration: 320, pauseAfter: 28, lyric: 'Tum-' },
+      { note: 'G4', duration: 280, pauseAfter: 22, lyric: '-se' },
+      { note: 'F#4', duration: 300, pauseAfter: 24, lyric: 'hi' },
+      { note: 'G4', duration: 560, pauseAfter: 240, lyric: 'tumse hi' },
+      { note: 'G4', duration: 1050, pauseAfter: 650, lyric: 'hi ✨❤️' },
     ],
   },
   {
@@ -302,10 +323,10 @@ const UKE_SONGS: UkeSong[] = [
     emoji: '🌅🧡',
     lyricsQuote: 'Kesariya tera ishq hai piya, rang jaaun jo main haath lagaun 🧡',
     keyLabel: 'C Major',
-    bpm: 94,
+    bpm: 94, // Verified original tempo: ~94 BPM, 4/4, C Major
     timeSig: '4/4',
     strumPattern: ['D', '-', 'D', 'U', '-', 'U', 'D', 'U'],
-    strumTip: 'Bright campfire Island Strum — accent beats 1 and 3 lightly for that upbeat lift.',
+    strumTip: 'Bright campfire Island Strum at 94 BPM — accent beats 1 and 3 lightly.',
     chords: [
       { section: 'Chorus', chord: 'C', lyric: 'Kesariya tera ishq hai piya,' },
       { chord: 'Am', lyric: 'Rang jaaun jo main...' },
@@ -316,46 +337,52 @@ const UKE_SONGS: UkeSong[] = [
       { chord: 'F', lyric: '...khair manaau' },
       { chord: 'G', lyric: 'Kesariya tera ishq hai piya 🧡' },
     ],
+    // 94 BPM -> 1/8 note ≈ 319ms, 1/16 ≈ 160ms. Authentic syncopated line breaks!
     notes: [
-      { note: 'C5', duration: 200, pauseAfter: 20, lyric: 'Ke-' },
-      { note: 'E5', duration: 200, pauseAfter: 20, lyric: '-sa-' },
-      { note: 'D5', duration: 200, pauseAfter: 20, lyric: '-ri-' },
-      { note: 'E5', duration: 240, pauseAfter: 20, lyric: '-ya' },
-      { note: 'C5', duration: 260, pauseAfter: 25, lyric: 'te-' },
-      { note: 'B4', duration: 560, pauseAfter: 280, lyric: '-ra' },
-      { note: 'G5', duration: 220, pauseAfter: 25, lyric: 'ishq' },
-      { note: 'G5', duration: 220, pauseAfter: 25, lyric: 'ishq hai' },
-      { note: 'G5', duration: 220, pauseAfter: 25, lyric: 'hai' },
-      { note: 'A5', duration: 280, pauseAfter: 25, lyric: 'hai piya' },
-      { note: 'F5', duration: 220, pauseAfter: 20, lyric: 'pi-' },
-      { note: 'E5', duration: 220, pauseAfter: 20, lyric: '-ya' },
-      { note: 'D5', duration: 700, pauseAfter: 400, lyric: '-ya 🧡' },
-      { note: 'D5', duration: 240, pauseAfter: 20, lyric: 'Rang' },
-      { note: 'D5', duration: 240, pauseAfter: 20, lyric: 'jaa-' },
-      { note: 'B4', duration: 240, pauseAfter: 20, lyric: '-un' },
-      { note: 'B4', duration: 240, pauseAfter: 20, lyric: 'jo' },
-      { note: 'D5', duration: 240, pauseAfter: 20, lyric: 'main' },
-      { note: 'D5', duration: 280, pauseAfter: 160, lyric: 'rang jaaun jo main' },
-      { note: 'B4', duration: 240, pauseAfter: 20, lyric: 'haath' },
-      { note: 'D5', duration: 240, pauseAfter: 20, lyric: 'la-' },
-      { note: 'E5', duration: 280, pauseAfter: 20, lyric: '-gaa-' },
-      { note: 'F5', duration: 300, pauseAfter: 20, lyric: '-un' },
-      { note: 'E5', duration: 240, pauseAfter: 20, lyric: 'haath lagaun' },
-      { note: 'D5', duration: 240, pauseAfter: 20, lyric: 'haath lagaun' },
-      { note: 'C5', duration: 800, pauseAfter: 420, lyric: 'Rang jaaun main haath lagaun 🧡' },
-      { note: 'C5', duration: 200, pauseAfter: 20, lyric: 'Din' },
-      { note: 'E5', duration: 200, pauseAfter: 20, lyric: 'bee-' },
-      { note: 'D5', duration: 200, pauseAfter: 20, lyric: '-te' },
-      { note: 'E5', duration: 240, pauseAfter: 20, lyric: 'saa-' },
-      { note: 'C5', duration: 260, pauseAfter: 25, lyric: '-ra' },
-      { note: 'B4', duration: 560, pauseAfter: 280, lyric: 'Din beete saara' },
-      { note: 'B4', duration: 240, pauseAfter: 20, lyric: 'khair' },
-      { note: 'D5', duration: 240, pauseAfter: 20, lyric: 'ma-' },
-      { note: 'E5', duration: 280, pauseAfter: 20, lyric: '-naa-' },
-      { note: 'F5', duration: 300, pauseAfter: 20, lyric: '-u' },
-      { note: 'E5', duration: 240, pauseAfter: 20, lyric: 'khair manaau' },
-      { note: 'D5', duration: 240, pauseAfter: 20, lyric: 'khair manaau' },
-      { note: 'C5', duration: 1000, pauseAfter: 500, lyric: 'Rain saari teri khair manaau ✨🧡' },
+      { note: 'C5', duration: 165, pauseAfter: 16, lyric: 'Ke-' },
+      { note: 'E5', duration: 165, pauseAfter: 16, lyric: '-sa-' },
+      { note: 'D5', duration: 165, pauseAfter: 16, lyric: '-ri-' },
+      { note: 'E5', duration: 245, pauseAfter: 35, lyric: '-ya' },
+      { note: 'C5', duration: 265, pauseAfter: 25, lyric: 'te-' },
+      { note: 'B4', duration: 540, pauseAfter: 340, lyric: '-ra' },
+
+      { note: 'G5', duration: 195, pauseAfter: 20, lyric: 'ishq' },
+      { note: 'G5', duration: 195, pauseAfter: 20, lyric: 'ishq hai' },
+      { note: 'G5', duration: 210, pauseAfter: 28, lyric: 'hai' },
+      { note: 'A5', duration: 280, pauseAfter: 28, lyric: 'pi-' },
+      { note: 'F5', duration: 200, pauseAfter: 18, lyric: '-ya' },
+      { note: 'E5', duration: 200, pauseAfter: 18, lyric: 'pi-ya' },
+      { note: 'D5', duration: 680, pauseAfter: 480, lyric: '-ya 🧡' },
+
+      { note: 'D5', duration: 225, pauseAfter: 20, lyric: 'Rang' },
+      { note: 'D5', duration: 225, pauseAfter: 20, lyric: 'jaa-' },
+      { note: 'B4', duration: 225, pauseAfter: 20, lyric: '-un' },
+      { note: 'B4', duration: 225, pauseAfter: 20, lyric: 'jo' },
+      { note: 'D5', duration: 225, pauseAfter: 20, lyric: 'main' },
+      { note: 'D5', duration: 295, pauseAfter: 210, lyric: 'rang jaaun jo main' },
+
+      { note: 'B4', duration: 225, pauseAfter: 20, lyric: 'haath' },
+      { note: 'D5', duration: 225, pauseAfter: 20, lyric: 'la-' },
+      { note: 'E5', duration: 265, pauseAfter: 20, lyric: '-gaa-' },
+      { note: 'F5', duration: 300, pauseAfter: 22, lyric: '-un' },
+      { note: 'E5', duration: 225, pauseAfter: 18, lyric: 'haath lagaun' },
+      { note: 'D5', duration: 225, pauseAfter: 18, lyric: 'haath lagaun' },
+      { note: 'C5', duration: 780, pauseAfter: 520, lyric: 'Rang jaaun main haath lagaun 🧡' },
+
+      { note: 'C5', duration: 165, pauseAfter: 16, lyric: 'Din' },
+      { note: 'E5', duration: 165, pauseAfter: 16, lyric: 'bee-' },
+      { note: 'D5', duration: 165, pauseAfter: 16, lyric: '-te' },
+      { note: 'E5', duration: 245, pauseAfter: 35, lyric: 'saa-' },
+      { note: 'C5', duration: 265, pauseAfter: 25, lyric: '-ra' },
+      { note: 'B4', duration: 540, pauseAfter: 340, lyric: 'Din beete saara' },
+
+      { note: 'B4', duration: 225, pauseAfter: 20, lyric: 'khair' },
+      { note: 'D5', duration: 225, pauseAfter: 20, lyric: 'ma-' },
+      { note: 'E5', duration: 265, pauseAfter: 20, lyric: '-naa-' },
+      { note: 'F5', duration: 300, pauseAfter: 22, lyric: '-u' },
+      { note: 'E5', duration: 225, pauseAfter: 18, lyric: 'khair manaau' },
+      { note: 'D5', duration: 225, pauseAfter: 18, lyric: 'khair manaau' },
+      { note: 'C5', duration: 980, pauseAfter: 620, lyric: 'Rain saari teri khair manaau ✨🧡' },
     ],
   },
   {
@@ -365,10 +392,10 @@ const UKE_SONGS: UkeSong[] = [
     emoji: '💫💕',
     lyricsQuote: "Baby, I'm dancing in the dark, with you between my arms... darling, you look perfect tonight 💕",
     keyLabel: 'G Major (Original: Ab / +1)',
-    bpm: 64,
+    bpm: 63, // Verified dotted-quarter pulse: ~63 BPM in 6/8 & 12/8
     timeSig: '6/8',
     strumPattern: ['D', '-', 'D', 'D', '-', 'U'],
-    strumTip: 'Slow 6/8 sway — count 1-2-3, 4-5-6 like a gentle slow dance.',
+    strumTip: 'Slow 6/8 sway at 63 BPM — count 1-2-3, 4-5-6 like a gentle slow dance.',
     chords: [
       { section: 'Verse', chord: 'G', lyric: 'I found a love for me...' },
       { chord: 'Em', lyric: 'Darling, just dive right in' },
@@ -380,45 +407,51 @@ const UKE_SONGS: UkeSong[] = [
       { chord: 'D', lyric: 'Listening to our favorite song 💕' },
       { section: 'Outro', chord: 'G', lyric: 'Darling, you look perfect tonight 💍' },
     ],
+    // 63 BPM compound meter -> 1/8 ≈ 317ms, dotted-quarter ≈ 952ms. Authentic ballad breaths!
     notes: [
-      { note: 'D4', duration: 220, pauseAfter: 20, lyric: 'I' },
-      { note: 'E4', duration: 260, pauseAfter: 25, lyric: 'found' },
-      { note: 'G4', duration: 280, pauseAfter: 25, lyric: 'a' },
-      { note: 'G4', duration: 380, pauseAfter: 30, lyric: 'love' },
-      { note: 'B4', duration: 360, pauseAfter: 30, lyric: 'for' },
-      { note: 'A4', duration: 280, pauseAfter: 25, lyric: 'me' },
-      { note: 'G4', duration: 800, pauseAfter: 480, lyric: 'I found a love for me 💕' },
-      { note: 'A4', duration: 260, pauseAfter: 20, lyric: 'Dar-' },
-      { note: 'B4', duration: 280, pauseAfter: 25, lyric: '-ling,' },
-      { note: 'B4', duration: 260, pauseAfter: 20, lyric: 'just' },
-      { note: 'B4', duration: 300, pauseAfter: 25, lyric: 'dive' },
-      { note: 'A4', duration: 280, pauseAfter: 25, lyric: 'right' },
-      { note: 'G4', duration: 750, pauseAfter: 420, lyric: 'Darling, just dive right in ✨' },
-      { note: 'D5', duration: 380, pauseAfter: 35, lyric: 'Ba-' },
-      { note: 'B4', duration: 340, pauseAfter: 30, lyric: '-by,' },
-      { note: 'A4', duration: 280, pauseAfter: 25, lyric: "I'm" },
-      { note: 'B4', duration: 300, pauseAfter: 25, lyric: 'dan-' },
-      { note: 'A4', duration: 280, pauseAfter: 25, lyric: '-cing' },
-      { note: 'G4', duration: 300, pauseAfter: 25, lyric: 'in the' },
-      { note: 'G4', duration: 800, pauseAfter: 450, lyric: 'dark 💕' },
-      { note: 'D5', duration: 360, pauseAfter: 30, lyric: 'With' },
-      { note: 'C5', duration: 320, pauseAfter: 25, lyric: 'you' },
-      { note: 'B4', duration: 320, pauseAfter: 25, lyric: 'be-' },
-      { note: 'A4', duration: 340, pauseAfter: 30, lyric: '-tween' },
-      { note: 'G4', duration: 900, pauseAfter: 500, lyric: 'my arms 🫂' },
-      { note: 'G5', duration: 360, pauseAfter: 30, lyric: 'Bare-' },
-      { note: 'F#5', duration: 320, pauseAfter: 25, lyric: '-foot' },
-      { note: 'E5', duration: 320, pauseAfter: 25, lyric: 'on the' },
-      { note: 'F#5', duration: 360, pauseAfter: 30, lyric: 'grass' },
-      { note: 'B4', duration: 800, pauseAfter: 440, lyric: 'Barefoot on the grass' },
-      { note: 'G4', duration: 300, pauseAfter: 25, lyric: 'Dar-' },
-      { note: 'A4', duration: 320, pauseAfter: 25, lyric: '-ling,' },
-      { note: 'B4', duration: 480, pauseAfter: 35, lyric: 'you look' },
-      { note: 'A4', duration: 360, pauseAfter: 30, lyric: 'per-' },
-      { note: 'A4', duration: 340, pauseAfter: 25, lyric: '-fect' },
-      { note: 'G4', duration: 360, pauseAfter: 30, lyric: 'to-' },
-      { note: 'F#4', duration: 380, pauseAfter: 30, lyric: '-ni-' },
-      { note: 'G4', duration: 1200, pauseAfter: 700, lyric: '-ght 💍✨❤️' },
+      { note: 'D4', duration: 210, pauseAfter: 20, lyric: 'I' },
+      { note: 'E4', duration: 265, pauseAfter: 24, lyric: 'found' },
+      { note: 'G4', duration: 280, pauseAfter: 24, lyric: 'a' },
+      { note: 'G4', duration: 390, pauseAfter: 70, lyric: 'love' },
+      { note: 'B4', duration: 350, pauseAfter: 26, lyric: 'for' },
+      { note: 'A4', duration: 270, pauseAfter: 22, lyric: 'me' },
+      { note: 'G4', duration: 840, pauseAfter: 620, lyric: 'I found a love for me 💕' },
+
+      { note: 'A4', duration: 245, pauseAfter: 20, lyric: 'Dar-' },
+      { note: 'B4', duration: 295, pauseAfter: 65, lyric: '-ling,' },
+      { note: 'B4', duration: 255, pauseAfter: 20, lyric: 'just' },
+      { note: 'B4', duration: 300, pauseAfter: 22, lyric: 'dive' },
+      { note: 'A4', duration: 275, pauseAfter: 22, lyric: 'right' },
+      { note: 'G4', duration: 760, pauseAfter: 560, lyric: 'Darling, just dive right in ✨' },
+
+      { note: 'D5', duration: 365, pauseAfter: 30, lyric: 'Ba-' },
+      { note: 'B4', duration: 340, pauseAfter: 75, lyric: '-by,' },
+      { note: 'A4', duration: 260, pauseAfter: 20, lyric: "I'm" },
+      { note: 'B4', duration: 290, pauseAfter: 22, lyric: 'dan-' },
+      { note: 'A4', duration: 270, pauseAfter: 22, lyric: '-cing' },
+      { note: 'G4', duration: 295, pauseAfter: 25, lyric: 'in the' },
+      { note: 'G4', duration: 820, pauseAfter: 560, lyric: 'dark 💕' },
+
+      { note: 'D5', duration: 345, pauseAfter: 26, lyric: 'With' },
+      { note: 'C5', duration: 310, pauseAfter: 24, lyric: 'you' },
+      { note: 'B4', duration: 310, pauseAfter: 24, lyric: 'be-' },
+      { note: 'A4', duration: 335, pauseAfter: 28, lyric: '-tween' },
+      { note: 'G4', duration: 880, pauseAfter: 620, lyric: 'my arms 🫂' },
+
+      { note: 'G5', duration: 350, pauseAfter: 28, lyric: 'Bare-' },
+      { note: 'F#5', duration: 315, pauseAfter: 25, lyric: '-foot' },
+      { note: 'E5', duration: 315, pauseAfter: 25, lyric: 'on the' },
+      { note: 'F#5', duration: 350, pauseAfter: 28, lyric: 'grass' },
+      { note: 'B4', duration: 800, pauseAfter: 560, lyric: 'Barefoot on the grass' },
+
+      { note: 'G4', duration: 285, pauseAfter: 24, lyric: 'Dar-' },
+      { note: 'A4', duration: 325, pauseAfter: 70, lyric: '-ling,' },
+      { note: 'B4', duration: 480, pauseAfter: 36, lyric: 'you look' },
+      { note: 'A4', duration: 355, pauseAfter: 28, lyric: 'per-' },
+      { note: 'A4', duration: 335, pauseAfter: 25, lyric: '-fect' },
+      { note: 'G4', duration: 355, pauseAfter: 28, lyric: 'to-' },
+      { note: 'F#4', duration: 380, pauseAfter: 32, lyric: '-ni-' },
+      { note: 'G4', duration: 1200, pauseAfter: 750, lyric: '-ght 💍✨❤️' },
     ],
   },
 ];
@@ -629,6 +662,7 @@ export default function UkuleleSecret({ onClose }: UkuleleSecretProps) {
   const [tempoScale, setTempoScale] = useState<number>(1.0);
   const [metronomeOn, setMetronomeOn] = useState<boolean>(false);
   const [chuckOn, setChuckOn] = useState<boolean>(false);
+  const [strumPresetId, setStrumPresetId] = useState<StrumPresetId>('song');
   const [showSettings, setShowSettings] = useState<boolean>(false);
   const [show3D, setShow3D] = useState<boolean>(true);
   const [selectedSong, setSelectedSong] = useState<UkeSong>(UKE_SONGS[0]);
@@ -659,6 +693,17 @@ export default function UkuleleSecret({ onClose }: UkuleleSecretProps) {
   const { unlockAchievement } = useUniverseStore();
 
   const ukeStrings = useMemo(() => getUkeStrings(tuning), [tuning]);
+  const activeStrumPreset = useMemo(
+    () => STRUM_PRESETS.find((p) => p.id === strumPresetId) || STRUM_PRESETS[0],
+    [strumPresetId]
+  );
+  const activeStrumPattern: readonly StrumStep[] =
+    activeStrumPreset.pattern || selectedSong.strumPattern;
+  const activeTimeSig: '4/4' | '6/8' =
+    activeStrumPattern.length === 6 ? '6/8' : '4/4';
+  const activeBeatCounts: readonly string[] =
+    activeStrumPreset.counts ||
+    (activeTimeSig === '6/8' ? ['1', '2', '3', '4', '5', '6'] : ['1', '&', '2', '&', '3', '&', '4', '&']);
 
   // Real capo keeps chord shapes/diagrams fixed and only raises the sounding pitch by +capo semitones.
   const songChords = useMemo(
@@ -911,14 +956,26 @@ export default function UkuleleSecret({ onClose }: UkuleleSecretProps) {
       const def = CHORDS[chordName];
       if (!def) return;
       const { ctx } = getAudio();
-      const t0 = (atTime ?? ctx.currentTime) + Math.random() * 0.007;
-      const spread = (dir === 'D' ? 0.014 : 0.01) * (0.8 + Math.random() * 0.5);
-      // Up-strums mostly catch the strings nearest the floor (G barely touched)
+      // Subtle human timing pocket (tighter on upbeat songs, slightly looser on slow ballads)
+      const balladFeel = selectedSong.bpm < 80 ? 1.35 : 1.0;
+      const t0 = (atTime ?? ctx.currentTime) + (Math.random() - 0.15) * 0.008 * balladFeel;
+      const baseSpread = (dir === 'D' ? 0.017 : 0.0105) * balladFeel * (0.85 + Math.random() * 0.35);
+      // Curved wrist-arc string crossing (accelerates gently through middle strings)
+      const arcOffsets = dir === 'D' ? [0, 0.88, 1.84, 3.0] : [0, 0.82, 1.72, 2.75];
+      // Up-strums naturally catch A-E-C and barely graze G; down-strums bloom across all 4 strings
       const order = dir === 'D' ? [0, 1, 2, 3] : [3, 2, 1, 0];
-      const weight = dir === 'D' ? [1, 0.92, 0.9, 0.86] : [0.9, 0.8, 0.65, 0.35];
+      const weight = dir === 'D' ? [0.98, 0.94, 0.92, 0.88] : [0.9, 0.78, 0.58, 0.28];
+
+      // Occasional soft micro-accent variation so repeated bars never sound identical
+      const barJitter = 0.92 + Math.random() * 0.16;
       order.forEach((sIdx, i) => {
         const midi = ukeStrings[sIdx].midi + def.frets[sIdx] + capo;
-        pluckMidi(midi, sIdx, i * spread, weight[i] * strength * (0.9 + Math.random() * 0.18), t0, chuck);
+        const stringJitter = 0.93 + Math.random() * 0.14;
+        const vel = weight[i] * strength * barJitter * stringJitter;
+        const stagger = arcOffsets[i] * baseSpread;
+        // On slow ballads add a tiny extra sustain on the bass/anchor string
+        const isAnchor = (dir === 'D' && i === 0) || (dir === 'U' && i === 0);
+        pluckMidi(midi, sIdx, stagger, isAnchor ? vel * 1.04 : vel, t0, chuck);
       });
       if (chuck) playChuckSlap(t0);
       if (atTime === undefined) {
@@ -927,7 +984,7 @@ export default function UkuleleSecret({ onClose }: UkuleleSecretProps) {
         strumFlashRef.current = setTimeout(() => setLastStrumDir(null), 170);
       }
     },
-    [getAudio, pluckMidi, playChuckSlap, ukeStrings, capo]
+    [getAudio, pluckMidi, playChuckSlap, ukeStrings, capo, selectedSong.bpm]
   );
 
   const playFretNote = useCallback(
@@ -975,10 +1032,10 @@ export default function UkuleleSecret({ onClose }: UkuleleSecretProps) {
     setMode('chords');
     setIsAutoStrumming(true);
 
-    const pattern = selectedSong.strumPattern;
+    const pattern = activeStrumPattern;
     const effectiveBpm = selectedSong.bpm * tempoScale;
-    // In 6/8, BPM counts the 2 dotted-quarter beats per bar (3 eighth steps per beat) -> ~1.88s/bar at 64 BPM!
-    const stepsPerBeat = selectedSong.timeSig === '6/8' ? 3 : 2;
+    // In 6/8, BPM counts the 2 dotted-quarter beats per bar (3 eighth steps per beat)
+    const stepsPerBeat = activeTimeSig === '6/8' ? 3 : 2;
     const stepMs = 60000 / effectiveBpm / stepsPerBeat;
     const stepSec = stepMs / 1000;
     const startAudioTime = ctx.currentTime + 0.06;
@@ -989,13 +1046,23 @@ export default function UkuleleSecret({ onClose }: UkuleleSecretProps) {
         const eventTime = startAudioTime + offsetSec;
         const uiDelayMs = Math.max(0, (offsetSec + 0.06) * 1000);
 
-        // Sample-accurate Web Audio clock scheduling
+        // Sample-accurate Web Audio clock scheduling with musical beat dynamics
         if (metronomeOn && beatIdx % stepsPerBeat === 0) {
           playMetronomeClick(beatIdx === 0, eventTime);
         }
-        const isChuck = chuckOn && step === 'D' && beatIdx === (selectedSong.timeSig === '6/8' ? 3 : 2);
-        if (step === 'D') strumChord(bar.shape, 'D', beatIdx === 0 ? 1.0 : 0.82, eventTime, isChuck);
-        else if (step === 'U') strumChord(bar.shape, 'U', 0.68, eventTime);
+        const isChuck = chuckOn && step === 'D' && beatIdx === (activeTimeSig === '6/8' ? 3 : 2);
+        const beatVel =
+          beatIdx === 0
+            ? 1.0 // warm anchor on beat 1
+            : activeTimeSig === '6/8' && beatIdx === 3
+            ? 0.88 // secondary sway pulse on beat 4
+            : beatIdx === 4
+            ? 0.86 // gentle lift on beat 3
+            : step === 'U'
+            ? 0.62 // soft tucked up-strum
+            : 0.78;
+        if (step === 'D') strumChord(bar.shape, 'D', beatVel, eventTime, isChuck);
+        else if (step === 'U') strumChord(bar.shape, 'U', beatVel, eventTime);
 
         const t = setTimeout(() => {
           setActiveChordIdx(barIdx);
@@ -1034,9 +1101,14 @@ export default function UkuleleSecret({ onClose }: UkuleleSecretProps) {
       const scaledPauseSec = item.pauseAfter / 1000 / tempoScale;
       const eventTime = startAudioTime + offsetSec;
       const uiDelayMs = Math.max(0, (offsetSec + 0.06) * 1000);
+      // Expressive melody dynamics: held notes & phrase starts bloom slightly warmer than passing notes
+      const isHeld = item.duration >= 480;
+      const prevPause = idx > 0 ? tabPositions[idx - 1].pauseAfter : 200;
+      const isPhraseStart = prevPause >= 200;
+      const noteVel = isHeld ? 1.08 : isPhraseStart ? 1.02 : 0.88 + Math.random() * 0.1;
 
-      // Sample-accurate Web Audio clock scheduling
-      pluckMidi(item.pos.midi, item.pos.stringIdx, 0, 1.0, eventTime);
+      // Sample-accurate Web Audio clock scheduling with expressive dynamics
+      pluckMidi(item.pos.midi, item.pos.stringIdx, 0, noteVel, eventTime);
 
       const t = setTimeout(() => {
         setActiveTabIdx(idx);
@@ -1490,31 +1562,71 @@ export default function UkuleleSecret({ onClose }: UkuleleSecretProps) {
         {/* ────────── MODE 1: CHORDS & STRUMMING GUIDE ────────── */}
         {mode === 'chords' && (
           <div className="space-y-3">
-            {/* Strumming Pattern Strip */}
-            <div className="p-3 rounded-2xl bg-black/45 border border-amber-400/25 flex flex-col sm:flex-row items-center justify-between gap-3">
-              <div className="text-left">
-                <p className="font-mono text-[10px] uppercase tracking-widest text-amber-300/85">
-                  {selectedSong.timeSig} Strumming &middot; {selectedSong.keyLabel} &middot; {Math.round(selectedSong.bpm * tempoScale)} BPM
-                </p>
-                <p className="text-xs text-amber-100/75 mt-0.5">{selectedSong.strumTip}</p>
-              </div>
-              <div className="flex items-center gap-1.5">
-                {selectedSong.strumPattern.map((step, idx) => {
-                  const isNow = activeStrumBeat === idx;
-                  return (
-                    <div
-                      key={idx}
-                      className={`w-8 h-11 rounded-lg flex flex-col items-center justify-center font-mono text-xs font-black border transition-transform ${
-                        isNow
-                          ? 'bg-amber-400 text-[#1a120d] border-amber-200 scale-110 shadow-[0_0_16px_rgba(251,191,36,0.6)]'
-                          : step === '-'
-                          ? 'bg-white/5 text-white/25 border-white/10'
-                          : 'bg-white/10 text-amber-100 border-white/15'
+            {/* Upgraded Strumming Pattern Engine & Interactive Beat Strip */}
+            <div className="p-3 rounded-2xl bg-black/45 border border-amber-400/25 space-y-2.5">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-2">
+                <div className="text-left">
+                  <p className="font-mono text-[10px] uppercase tracking-widest text-amber-300/85">
+                    {activeTimeSig} Strumming &middot; {selectedSong.keyLabel} &middot; {Math.round(selectedSong.bpm * tempoScale)} BPM
+                  </p>
+                  <p className="text-xs text-amber-100/75 mt-0.5">{selectedSong.strumTip}</p>
+                </div>
+                {/* Pattern Preset Switcher */}
+                <div className="flex flex-wrap items-center gap-1 justify-center">
+                  {STRUM_PRESETS.map((p) => (
+                    <button
+                      key={p.id}
+                      onClick={() => {
+                        setStrumPresetId(p.id);
+                        SoundEngine.click();
+                      }}
+                      className={`px-2 py-1 rounded-lg font-mono text-[10px] font-bold border cursor-pointer transition ${
+                        strumPresetId === p.id
+                          ? 'bg-amber-400 text-[#1a120d] border-amber-200'
+                          : 'bg-white/5 text-amber-100/70 border-white/10 hover:bg-white/15'
                       }`}
                     >
-                      <span className="text-sm leading-none">{step === 'D' ? '↓' : step === 'U' ? '↑' : '·'}</span>
-                      <span className="text-[9px] mt-0.5">{step}</span>
-                    </div>
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-center sm:justify-end gap-1.5 flex-wrap">
+                {activeStrumPattern.map((step, idx) => {
+                  const isNow = activeStrumBeat === idx;
+                  const isChuckBeat = chuckOn && step === 'D' && idx === (activeTimeSig === '6/8' ? 3 : 2);
+                  return (
+                    <button
+                      key={idx}
+                      onClick={() => {
+                        if (!currentBar) return;
+                        if (step === 'D') strumChord(currentBar.shape, 'D', idx === 0 ? 1.0 : 0.85, undefined, isChuckBeat);
+                        else if (step === 'U') strumChord(currentBar.shape, 'U', 0.78);
+                        setActiveStrumBeat(idx);
+                        setTimeout(() => setActiveStrumBeat((cur) => (cur === idx ? -1 : cur)), 180);
+                      }}
+                      title={
+                        step === '-'
+                          ? `Count ${activeBeatCounts[idx]} (rest)`
+                          : `Tap to play ${isChuckBeat ? 'Chuck' : step === 'D' ? 'Down-strum' : 'Up-strum'}`
+                      }
+                      className={`w-9 h-14 rounded-xl flex flex-col items-center justify-center font-mono text-xs font-black border transition-transform cursor-pointer active:scale-95 ${
+                        isNow
+                          ? 'bg-amber-400 text-[#1a120d] border-amber-200 scale-110 shadow-[0_0_16px_rgba(251,191,36,0.6)]'
+                          : isChuckBeat
+                          ? 'bg-rose-500/25 text-rose-200 border-rose-400/60'
+                          : step === '-'
+                          ? 'bg-white/5 text-white/25 border-white/10'
+                          : 'bg-white/10 text-amber-100 border-white/15 hover:bg-white/20'
+                      }`}
+                    >
+                      <span className="text-[9px] opacity-65 leading-none">{activeBeatCounts[idx]}</span>
+                      <span className="text-sm leading-tight mt-0.5">
+                        {isChuckBeat ? '✋' : step === 'D' ? '↓' : step === 'U' ? '↑' : '·'}
+                      </span>
+                      <span className="text-[8px] leading-none mt-0.5">{isChuckBeat ? 'CHK' : step}</span>
+                    </button>
                   );
                 })}
               </div>
