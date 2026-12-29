@@ -14,7 +14,7 @@ interface UkuleleSecretProps {
 type UkePreset = 'nylon' | 'koa' | 'lofi';
 type UkeMode = 'chords' | 'tabs';
 type UkeTuning = 'highG' | 'lowG';
-type StrumStep = 'D' | 'U' | '-';
+type StrumStep = 'D' | 'U' | 'X' | '-';
 
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
 const FRET_COUNT = 12;
@@ -150,6 +150,7 @@ interface UkeSong {
 
 const STRUM_PRESETS = [
   { id: 'song', label: 'Song Default', pattern: null, counts: null },
+  { id: 'haareya_mute', label: 'Haareya Mute', pattern: ['D', '-', 'X', 'U', '-', 'U', 'X', 'U'] as StrumStep[], counts: ['1', '&', '2', '&', '3', '&', '4', '&'] },
   { id: 'island', label: 'Island', pattern: ['D', '-', 'D', 'U', '-', 'U', 'D', 'U'] as StrumStep[], counts: ['1', '&', '2', '&', '3', '&', '4', '&'] },
   { id: 'ballad', label: 'Ballad', pattern: ['D', '-', 'D', 'U', '-', 'U', 'D', '-'] as StrumStep[], counts: ['1', '&', '2', '&', '3', '&', '4', '&'] },
   { id: 'campfire', label: 'Campfire', pattern: ['D', '-', 'D', 'U', 'D', 'U', 'D', 'U'] as StrumStep[], counts: ['1', '&', '2', '&', '3', '&', '4', '&'] },
@@ -169,8 +170,8 @@ const UKE_SONGS: UkeSong[] = [
     keyLabel: 'G Major / Em',
     bpm: 123, // Verified original tempo: ~123-124 BPM, 4/4, Em
     timeSig: '4/4',
-    strumPattern: ['D', '-', 'D', 'U', '-', 'U', 'D', 'U'],
-    strumTip: 'Island Strum (1  2 &  & 4 &) at 123 BPM — relaxed bounce on beat 3, light crisp up-strums.',
+    strumPattern: ['D', '-', 'X', 'U', '-', 'U', 'X', 'U'],
+    strumTip: 'Haareya Muted Island Strum (D - X U - U X U) at 123 BPM — soft palm mute on beats 2 & 4 (X)!',
     chords: [
       { section: 'Verse', chord: 'Em', lyric: 'Dekheya main chaand dekheya,' },
       { chord: 'C', lyric: 'Nooran waale sitaare dekheya' },
@@ -662,6 +663,7 @@ export default function UkuleleSecret({ onClose }: UkuleleSecretProps) {
   const [tempoScale, setTempoScale] = useState<number>(1.0);
   const [metronomeOn, setMetronomeOn] = useState<boolean>(false);
   const [chuckOn, setChuckOn] = useState<boolean>(false);
+  const [muteMode, setMuteMode] = useState<boolean>(false);
   const [strumPresetId, setStrumPresetId] = useState<StrumPresetId>('song');
   const [showSettings, setShowSettings] = useState<boolean>(false);
   const [show3D, setShow3D] = useState<boolean>(true);
@@ -1050,10 +1052,12 @@ export default function UkuleleSecret({ onClose }: UkuleleSecretProps) {
         if (metronomeOn && beatIdx % stepsPerBeat === 0) {
           playMetronomeClick(beatIdx === 0, eventTime);
         }
-        const isChuck = chuckOn && step === 'D' && beatIdx === (activeTimeSig === '6/8' ? 3 : 2);
+        const isChuck = step === 'X' || (chuckOn && step === 'D' && beatIdx === (activeTimeSig === '6/8' ? 3 : 2));
         const beatVel =
           beatIdx === 0
             ? 1.0 // warm anchor on beat 1
+            : step === 'X'
+            ? 0.9 // crisp muted percussive slap
             : activeTimeSig === '6/8' && beatIdx === 3
             ? 0.88 // secondary sway pulse on beat 4
             : beatIdx === 4
@@ -1061,8 +1065,8 @@ export default function UkuleleSecret({ onClose }: UkuleleSecretProps) {
             : step === 'U'
             ? 0.62 // soft tucked up-strum
             : 0.78;
-        if (step === 'D') strumChord(bar.shape, 'D', beatVel, eventTime, isChuck);
-        else if (step === 'U') strumChord(bar.shape, 'U', beatVel, eventTime);
+        if (step === 'D' || step === 'X') strumChord(bar.shape, 'D', beatVel, eventTime, isChuck);
+        else if (step === 'U') strumChord(bar.shape, 'U', beatVel, eventTime, muteMode);
 
         const t = setTimeout(() => {
           setActiveChordIdx(barIdx);
@@ -1148,12 +1152,17 @@ export default function UkuleleSecret({ onClose }: UkuleleSecretProps) {
       }
       if (e.key === ' ' || e.key === 'ArrowDown') {
         e.preventDefault();
-        if (bar) strumChord(bar.shape, 'D', 1.0);
+        if (bar) strumChord(bar.shape, 'D', 1.0, undefined, muteMode);
         return;
       }
       if (e.key === 'ArrowUp') {
         e.preventDefault();
-        if (bar) strumChord(bar.shape, 'U', 0.92);
+        if (bar) strumChord(bar.shape, 'U', 0.92, undefined, muteMode);
+        return;
+      }
+      if (e.key.toLowerCase() === 'm' || e.key.toLowerCase() === 'x') {
+        e.preventDefault();
+        if (bar) strumChord(bar.shape, 'D', 0.95, undefined, true);
         return;
       }
       if (e.key === 'ArrowLeft') {
@@ -1335,15 +1344,15 @@ export default function UkuleleSecret({ onClose }: UkuleleSecretProps) {
                 </button>
 
                 <button
-                  onClick={() => setChuckOn((v) => !v)}
+                  onClick={() => setMuteMode((v) => !v)}
                   className={`px-3 py-1.5 rounded-xl font-bold border cursor-pointer ${
-                    chuckOn
-                      ? 'bg-amber-400/25 border-amber-400 text-amber-200'
+                    muteMode
+                      ? 'bg-rose-500/30 border-rose-400 text-rose-100'
                       : 'bg-white/5 border-white/15 text-gray-300'
                   }`}
-                  title="Percussive palm-mute chuck on beat 2 (beat 4 in 6/8)"
+                  title="Palm-mute all manual strums (great for Haareya)"
                 >
-                  ✋ Chuck: {chuckOn ? 'ON' : 'OFF'}
+                  🔇 Mute: {muteMode ? 'ON' : 'OFF'}
                 </button>
               </div>
             </motion.div>
@@ -1476,18 +1485,25 @@ export default function UkuleleSecret({ onClose }: UkuleleSecretProps) {
                 ◀ Prev
               </button>
               <button
-                onClick={() => strumChord(currentBar.shape, 'D', 1.0)}
-                className={`px-5 py-2.5 rounded-xl font-mono text-xs sm:text-sm font-black cursor-pointer transition active:scale-95 touch-manipulation shadow-md ${
+                onClick={() => strumChord(currentBar.shape, 'D', 1.0, undefined, muteMode)}
+                className={`px-4 py-2.5 rounded-xl font-mono text-xs sm:text-sm font-black cursor-pointer transition active:scale-95 touch-manipulation shadow-md ${
                   lastStrumDir === 'D'
                     ? 'bg-amber-200 text-[#1a120d] scale-105 ring-2 ring-amber-300'
                     : 'bg-amber-400 text-[#1a120d] hover:brightness-110'
                 }`}
                 title="Strum down (↓ Arrow or Space)"
               >
-                ↓ STRUM {currentBar.shape}
+                ↓ {muteMode ? 'MUTE ' : 'STRUM '}{currentBar.shape}
               </button>
               <button
-                onClick={() => strumChord(currentBar.shape, 'U', 0.92)}
+                onClick={() => strumChord(currentBar.shape, 'D', 0.96, undefined, true)}
+                className="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-rose-500/40 border border-rose-400/50 text-rose-200 font-mono text-xs sm:text-sm font-black cursor-pointer active:scale-95 touch-manipulation shadow-md"
+                title="Play a crisp muted palm-slap (M or X key)"
+              >
+                ✋ MUTE [M]
+              </button>
+              <button
+                onClick={() => strumChord(currentBar.shape, 'U', 0.92, undefined, muteMode)}
                 className={`px-5 py-2.5 rounded-xl font-mono text-xs sm:text-sm font-black cursor-pointer transition active:scale-95 touch-manipulation shadow-md ${
                   lastStrumDir === 'U'
                     ? 'bg-rose-200 text-[#1a120d] scale-105 ring-2 ring-rose-300'
@@ -1595,21 +1611,21 @@ export default function UkuleleSecret({ onClose }: UkuleleSecretProps) {
               <div className="flex items-center justify-center sm:justify-end gap-1.5 flex-wrap">
                 {activeStrumPattern.map((step, idx) => {
                   const isNow = activeStrumBeat === idx;
-                  const isChuckBeat = chuckOn && step === 'D' && idx === (activeTimeSig === '6/8' ? 3 : 2);
+                  const isChuckBeat = step === 'X' || (chuckOn && step === 'D' && idx === (activeTimeSig === '6/8' ? 3 : 2));
                   return (
                     <button
                       key={idx}
                       onClick={() => {
                         if (!currentBar) return;
-                        if (step === 'D') strumChord(currentBar.shape, 'D', idx === 0 ? 1.0 : 0.85, undefined, isChuckBeat);
-                        else if (step === 'U') strumChord(currentBar.shape, 'U', 0.78);
+                        if (step === 'D' || step === 'X') strumChord(currentBar.shape, 'D', idx === 0 ? 1.0 : 0.88, undefined, isChuckBeat);
+                        else if (step === 'U') strumChord(currentBar.shape, 'U', 0.78, undefined, muteMode);
                         setActiveStrumBeat(idx);
                         setTimeout(() => setActiveStrumBeat((cur) => (cur === idx ? -1 : cur)), 180);
                       }}
                       title={
                         step === '-'
                           ? `Count ${activeBeatCounts[idx]} (rest)`
-                          : `Tap to play ${isChuckBeat ? 'Chuck' : step === 'D' ? 'Down-strum' : 'Up-strum'}`
+                          : `Tap to play ${isChuckBeat ? 'Muted Chuck' : step === 'D' ? 'Down-strum' : 'Up-strum'}`
                       }
                       className={`w-9 h-14 rounded-xl flex flex-col items-center justify-center font-mono text-xs font-black border transition-transform cursor-pointer active:scale-95 ${
                         isNow
@@ -1625,7 +1641,7 @@ export default function UkuleleSecret({ onClose }: UkuleleSecretProps) {
                       <span className="text-sm leading-tight mt-0.5">
                         {isChuckBeat ? '✋' : step === 'D' ? '↓' : step === 'U' ? '↑' : '·'}
                       </span>
-                      <span className="text-[8px] leading-none mt-0.5">{isChuckBeat ? 'CHK' : step}</span>
+                      <span className="text-[8px] leading-none mt-0.5">{step === 'X' ? 'MUTE' : isChuckBeat ? 'CHK' : step}</span>
                     </button>
                   );
                 })}
