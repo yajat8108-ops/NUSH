@@ -1790,6 +1790,7 @@ export default function NushSecret() {
 
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
                 {[
+                  { label: 'dollhouse', name: '🏡 Our Little Dollhouse', id: 'dollhouse' },
                   { label: 'doomsday', name: '🎬 Avengers: Doomsday', id: 'doomsday' },
                   { label: 'foodfest', name: '🪔 Food Fest Golden Hr', id: 'foodfest' },
                   { label: 'eternity', name: '∞ Eternity With You', id: 'eternity' },
@@ -1815,7 +1816,6 @@ export default function NushSecret() {
                   { label: 'shake', name: '🧸 Virtual Hug', id: 'hug' },
                   { label: 'piano', name: '🎹 Piano Serenade', id: 'piano' },
                   { label: 'ukulele', name: '🪕 Ukulele Serenade', id: 'ukulele' },
-                  { label: 'dollhouse', name: '🏡 Our Little Dollhouse', id: 'dollhouse' },
                   { label: 'stars', name: '✨ Star Constellations', id: 'stars' },
                   { label: '8ball', name: '🔮 Love 8-Ball', id: '8ball' },
                   { label: 'decode', name: '📡 Morse Code Decoder', id: 'decode' },
