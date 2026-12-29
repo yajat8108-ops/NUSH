@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Our Little Dollhouse</title>
+<meta name="description" content="An interactive 3D walkable dollhouse with two floors of furnished rooms, Golden Hour &amp; Cozy Night lighting, fireflies, room memories, and a customizable character.">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<header>
+  <div class="title-group">
+    <h1>Our Little Dollhouse</h1>
+    <span id="visited" class="pill-soft" title="Rooms discovered">0 / 8 rooms</span>
+  </div>
+  <div id="where" aria-live="polite">Garden</div>
+</header>
+
+<div id="view">
+  <div id="memory" aria-live="polite"></div>
+
+  <div id="pad" aria-label="Movement controls">
+    <button data-k="ArrowUp" style="grid-area:1/2" aria-label="Walk away">&#9650;</button>
+    <button data-k="ArrowLeft" style="grid-area:2/1" aria-label="Walk left">&#9664;</button>
+    <button data-k="ArrowDown" style="grid-area:2/2" aria-label="Walk closer">&#9660;</button>
+    <button data-k="ArrowRight" style="grid-area:2/3" aria-label="Walk right">&#9654;</button>
+  </div>
+
+  <div id="hint">WASD / Arrows move · Shift sprint · Drag orbit · Scroll zoom</div>
+</div>
+
+<nav id="nav">
+  <button id="third">Follow behind (C)</button>
+  <button id="cam">See whole house</button>
+  <button id="orbit">Auto-orbit (R)</button>
+  <button id="mood">Daylight (L)</button>
+  <button id="dress" title="Change dress color">Dress: Rose</button>
+  <button id="wave" title="Wave &amp; twirl (Space)">Wave (Space)</button>
+  <button id="sound" title="Toggle cozy footsteps &amp; chimes">Sound: On</button>
+</nav>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -8,6 +8,7 @@ import { useProgressStore } from '@/lib/progressStore';
 import confetti from 'canvas-confetti';
 import PianoSecret from '@/components/secrets/PianoSecret';
 import UkuleleSecret from '@/components/secrets/UkuleleSecret';
+import DollhouseSecret from '@/components/secrets/DollhouseSecret';
 import ConstellationSecret from '@/components/secrets/ConstellationSecret';
 import Magic8BallSecret from '@/components/secrets/Magic8BallSecret';
 import MorseDecoderSecret from '@/components/secrets/MorseDecoderSecret';
@@ -343,6 +344,14 @@ export default function NushSecret() {
       SoundEngine.chime();
     } else if (secretName === 'ukulele' || secretName === 'uke') {
       SoundEngine.chime();
+    } else if (secretName === 'dollhouse' || secretName === 'ourhouse' || secretName === 'dreamhouse') {
+      SoundEngine.diamondGlow();
+      confetti({
+        particleCount: 110,
+        spread: 100,
+        origin: { x: 0.5, y: 0.5 },
+        colors: ['#F4D5DC', '#D6B98C', '#C2185B', '#FFFFFF'],
+      });
     } else if (secretName === 'stars' || secretName === 'sky') {
       SoundEngine.diamondGlow();
     } else if (secretName === '8ball' || secretName === 'fortune') {
@@ -418,6 +427,7 @@ export default function NushSecret() {
         else if (b.includes('now') || b.includes('realtime')) triggerSecret('realtime');
         else if (b.includes('piano')) triggerSecret('piano');
         else if (b.includes('ukulele') || b.includes('uke')) triggerSecret('ukulele');
+        else if (b.includes('dollhouse') || b.includes('ourhouse') || b.includes('dreamhouse')) triggerSecret('dollhouse');
         else if (b.includes('stars') || b.includes('sky')) triggerSecret('stars');
         else if (b.includes('8ball') || b.includes('fortune')) triggerSecret('8ball');
         else if (b.includes('decode') || b.includes('morse')) triggerSecret('decode');
@@ -1690,6 +1700,11 @@ export default function NushSecret() {
 
         {/* 22b. UKULELE SERENADE */}
         {(activeSecret === 'ukulele' || activeSecret === 'uke') && <UkuleleSecret onClose={dismissSecret} />}
+
+        {/* 22c. OUR LITTLE DOLLHOUSE (3D WALKABLE SECRET) */}
+        {(activeSecret === 'dollhouse' || activeSecret === 'ourhouse' || activeSecret === 'dreamhouse') && (
+          <DollhouseSecret onClose={dismissSecret} />
+        )}
 
         {/* 23. CONSTELLATION OF US */}
         {(activeSecret === 'stars' || activeSecret === 'sky') && (
