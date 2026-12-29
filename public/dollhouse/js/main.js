@@ -1,44 +1,43 @@
 import { rooms, buildHouse } from './house.js';
 import { createCharacter } from './character.js';
-import { addGrass, addCornerShade, addReflections } from './graphics.js';
+import { addGrass, addCornerShade } from './graphics.js';
 
 const mobile = innerWidth < 700;
 const view = document.getElementById('view');
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0xd8ebe7, 0.011);
 
-const ren = new THREE.WebGLRenderer({ antialias: !mobile, alpha: true, powerPreference: 'high-performance' });
-ren.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.15 : 1.5));
+const ren = new THREE.WebGLRenderer({ antialias: false, alpha: true, powerPreference: 'high-performance' });
+ren.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.0 : 1.25));
 ren.shadowMap.enabled = true;
-ren.shadowMap.type = THREE.PCFShadowMap;
+ren.shadowMap.type = THREE.BasicShadowMap;
 ren.shadowMap.autoUpdate = false;
 ren.outputEncoding = THREE.sRGBEncoding;
 ren.toneMapping = THREE.ACESFilmicToneMapping;
-ren.toneMappingExposure = 0.92;
+ren.toneMappingExposure = 0.96;
 ren.physicallyCorrectLights = false;
 view.prepend(ren.domElement);
 
 const cam = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
-const hemi = new THREE.HemisphereLight(0xfffcf5, 0x6a5a50, 0.42);
+const hemi = new THREE.HemisphereLight(0xfffcf5, 0x6a5a50, 0.68);
 scene.add(hemi);
 
-const sun = new THREE.DirectionalLight(0xffdcae, 1.35);
+const sun = new THREE.DirectionalLight(0xffdcae, 1.15);
 sun.position.set(10, 19, 16);
 sun.castShadow = true;
-Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 16, bottom: -16 });
-sun.shadow.mapSize.setScalar(mobile ? 1024 : 1536);
+Object.assign(sun.shadow.camera, { left: -19, right: 19, top: 15, bottom: -15 });
+sun.shadow.mapSize.setScalar(mobile ? 512 : 1024);
 sun.shadow.normalBias = 0.04;
 sun.shadow.bias = -0.001;
 scene.add(sun);
 
-const rim = new THREE.DirectionalLight(0xaad2ff, 0.35);
+const rim = new THREE.DirectionalLight(0xaad2ff, 0.25);
 rim.position.set(-14, 12, -12);
 scene.add(rim);
 
 const inStairs = (x, z) => x > -3 && x < 3 && z < -2;
 
 const { solids, occ, door, gate, lampLights, lampShades, windowPanes, sunPatches, floatingMotes } = buildHouse(scene);
-addReflections(ren, scene);
 addGrass(scene, mobile);
 addCornerShade(scene);
 const { me, animate, setDressColor, triggerWave } = createCharacter(scene, inStairs);
@@ -551,7 +550,7 @@ cam.position.set(0, 8, 20);
   frameCount += 1;
   if (third && frameCount % 3 === 0) fade();
   else if (!third && faded.length) fade();
-  if ((intro || x || z) && frameCount % 3 === 0) ren.shadowMap.needsUpdate = true;
+  if ((intro || x || z) && frameCount % 6 === 0) ren.shadowMap.needsUpdate = true;
 
   const r = rooms.find((r) => pos.x >= r[1] && pos.x <= r[2] && r[3] === (pos.y < 2 ? 0 : 4));
   const name = pos.z > 4 ? 'Garden' : inStairs(pos.x, pos.z) ? 'Stairs' : r ? r[0] : '';

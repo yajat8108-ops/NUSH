@@ -30,7 +30,7 @@ export default function DollhouseSecret({ onClose }: DollhouseSecretProps) {
       aria-modal="true"
       aria-label="Our Little Dollhouse Secret"
     >
-      <div className="flex items-center justify-between px-4 py-2 bg-black/50 backdrop-blur-md border-b border-white/10 text-white">
+      <div className="flex items-center justify-between px-4 py-2 bg-black/80 border-b border-white/10 text-white">
         <div className="flex items-center gap-2 font-mono text-xs sm:text-sm font-bold tracking-wide">
           <Home className="w-4 h-4 text-rose-300" />
           <span>SECRET ROOM · OUR LITTLE DOLLHOUSE</span>

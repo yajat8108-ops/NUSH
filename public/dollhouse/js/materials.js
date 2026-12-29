@@ -118,46 +118,46 @@ for (const c of [0xe8eef0, 0xbfe0ea]) {
   kinds[c] = ['tile', 0.18, 0.03];
 }
 
+const _matCache = new Map();
+let _brassCache = null;
+
 export const mat = (c, extra = {}) => {
+  const hasExtra = Object.keys(extra).length > 0;
+  if (!hasExtra && _matCache.has(c)) return _matCache.get(c);
   const k = kinds[c];
-  if (k) {
-    const pair = T[k[0]];
-    return new THREE.MeshStandardMaterial({
-      color: col(c),
-      roughness: k[1],
-      metalness: k[0] === 'tile' ? 0.05 : 0.02,
-      map: pair.map,
-      bumpMap: pair.bump,
-      bumpScale: k[2],
-      ...extra,
-    });
-  }
-  return new THREE.MeshStandardMaterial({
-    color: col(c),
-    roughness: 0.65,
-    metalness: 0.02,
-    ...extra,
-  });
+  const m = k
+    ? new THREE.MeshLambertMaterial({
+        color: col(c),
+        map: T[k[0]].map,
+        ...extra,
+      })
+    : new THREE.MeshLambertMaterial({
+        color: col(c),
+        ...extra,
+      });
+  if (!hasExtra) _matCache.set(c, m);
+  return m;
 };
 
 export const glassMat = (c = 0xbfe6ff) =>
-  new THREE.MeshPhysicalMaterial({
+  new THREE.MeshLambertMaterial({
     color: col(c),
-    roughness: 0.08,
-    metalness: 0.05,
     transparent: true,
     opacity: 0.72,
-    reflectivity: 0.9,
     emissive: col(0x3f6780),
     emissiveIntensity: 0.45,
   });
 
-export const brassMat = () =>
-  new THREE.MeshStandardMaterial({
-    color: col(0xf2c14e),
-    roughness: 0.25,
-    metalness: 0.85,
-  });
+export const brassMat = () => {
+  if (!_brassCache) {
+    _brassCache = new THREE.MeshStandardMaterial({
+      color: col(0xf2c14e),
+      roughness: 0.28,
+      metalness: 0.8,
+    });
+  }
+  return _brassCache;
+};
 
 export const blob = (() => {
   const cv = document.createElement('canvas');

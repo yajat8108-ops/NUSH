@@ -67,11 +67,11 @@ export function turnedLeg(h, r = 0.065) {
 export function buildSofa(scene, L, x, z, color = 0x3f6f8f) {
   const g = new THREE.Group();
   g.position.set(x, L, z);
-  const fabric = new THREE.MeshStandardMaterial({ color, roughness: 0.78 });
-  const cushionMat = new THREE.MeshStandardMaterial({ color: 0x4b7fa1, roughness: 0.74 });
+  const fabric = new THREE.MeshLambertMaterial({ color });
+  const cushionMat = new THREE.MeshLambertMaterial({ color: 0x4b7fa1 });
   const legMat = brassMat();
-  const pillowMat = new THREE.MeshStandardMaterial({ color: gold, roughness: 0.68 });
-  const rosePillow = new THREE.MeshStandardMaterial({ color: 0xe890a4, roughness: 0.72 });
+  const pillowMat = new THREE.MeshLambertMaterial({ color: gold });
+  const rosePillow = new THREE.MeshLambertMaterial({ color: 0xe890a4 });
 
   // Turned brass-tipped legs
   for (const lx of [-1.48, 1.48]) {
@@ -108,7 +108,7 @@ export function buildDiningChair(scene, L, x, z, rotY = 0) {
   g.position.set(x, L, z);
   g.rotation.y = rotY;
   const wMat = mat(wood);
-  const seatMat = new THREE.MeshStandardMaterial({ color: 0xb83b5e, roughness: 0.72 });
+  const seatMat = new THREE.MeshLambertMaterial({ color: 0xb83b5e });
 
   for (const lx of [-0.24, 0.24]) {
     for (const lz of [-0.24, 0.24]) {
@@ -148,9 +148,9 @@ export function buildBed(scene, L, x, z) {
   const g = new THREE.Group();
   g.position.set(x, L, z);
   const wMat = mat(wood);
-  const sheetMat = new THREE.MeshStandardMaterial({ color: 0xfff8f2, roughness: 0.78 });
-  const duvetMat = new THREE.MeshStandardMaterial({ color: 0x7b6bb0, roughness: 0.76 });
-  const pillowMat = new THREE.MeshStandardMaterial({ color: 0xf4c4cf, roughness: 0.74 });
+  const sheetMat = new THREE.MeshLambertMaterial({ color: 0xfff8f2 });
+  const duvetMat = new THREE.MeshLambertMaterial({ color: 0x7b6bb0 });
+  const pillowMat = new THREE.MeshLambertMaterial({ color: 0xf4c4cf });
   const gMat = brassMat();
 
   // Four turned posts with golden finials
@@ -238,9 +238,9 @@ export function buildBathtub(scene, L, x, z) {
 export function buildCrib(scene, L, x, z) {
   const g = new THREE.Group();
   g.position.set(x, L, z);
-  const frame = new THREE.MeshStandardMaterial({ color: 0xfffaf6, roughness: 0.52 });
-  const mattress = new THREE.MeshStandardMaterial({ color: 0x9fd3c7, roughness: 0.78 });
-  const canopy = new THREE.MeshStandardMaterial({ color: 0xf5c6d6, roughness: 0.8, transparent: true, opacity: 0.72, side: THREE.DoubleSide });
+  const frame = new THREE.MeshLambertMaterial({ color: 0xfffaf6 });
+  const mattress = new THREE.MeshLambertMaterial({ color: 0x9fd3c7 });
+  const canopy = new THREE.MeshLambertMaterial({ color: 0xf5c6d6, transparent: true, opacity: 0.72, side: THREE.DoubleSide });
 
   // Curved rocking runners
   for (const rx of [-0.72, 0.72]) {
@@ -286,10 +286,10 @@ export function buildTeapot(scene, L, x, y, z, color = 0x5b8fc9) {
 export function buildTeddy(scene, L, x, y, z) {
   const g = new THREE.Group();
   g.position.set(x, L + y, z);
-  const fur = new THREE.MeshStandardMaterial({ color: 0xb98a62, roughness: 0.92 });
-  const snout = new THREE.MeshStandardMaterial({ color: 0xecd2b8, roughness: 0.85 });
-  const bow = new THREE.MeshStandardMaterial({ color: 0xd9534f, roughness: 0.7 });
-  const nose = new THREE.MeshStandardMaterial({ color: 0x261a14, roughness: 0.3 });
+  const fur = new THREE.MeshLambertMaterial({ color: 0xb98a62 });
+  const snout = new THREE.MeshLambertMaterial({ color: 0xecd2b8 });
+  const bow = new THREE.MeshLambertMaterial({ color: 0xd9534f });
+  const nose = new THREE.MeshLambertMaterial({ color: 0x261a14 });
 
   const tummy = place(g, new THREE.SphereGeometry(0.32, 18, 14), fur, 0, 0.3, 0);
   tummy.scale.set(1.0, 1.12, 0.9);

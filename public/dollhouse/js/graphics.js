@@ -5,8 +5,8 @@ let seed = 7;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const d = new THREE.Object3D();
 
-function instances(parent, geo, color, count, place, shadow = true) {
-  const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, side: THREE.DoubleSide }), count);
+function instances(parent, geo, color, count, place, shadow = false) {
+  const m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff }), count);
   const c = col(color);
   for (let i = 0; i < count; i++) {
     d.position.set(0, 0, 0); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1);
@@ -16,47 +16,47 @@ function instances(parent, geo, color, count, place, shadow = true) {
     m.setColorAt(i, c.clone().multiplyScalar(0.75 + rnd() * 0.55));
   }
   m.castShadow = shadow;
-  m.receiveShadow = true;
+  m.receiveShadow = false;
   parent.add(m);
   return m;
 }
 
 export function foliage(scene, x, y, z, r) {
-  instances(scene, new THREE.IcosahedronGeometry(1, 0), 0x4f8a4f, Math.round(44 + r * 64), () => {
+  instances(scene, new THREE.IcosahedronGeometry(1, 0), 0x4f8a4f, Math.round(20 + r * 30), () => {
     const a = rnd() * Math.PI * 2, u = rnd() * 2 - 1, k = r * (0.65 + rnd() * 0.35), s = Math.sqrt(1 - u * u);
     d.position.set(x + Math.cos(a) * s * k, y + u * k, z + Math.sin(a) * s * k);
     d.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
-    const size = 0.09 + r * 0.08;
-    d.scale.set(size, size * 0.38, size * 0.72);
+    const size = 0.12 + r * 0.1;
+    d.scale.set(size, size * 0.42, size * 0.78);
   }, false);
 }
 
 export function grassMaterial() {
   const cv = document.createElement('canvas');
-  cv.width = cv.height = 256;
+  cv.width = cv.height = 128;
   const k = cv.getContext('2d');
-  k.fillStyle = '#739a52'; k.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 5000; i++) {
+  k.fillStyle = '#739a52'; k.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 1200; i++) {
     k.fillStyle = ['#668c45', '#83aa5d', '#779f50', '#8db366'][i % 4];
-    k.fillRect(rnd() * 256, rnd() * 256, 2, 3 + rnd() * 4);
+    k.fillRect(rnd() * 128, rnd() * 128, 2, 3 + rnd() * 4);
   }
   const map = new THREE.CanvasTexture(cv);
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.repeat.set(0.3, 0.3);
   map.encoding = THREE.sRGBEncoding;
-  return new THREE.MeshStandardMaterial({ map, roughness: 0.95 });
+  return new THREE.MeshLambertMaterial({ map });
 }
 
 export function addGrass(scene, mobile) {
-  const blade = new THREE.ConeGeometry(0.04, 0.24, 3);
-  blade.translate(0, 0.12, 0);
-  instances(scene, blade, 0x709c48, mobile ? 550 : 1400, () => {
+  const blade = new THREE.ConeGeometry(0.06, 0.26, 3);
+  blade.translate(0, 0.13, 0);
+  instances(scene, blade, 0x709c48, mobile ? 140 : 320, () => {
     let x, z;
     do { x = -15 + rnd() * 35; z = 4.3 + rnd() * 12; }
     while ((x > 1.9 && x < 3.7) || (z < 5.6 && ((x > -9.7 && x < -4.3) || (x > 4.3 && x < 9.7))));
     d.position.set(x, -0.2, z);
     d.rotation.set((rnd() - 0.5) * 0.5, rnd() * 3, (rnd() - 0.5) * 0.5);
-    d.scale.setScalar(0.65 + rnd() * 0.85);
+    d.scale.setScalar(0.75 + rnd() * 0.9);
   }, false);
 }
 

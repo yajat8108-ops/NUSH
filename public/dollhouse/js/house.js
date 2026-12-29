@@ -101,14 +101,21 @@ export function buildHouse(scene) {
   function lamp(x, y, z) {
     C(x, y, z, 0.16, 0.08, dark, 0.18, brassMat());
     C(x, y, z, 0.04, 0.42, dark, 0.04, brassMat());
-    const s = C(x, y + 0.36, z, 0.18, 0.3, gold, 0.3);
-    s.material.emissive.set(0xbb7818);
-    s.material.emissiveIntensity = 0.55;
+    const shadeMat = new THREE.MeshLambertMaterial({
+      color: col(gold),
+      emissive: col(0xbb7818),
+      emissiveIntensity: 0.65,
+    });
+    const s = C(x, y + 0.36, z, 0.18, 0.3, gold, 0.3, shadeMat);
+    s.castShadow = false;
     lampShades.push(s);
-    const l = new THREE.PointLight(0xffcb78, 0.65, 6.5, 1.5);
-    l.position.set(x, L + y + 0.62, z);
-    scene.add(l);
-    lampLights.push(l);
+    // Cap active dynamic PointLights to 2 (1 per floor) for smooth 60fps forward shading
+    if (lampLights.length < 2) {
+      const l = new THREE.PointLight(0xffcb78, 0.75, 16, 1.2);
+      l.position.set(x, L + y + 1.2, z + 1.2);
+      scene.add(l);
+      lampLights.push(l);
+    }
   }
 
   function plant(x, z) {
