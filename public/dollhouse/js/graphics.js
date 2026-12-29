@@ -22,13 +22,13 @@ function instances(parent, geo, color, count, place, shadow = true) {
 }
 
 export function foliage(scene, x, y, z, r) {
-  instances(scene, new THREE.IcosahedronGeometry(1, 0), 0x4f8a4f, Math.round(140 + r * 220), () => {
+  instances(scene, new THREE.IcosahedronGeometry(1, 0), 0x4f8a4f, Math.round(44 + r * 64), () => {
     const a = rnd() * Math.PI * 2, u = rnd() * 2 - 1, k = r * (0.65 + rnd() * 0.35), s = Math.sqrt(1 - u * u);
     d.position.set(x + Math.cos(a) * s * k, y + u * k, z + Math.sin(a) * s * k);
     d.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
-    const size = 0.07 + r * 0.07;
-    d.scale.set(size, size * 0.35, size * 0.7);
-  });
+    const size = 0.09 + r * 0.08;
+    d.scale.set(size, size * 0.38, size * 0.72);
+  }, false);
 }
 
 export function grassMaterial() {
@@ -48,15 +48,15 @@ export function grassMaterial() {
 }
 
 export function addGrass(scene, mobile) {
-  const blade = new THREE.ConeGeometry(0.035, 0.24, 3);
+  const blade = new THREE.ConeGeometry(0.04, 0.24, 3);
   blade.translate(0, 0.12, 0);
-  instances(scene, blade, 0x709c48, mobile ? 3000 : 9000, () => {
+  instances(scene, blade, 0x709c48, mobile ? 550 : 1400, () => {
     let x, z;
     do { x = -15 + rnd() * 35; z = 4.3 + rnd() * 12; }
     while ((x > 1.9 && x < 3.7) || (z < 5.6 && ((x > -9.7 && x < -4.3) || (x > 4.3 && x < 9.7))));
     d.position.set(x, -0.2, z);
     d.rotation.set((rnd() - 0.5) * 0.5, rnd() * 3, (rnd() - 0.5) * 0.5);
-    d.scale.setScalar(0.6 + rnd() * 0.8);
+    d.scale.setScalar(0.65 + rnd() * 0.85);
   }, false);
 }
 

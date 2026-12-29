@@ -1815,6 +1815,7 @@ export default function NushSecret() {
                   { label: 'shake', name: '🧸 Virtual Hug', id: 'hug' },
                   { label: 'piano', name: '🎹 Piano Serenade', id: 'piano' },
                   { label: 'ukulele', name: '🪕 Ukulele Serenade', id: 'ukulele' },
+                  { label: 'dollhouse', name: '🏡 Our Little Dollhouse', id: 'dollhouse' },
                   { label: 'stars', name: '✨ Star Constellations', id: 'stars' },
                   { label: '8ball', name: '🔮 Love 8-Ball', id: '8ball' },
                   { label: 'decode', name: '📡 Morse Code Decoder', id: 'decode' },

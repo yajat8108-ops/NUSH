@@ -1,15 +1,15 @@
 import { mat, brassMat, white, wood, gold, dark } from './materials.js';
 
-function lathe(pts, segs = 24) {
+function lathe(pts, segs = 14) {
   return new THREE.LatheGeometry(
     pts.map(([x, y]) => new THREE.Vector2(Math.max(0.002, x), y)),
-    segs
+    Math.min(segs, 16)
   );
 }
 
-function tube(pts, radius, tubularSegs = 20, radialSegs = 10) {
+function tube(pts, radius, tubularSegs = 12, radialSegs = 6) {
   const curve = new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
-  return new THREE.TubeGeometry(curve, tubularSegs, radius, radialSegs, false);
+  return new THREE.TubeGeometry(curve, Math.min(tubularSegs, 14), radius, Math.min(radialSegs, 7), false);
 }
 
 function roundedRectShape(w, h, r) {
@@ -28,14 +28,14 @@ function roundedRectShape(w, h, r) {
   return s;
 }
 
-function extrudeRounded(w, h, d, r = 0.12, bevel = 0.06) {
+function extrudeRounded(w, h, d, r = 0.12, bevel = 0.05) {
   const geo = new THREE.ExtrudeGeometry(roundedRectShape(w, h, r), {
     depth: d,
     bevelEnabled: true,
     bevelThickness: bevel,
     bevelSize: bevel,
-    bevelSegments: 4,
-    curveSegments: 10,
+    bevelSegments: 2,
+    curveSegments: 5,
   });
   geo.center();
   return geo;

@@ -24,12 +24,12 @@ export const rooms = [
 ];
 
 export function rbox(w, h, d) {
-  const g = new THREE.BoxGeometry(w, h, d, 3, 3, 3);
+  const r = Math.min(w, h, d) < 0.1 || w > 4 ? 0 : Math.min(0.09, Math.min(w, h, d) * 0.3);
+  if (!r) return new THREE.BoxGeometry(w, h, d);
+  const g = new THREE.BoxGeometry(w, h, d, 2, 2, 2);
   const p = g.attributes.position;
   const n = g.attributes.normal;
-  const u = g.attributes.uv;
   const half = [w / 2, h / 2, d / 2];
-  const r = Math.min(w, h, d) < 0.1 || w > 4 ? 0 : Math.min(0.09, Math.min(w, h, d) * 0.3);
 
   for (let i = 0; i < p.count; i++) {
     const v = [p.getX(i), p.getY(i), p.getZ(i)];
@@ -37,15 +37,13 @@ export function rbox(w, h, d) {
     const c = q.map((a, j) => Math.max(r - half[j], Math.min(half[j] - r, a)));
     const o = q.map((a, j) => a - c[j]);
     const len = Math.hypot(...o);
-    if (r && len) {
+    if (len) {
       o.forEach((a, j) => (o[j] = a / len));
       n.setXYZ(i, ...o);
       p.setXYZ(i, ...c.map((a, j) => a + o[j] * r));
     } else {
       p.setXYZ(i, ...q);
     }
-    const f = Math.floor(i / 16);
-    u.setXY(i, f < 2 ? v[2] : v[0], f >= 2 && f < 4 ? v[2] : v[1]);
   }
   return g;
 }
@@ -366,7 +364,7 @@ export function buildHouse(scene) {
     transparent: true,
     opacity: 0.6,
   });
-  for (let i = 0; i < 28; i++) {
+  for (let i = 0; i < 14; i++) {
     const m = new THREE.Mesh(moteGeo, moteMat);
     const base = {
       x: -11 + Math.random() * 27,

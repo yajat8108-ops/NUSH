@@ -7,10 +7,11 @@ const view = document.getElementById('view');
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0xd8ebe7, 0.011);
 
-const ren = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-ren.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.5 : 2));
+const ren = new THREE.WebGLRenderer({ antialias: !mobile, alpha: true, powerPreference: 'high-performance' });
+ren.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.15 : 1.5));
 ren.shadowMap.enabled = true;
-ren.shadowMap.type = THREE.PCFSoftShadowMap;
+ren.shadowMap.type = THREE.PCFShadowMap;
+ren.shadowMap.autoUpdate = false;
 ren.outputEncoding = THREE.sRGBEncoding;
 ren.toneMapping = THREE.ACESFilmicToneMapping;
 ren.toneMappingExposure = 0.92;
@@ -18,17 +19,16 @@ ren.physicallyCorrectLights = false;
 view.prepend(ren.domElement);
 
 const cam = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
-const hemi = new THREE.HemisphereLight(0xfffcf5, 0x6a5a50, 0.4);
+const hemi = new THREE.HemisphereLight(0xfffcf5, 0x6a5a50, 0.42);
 scene.add(hemi);
 
 const sun = new THREE.DirectionalLight(0xffdcae, 1.35);
 sun.position.set(10, 19, 16);
 sun.castShadow = true;
-Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 20, bottom: -20 });
-sun.shadow.mapSize.setScalar(mobile ? 2048 : 4096);
-sun.shadow.normalBias = 0.03;
-sun.shadow.radius = 3;
-sun.shadow.bias = -0.0008;
+Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 16, bottom: -16 });
+sun.shadow.mapSize.setScalar(mobile ? 1024 : 1536);
+sun.shadow.normalBias = 0.04;
+sun.shadow.bias = -0.001;
 scene.add(sun);
 
 const rim = new THREE.DirectionalLight(0xaad2ff, 0.35);
@@ -179,7 +179,7 @@ function applyMood() {
   if (m === 'night') {
     scene.fog.color.setHex(0x1b2238);
     hemi.intensity = 0.14;
-    scene.traverse((o) => o.material && (o.material.envMapIntensity = 0.12));
+    envMats.forEach((mt) => (mt.envMapIntensity = 0.12));
     sun.color.setHex(0x88a8ff);
     sun.intensity = 0.36;
     rim.intensity = 0.24;
@@ -196,7 +196,7 @@ function applyMood() {
   } else if (m === 'sunset') {
     scene.fog.color.setHex(0xd99b8d);
     hemi.intensity = 0.28;
-    scene.traverse((o) => o.material && (o.material.envMapIntensity = 0.3));
+    envMats.forEach((mt) => (mt.envMapIntensity = 0.3));
     sun.color.setHex(0xffa75e);
     sun.intensity = 1.2;
     rim.intensity = 0.32;
@@ -212,8 +212,8 @@ function applyMood() {
     ffMat.opacity = 0.55;
   } else {
     scene.fog.color.setHex(0xd8ebe7);
-    hemi.intensity = 0.4;
-    scene.traverse((o) => o.material && (o.material.envMapIntensity = 0.45));
+    hemi.intensity = 0.42;
+    envMats.forEach((mt) => (mt.envMapIntensity = 0.45));
     sun.color.setHex(0xffe2b8);
     sun.intensity = 1.35;
     rim.intensity = 0.35;
@@ -458,7 +458,14 @@ function size() {
 size();
 new ResizeObserver(size).observe(view);
 
-scene.traverse((o) => o.material && (o.material.envMapIntensity = 0.45));
+const envMats = [];
+scene.traverse((o) => {
+  if (o.material && 'envMapIntensity' in o.material) {
+    o.material.envMapIntensity = 0.45;
+    envMats.push(o.material);
+  }
+});
+ren.shadowMap.needsUpdate = true;
 
 const clock = new THREE.Clock();
 const look = new THREE.Vector3(0, 2, 0);
@@ -466,6 +473,7 @@ const goal = new THREE.Vector3();
 const eye = new THREE.Vector3();
 let face = Math.PI;
 let time = 0;
+let frameCount = 0;
 
 cam.position.set(0, 8, 20);
 
@@ -540,7 +548,10 @@ cam.position.set(0, 8, 20);
   look.lerp(goal, 0.1);
   cam.position.lerp(eye, 0.1);
   cam.lookAt(look);
-  fade();
+  frameCount += 1;
+  if (third && frameCount % 3 === 0) fade();
+  else if (!third && faded.length) fade();
+  if ((intro || x || z) && frameCount % 3 === 0) ren.shadowMap.needsUpdate = true;
 
   const r = rooms.find((r) => pos.x >= r[1] && pos.x <= r[2] && r[3] === (pos.y < 2 ? 0 : 4));
   const name = pos.z > 4 ? 'Garden' : inStairs(pos.x, pos.z) ? 'Stairs' : r ? r[0] : '';
