@@ -111,9 +111,43 @@ export const CONFIG = {
       pullVx: -560,
       color: '#A78BFA',
     },
+    vortex: {
+      name: 'Vortex',
+      short: 'VORTEX',
+      desc: 'Pulls foes inward',
+      cooldown: 8.5,
+      dmgMult: 0.9,
+      weight: 1.05,
+      staminaCost: 26,
+      pullRadius: 230,
+      knockback: -220,
+      color: '#818CF8',
+    },
+    rail: {
+      name: 'Rail',
+      short: 'RAIL',
+      desc: 'Pierces shield & wind',
+      cooldown: 7.5,
+      dmgMult: 1.35,
+      weight: 0.4,
+      staminaCost: 28,
+      knockback: 310,
+      color: '#22D3EE',
+    },
+    cluster: {
+      name: 'Cluster',
+      short: 'SPLIT',
+      desc: 'Splits into 3 arrows',
+      cooldown: 7.0,
+      dmgMult: 0.72,
+      weight: 0.96,
+      staminaCost: 25,
+      knockback: 160,
+      color: '#34D399',
+    },
   },
 
-  // Floating Pickups (Apple, 2 AM Maggi, Bomb)
+  // Floating Pickups (Apple, 2 AM Maggi, Bomb, Shield, Berserk, Triple)
   pickupBaseRadius: 24,
   pickupMinInterval: 3.2,
   pickupMaxInterval: 5.2,
@@ -122,6 +156,11 @@ export const CONFIG = {
   bombRadius: 195,
   bombDamage: 88,
   bombKnockback: 440,
+  berserkDuration: 8.0,
+  tripleDuration: 8.0,
+  dashCooldown: 2.2,
+  dashSpeed: 540,
+  dashDuration: 0.22,
 
   // Economy
   coinKillBase: 26,
@@ -150,11 +189,13 @@ export const CONFIG = {
   storageKey: 'mage_archer_save_v2',
 };
 
-export type SpellId = 'none' | 'ember' | 'frost' | 'storm' | 'chainsaw' | 'hook';
+export type SpellId = 'none' | 'ember' | 'frost' | 'storm' | 'chainsaw' | 'hook' | 'vortex' | 'rail' | 'cluster';
 export type ActiveSpellId = Exclude<SpellId, 'none'>;
 export type UpgradeId = (typeof CONFIG.upgrades)[number]['id'];
-export type EnemyKind = 'archer' | 'shield' | 'bat' | 'mage' | 'boss';
-export type PickupKind = 'apple' | 'maggi' | 'bomb';
+export type EnemyKind = 'archer' | 'shield' | 'bat' | 'mage' | 'sniper' | 'bomber' | 'healer' | 'boss' | 'target';
+export type BossArchetype = 'warlord' | 'wizard' | 'pyro';
+export type WaveModifier = 'none' | 'bigheads' | 'lowgrav' | 'stormwind' | 'bombrain';
+export type PickupKind = 'apple' | 'maggi' | 'bomb' | 'shield' | 'berserk' | 'triple';
 export type ScreenState = 'home' | 'playing' | 'paused';
 
 export const SPELL_UPGRADE_META: Record<
@@ -166,6 +207,9 @@ export const SPELL_UPGRADE_META: Record<
   storm: { baseCost: 110, stepCost: 85, maxLvl: 5, perk: '+Chain & Dmg' },
   chainsaw: { baseCost: 115, stepCost: 90, maxLvl: 5, perk: '+Shred & KB' },
   hook: { baseCost: 95, stepCost: 75, maxLvl: 5, perk: '+Yank & CD' },
+  vortex: { baseCost: 110, stepCost: 85, maxLvl: 5, perk: '+Pull & Radius' },
+  rail: { baseCost: 120, stepCost: 90, maxLvl: 5, perk: '+Pierce & Dmg' },
+  cluster: { baseCost: 105, stepCost: 80, maxLvl: 5, perk: '+Split Dmg' },
 };
 
 export const DEFAULT_SPELL_LEVELS: Record<ActiveSpellId, number> = {
@@ -174,7 +218,68 @@ export const DEFAULT_SPELL_LEVELS: Record<ActiveSpellId, number> = {
   storm: 0,
   chainsaw: 0,
   hook: 0,
+  vortex: 0,
+  rail: 0,
+  cluster: 0,
 };
+
+export const WAVE_MODIFIERS: Record<WaveModifier, { label: string; color: string; coinMult: number }> = {
+  none: { label: '', color: '#FDE68A', coinMult: 1 },
+  bigheads: { label: 'BIG HEADS · 1.35× GOLD', color: '#FACC15', coinMult: 1.35 },
+  lowgrav: { label: 'LOW GRAVITY · 1.35× GOLD', color: '#38BDF8', coinMult: 1.35 },
+  stormwind: { label: 'STORM WIND · 1.35× GOLD', color: '#A78BFA', coinMult: 1.35 },
+  bombrain: { label: 'BOMB RAIN · 1.35× GOLD', color: '#FB7185', coinMult: 1.35 },
+};
+
+export const ARROW_TRAILS = [
+  { id: 'classic', name: 'Classic', cost: 0, color: '#FDE68A', secondary: '#FFFFFF', kind: 'line' as const },
+  { id: 'hearts', name: 'Heart Glow', cost: 120, color: '#FB7185', secondary: '#FFF1F2', kind: 'heart' as const },
+  { id: 'petals', name: 'Sakura', cost: 140, color: '#F9A8D4', secondary: '#FBCFE8', kind: 'petal' as const },
+  { id: 'gold', name: 'Gold Streak', cost: 160, color: '#FACC15', secondary: '#FEF08A', kind: 'spark' as const },
+  { id: 'cyber', name: 'Neon Cyan', cost: 150, color: '#22D3EE', secondary: '#A5F3FC', kind: 'spark' as const },
+];
+
+export const BOW_SKINS = [
+  { id: 'recurve', name: 'Golden Bow', cost: 0, color: '#D97706', accent: '#FDE047' },
+  { id: 'rose', name: 'Rosewood', cost: 130, color: '#9F1239', accent: '#FDA4AF' },
+  { id: 'ice', name: 'Frostbite', cost: 150, color: '#0284C7', accent: '#BAE6FD' },
+  { id: 'void', name: 'Obsidian', cost: 170, color: '#312E81', accent: '#C4B5FD' },
+  { id: 'cupid', name: 'Cupid Ivory', cost: 190, color: '#FFF1F2', accent: '#F43F5E' },
+];
+
+export interface AchievementDef {
+  id: string;
+  title: string;
+  desc: string;
+  emoji: string;
+  reward: number;
+}
+
+export const ACHIEVEMENTS: AchievementDef[] = [
+  { id: 'first_blood', title: 'First Shot', desc: 'Defeat your first enemy', emoji: '🎯', reward: 40 },
+  { id: 'wave_5', title: 'Warlord Slayer', desc: 'Reach Wave 5', emoji: '🛡️', reward: 100 },
+  { id: 'wave_10', title: 'Storm Breaker', desc: 'Reach Wave 10', emoji: '⚡', reward: 220 },
+  { id: 'headshot_10', title: 'Sharpshooter', desc: 'Land 10 total headshots', emoji: '💀', reward: 120 },
+  { id: 'deflect_5', title: 'Parry Master', desc: 'Deflect 5 arrows or orbs', emoji: '✨', reward: 110 },
+  { id: 'boss_1', title: 'Boss Hunter', desc: 'Defeat a Boss', emoji: '👑', reward: 150 },
+  { id: 'pvp_win', title: 'Duel Champion', desc: 'Win a 2P Online duel', emoji: '🏆', reward: 160 },
+  { id: 'combo_5', title: 'Unstoppable', desc: 'Hit a 5× combo streak', emoji: '🔥', reward: 130 },
+];
+
+export interface ChallengeProgress {
+  id: string;
+  label: string;
+  target: number;
+  progress: number;
+  reward: number;
+  claimed: boolean;
+}
+
+export const DEFAULT_CHALLENGES: ChallengeProgress[] = [
+  { id: 'hs_3', label: 'Land 3 headshots', target: 3, progress: 0, reward: 85, claimed: false },
+  { id: 'deflect_2', label: 'Deflect 2 arrows/orbs', target: 2, progress: 0, reward: 75, claimed: false },
+  { id: 'kills_8', label: 'Defeat 8 enemies', target: 8, progress: 0, reward: 95, claimed: false },
+];
 
 export function getSpellUpgradeCost(spell: ActiveSpellId, currentLvl: number): number {
   const m = SPELL_UPGRADE_META[spell];
@@ -196,6 +301,7 @@ export function getSpellEffectiveStats(spell: ActiveSpellId, lvl: number) {
     chainMult: Math.min(1.1, CONFIG.spells.storm.chainMult + l * 0.08),
     bleedTicks: 5 + l * 1,
     pullVx: CONFIG.spells.hook.pullVx - l * 75,
+    pullRadius: CONFIG.spells.vortex.pullRadius + l * 32,
   };
 }
 
@@ -357,6 +463,15 @@ export interface SaveData {
   bestKills: number;
   pvpWins: number;
   pvpLosses: number;
+  totalHeadshots: number;
+  totalDeflects: number;
+  totalBosses: number;
+  bestCombo: number;
+  achievements: string[];
+  challenges: ChallengeProgress[];
+  selectedTrail: string;
+  selectedBow: string;
+  ownedExtras: string[];
   levels: Record<UpgradeId, number>;
   spellLevels: Record<ActiveSpellId, number>;
   ownedCosmetics: string[];
@@ -384,6 +499,15 @@ export const DEFAULT_SAVE: SaveData = {
   bestKills: 0,
   pvpWins: 0,
   pvpLosses: 0,
+  totalHeadshots: 0,
+  totalDeflects: 0,
+  totalBosses: 0,
+  bestCombo: 0,
+  achievements: [],
+  challenges: DEFAULT_CHALLENGES.map((c) => ({ ...c })),
+  selectedTrail: 'classic',
+  selectedBow: 'recurve',
+  ownedExtras: ['classic', 'recurve'],
   levels: { ...DEFAULT_LEVELS },
   spellLevels: { ...DEFAULT_SPELL_LEVELS },
   ownedCosmetics: [...DEFAULT_OWNED_COSMETICS],
@@ -402,6 +526,19 @@ export function loadSave(): SaveData {
       bestKills: typeof p.bestKills === 'number' ? p.bestKills : 0,
       pvpWins: typeof p.pvpWins === 'number' ? p.pvpWins : 0,
       pvpLosses: typeof p.pvpLosses === 'number' ? p.pvpLosses : 0,
+      totalHeadshots: typeof p.totalHeadshots === 'number' ? p.totalHeadshots : 0,
+      totalDeflects: typeof p.totalDeflects === 'number' ? p.totalDeflects : 0,
+      totalBosses: typeof p.totalBosses === 'number' ? p.totalBosses : 0,
+      bestCombo: typeof p.bestCombo === 'number' ? p.bestCombo : 0,
+      achievements: Array.isArray(p.achievements) ? p.achievements : [],
+      challenges: Array.isArray(p.challenges) && p.challenges.length > 0
+        ? p.challenges
+        : DEFAULT_CHALLENGES.map((c) => ({ ...c })),
+      selectedTrail: typeof p.selectedTrail === 'string' ? p.selectedTrail : 'classic',
+      selectedBow: typeof p.selectedBow === 'string' ? p.selectedBow : 'recurve',
+      ownedExtras: Array.isArray(p.ownedExtras)
+        ? Array.from(new Set(['classic', 'recurve', ...p.ownedExtras]))
+        : ['classic', 'recurve'],
       levels: { ...DEFAULT_LEVELS, ...(p.levels || {}) },
       spellLevels: { ...DEFAULT_SPELL_LEVELS, ...(p.spellLevels || {}) },
       ownedCosmetics: Array.isArray(p.ownedCosmetics)

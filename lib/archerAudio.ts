@@ -3,12 +3,15 @@
 // Procedural Web Audio SFX engine for Stickman Archer.
 // Zero external audio assets — crisp synthesized bow twangs, crunches, clangs & elemental hits.
 
-export type ArcherSpellSfx = 'none' | 'ember' | 'frost' | 'storm' | 'chainsaw' | 'hook';
+export type ArcherSpellSfx = 'none' | 'ember' | 'frost' | 'storm' | 'chainsaw' | 'hook' | 'vortex' | 'rail' | 'cluster';
 
 class ArcherAudioEngine {
   private ctx: AudioContext | null = null;
   private noiseBuf: AudioBuffer | null = null;
+  private musicTimer: ReturnType<typeof setInterval> | null = null;
+  private musicStep = 0;
   public muted = false;
+  public musicEnabled = false;
 
   private ensure(): AudioContext | null {
     if (this.muted || typeof window === 'undefined') return null;
@@ -108,6 +111,11 @@ class ArcherAudioEngine {
     else if (spell === 'storm') this.tone(760, 260, 0.11, 'sawtooth', 0.06);
     else if (spell === 'chainsaw') this.tone(135, 95, 0.18, 'sawtooth', 0.075);
     else if (spell === 'hook') this.tone(420, 220, 0.12, 'square', 0.05);
+    else if (spell === 'vortex') this.tone(240, 620, 0.22, 'sine', 0.075);
+    else if (spell === 'rail') {
+      this.tone(1400, 320, 0.14, 'sawtooth', 0.08);
+      this.noise(0.1, 2400, 1.8, 0.06, 'bandpass');
+    } else if (spell === 'cluster') this.tone(480, 740, 0.11, 'triangle', 0.07);
   }
 
   arrowHit(isHead: boolean, spell: ArcherSpellSfx = 'none') {
@@ -146,10 +154,20 @@ class ArcherAudioEngine {
     this.tone(1460, 440, 0.18, 'triangle', 0.08, 0.02);
   }
 
-  pickup(kind: 'apple' | 'maggi' | 'bomb') {
+  pickup(kind: 'apple' | 'maggi' | 'bomb' | 'shield' | 'berserk' | 'triple') {
     if (kind === 'bomb') {
       this.noise(0.32, 240, 0.5, 0.16, 'lowpass');
       this.tone(130, 34, 0.34, 'sawtooth', 0.16);
+      return;
+    }
+    if (kind === 'shield') {
+      this.tone(440, 880, 0.14, 'sine', 0.09);
+      this.tone(660, 1320, 0.16, 'triangle', 0.07, 0.05);
+      return;
+    }
+    if (kind === 'berserk' || kind === 'triple') {
+      this.tone(523, 784, 0.08, 'sawtooth', 0.07);
+      this.tone(784, 1175, 0.14, 'triangle', 0.09, 0.06);
       return;
     }
     this.tone(587, 784, 0.09, 'sine', 0.09);
@@ -185,6 +203,39 @@ class ArcherAudioEngine {
   deflect() {
     this.tone(980, 1480, 0.09, 'sine', 0.08);
     this.tone(1480, 1960, 0.08, 'triangle', 0.05, 0.04);
+  }
+
+  dash() {
+    this.noise(0.11, 1200, 0.7, 0.06, 'highpass');
+    this.tone(320, 160, 0.1, 'sine', 0.06);
+  }
+
+  achievement() {
+    this.tone(523, 659, 0.1, 'triangle', 0.08);
+    this.tone(784, 1046, 0.14, 'sine', 0.09, 0.08);
+    this.tone(1046, 1318, 0.22, 'sine', 0.08, 0.16);
+  }
+
+  toggleMusic(enable?: boolean): boolean {
+    this.musicEnabled = typeof enable === 'boolean' ? enable : !this.musicEnabled;
+    if (this.musicEnabled) {
+      if (!this.musicTimer) {
+        const notes = [261.6, 329.6, 392.0, 493.9, 220.0, 261.6, 329.6, 392.0, 174.6, 220.0, 261.6, 349.2, 196.0, 246.9, 293.7, 392.0];
+        this.musicTimer = setInterval(() => {
+          if (this.muted || !this.musicEnabled) return;
+          const freq = notes[this.musicStep % notes.length];
+          this.tone(freq, freq * 1.002, 0.42, 'sine', 0.022);
+          if (this.musicStep % 4 === 0) {
+            this.tone(freq * 0.5, freq * 0.5, 0.85, 'triangle', 0.018);
+          }
+          this.musicStep += 1;
+        }, 420);
+      }
+    } else if (this.musicTimer) {
+      clearInterval(this.musicTimer);
+      this.musicTimer = null;
+    }
+    return this.musicEnabled;
   }
 }
 

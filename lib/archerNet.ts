@@ -47,12 +47,13 @@ export type DuelPacket =
   | {
       type: 'pickup';
       id: number;
-      kind: 'apple' | 'maggi' | 'bomb';
+      kind: 'apple' | 'maggi' | 'bomb' | 'shield' | 'berserk' | 'triple';
       x: number;
       targetY: number;
       vx: number;
       holdDuration: number;
     }
+  | { type: 'emote'; emoji: string }
   | { type: 'ko'; winner: NetRole; reason: string }
   | { type: 'rematch'; equalStats?: boolean };
 
