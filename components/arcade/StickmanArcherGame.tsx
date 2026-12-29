@@ -201,6 +201,7 @@ interface Arrow {
   carriedPickup?: 'apple' | 'maggi';
   didSplit?: boolean;
   isBombArrow?: boolean;
+  abilityUsed?: boolean;
 }
 
 interface HomingOrb {
@@ -472,6 +473,7 @@ export default function StickmanArcherGame() {
     dashDir: 1,
     lastTapKey: '' as '' | 'left' | 'right',
     lastTapTime: 0,
+    lastCanvasTapTime: 0,
     cdRapid: 0,
     rapidTimer: 0,
     rapidFireTick: 0,
@@ -1420,6 +1422,137 @@ export default function StickmanArcherGame() {
     ArcherAudio.jump();
   }, []);
 
+  const triggerArrowAbility = useCallback(() => {
+    const sim = simRef.current;
+    if (sim.screen !== 'playing') return;
+    // Find newest in-flight player spell arrow whose mid-air ability hasn't fired yet
+    const arrow = [...sim.arrows]
+      .reverse()
+      .find((a) => a.owner === 'player' && a.spell !== 'none' && !a.abilityUsed);
+    if (!arrow) return;
+    arrow.abilityUsed = true;
+    const sp = arrow.spell;
+    const burst = (x: number, y: number, color: string, count = 16) => {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 70 + Math.random() * 190;
+        sim.particles.push({
+          x,
+          y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          color,
+          life: 0.32 + Math.random() * 0.18,
+          maxLife: 0.5,
+          size: 2.5 + Math.random() * 2.5,
+        });
+      }
+    };
+
+    if (sp === 'cluster' && !arrow.didSplit) {
+      arrow.didSplit = true;
+      ArcherAudio.bowRelease(0.8, 'cluster');
+      burst(arrow.x, arrow.y, '#34D399', 16);
+      sim.waves.push({ x: arrow.x, y: arrow.y, r: 8, maxR: 54, color: '#34D399', life: 0.3 });
+      sim.texts.push({ x: arrow.x, y: arrow.y - 24, text: 'SPLIT! ↗↘', color: '#34D399', life: 0, maxLife: 1.0, big: true });
+      const spd = Math.hypot(arrow.vx, arrow.vy) * 1.05;
+      const ang = Math.atan2(arrow.vy, arrow.vx);
+      [-0.2, 0.2].forEach((off) => {
+        sim.arrows.push({
+          x: arrow.x,
+          y: arrow.y,
+          vx: Math.cos(ang + off) * spd,
+          vy: Math.sin(ang + off) * spd,
+          owner: 'player',
+          spell: 'none',
+          dmg: arrow.dmg * 0.9,
+          life: arrow.life,
+          trail: [],
+          didSplit: true,
+          abilityUsed: true,
+        });
+      });
+    } else if (sp === 'vortex') {
+      ArcherAudio.arrowHit(false, 'vortex');
+      sim.waves.push({ x: arrow.x, y: arrow.y, r: 190, maxR: 12, color: '#818CF8', life: 0.45 });
+      burst(arrow.x, arrow.y, '#818CF8', 22);
+      sim.texts.push({ x: arrow.x, y: arrow.y - 24, text: 'VORTEX PULSE! 🌀', color: '#818CF8', life: 0, maxLife: 1.0, big: true });
+      sim.enemies.forEach((e) => {
+        if (e.hp <= 0) return;
+        const d = Math.hypot(e.x - arrow.x, e.y - 40 - arrow.y);
+        if (d <= 240) {
+          const pull = e.x > arrow.x ? -1 : 1;
+          e.vx += pull * 340;
+          e.atkCooldown += 0.9;
+          e.hp = Math.max(0, e.hp - Math.round(arrow.dmg * 0.5));
+          e.hitFlash = 0.14;
+        }
+      });
+    } else if (sp === 'rail') {
+      ArcherAudio.bowRelease(1, 'rail');
+      arrow.vx *= 1.35;
+      arrow.vy *= 1.35;
+      arrow.dmg *= 1.25;
+      sim.waves.push({ x: arrow.x, y: arrow.y, r: 10, maxR: 64, color: '#22D3EE', life: 0.3 });
+      burst(arrow.x, arrow.y, '#22D3EE', 18);
+      sim.texts.push({ x: arrow.x, y: arrow.y - 24, text: 'OVERCHARGE! ⚡', color: '#22D3EE', life: 0, maxLife: 1.0, big: true });
+    } else if (sp === 'ember') {
+      ArcherAudio.pickup('bomb');
+      sim.waves.push({ x: arrow.x, y: arrow.y, r: 12, maxR: 135, color: '#F97316', life: 0.4 });
+      burst(arrow.x, arrow.y, '#F97316', 24);
+      sim.texts.push({ x: arrow.x, y: arrow.y - 24, text: 'AIRBURST! 🔥', color: '#F97316', life: 0, maxLife: 1.0, big: true });
+      sim.enemies.forEach((e) => {
+        if (e.hp <= 0) return;
+        if (Math.hypot(e.x - arrow.x, e.y - 40 - arrow.y) <= 145) {
+          e.burnTicks = Math.max(e.burnTicks, 6);
+          e.burnTimer = 0.5;
+          e.hp = Math.max(0, e.hp - Math.round(arrow.dmg * 0.75));
+          e.hitFlash = 0.16;
+        }
+      });
+    } else if (sp === 'frost') {
+      ArcherAudio.arrowHit(false, 'frost');
+      sim.waves.push({ x: arrow.x, y: arrow.y, r: 12, maxR: 145, color: '#38BDF8', life: 0.42 });
+      burst(arrow.x, arrow.y, '#38BDF8', 22);
+      sim.texts.push({ x: arrow.x, y: arrow.y - 24, text: 'FROST NOVA! ❄️', color: '#38BDF8', life: 0, maxLife: 1.0, big: true });
+      sim.enemies.forEach((e) => {
+        if (e.hp <= 0) return;
+        if (Math.hypot(e.x - arrow.x, e.y - 40 - arrow.y) <= 155) {
+          e.slowTimer = Math.max(e.slowTimer, 5.0);
+          e.hp = Math.max(0, e.hp - Math.round(arrow.dmg * 0.45));
+          e.hitFlash = 0.14;
+        }
+      });
+    } else if (sp === 'storm') {
+      ArcherAudio.arrowHit(false, 'storm');
+      burst(arrow.x, arrow.y, '#FACC15', 18);
+      sim.texts.push({ x: arrow.x, y: arrow.y - 24, text: 'THUNDER! ⚡', color: '#FACC15', life: 0, maxLife: 1.0, big: true });
+      sim.enemies.forEach((e) => {
+        if (e.hp <= 0) return;
+        if (Math.hypot(e.x - arrow.x, e.y - 40 - arrow.y) <= 220) {
+          sim.bolts.push({ x1: arrow.x, y1: arrow.y, x2: e.x, y2: e.y - 42, life: 0.3, color: '#FACC15' });
+          e.hp = Math.max(0, e.hp - Math.round(arrow.dmg * 0.65));
+          e.hitFlash = 0.16;
+        }
+      });
+    } else if (sp === 'chainsaw') {
+      ArcherAudio.arrowHit(false, 'chainsaw');
+      arrow.vx *= 1.25;
+      burst(arrow.x, arrow.y, '#F43F5E', 20);
+      sim.texts.push({ x: arrow.x, y: arrow.y - 24, text: 'REV SURGE! 🪚', color: '#F43F5E', life: 0, maxLife: 1.0, big: true });
+    } else if (sp === 'hook') {
+      ArcherAudio.arrowHit(false, 'hook');
+      sim.waves.push({ x: arrow.x, y: arrow.y, r: 12, maxR: 130, color: '#A78BFA', life: 0.38 });
+      sim.texts.push({ x: arrow.x, y: arrow.y - 24, text: 'SNATCH! 🪝', color: '#A78BFA', life: 0, maxLife: 1.0, big: true });
+      const target = sim.enemies.find((e) => e.hp > 0 && Math.hypot(e.x - arrow.x, e.y - 40 - arrow.y) <= 170);
+      if (target) {
+        target.vx = Math.min(target.vx, -420);
+        target.vy = -120;
+        sim.tethers.push({ from: 'player', targetKind: 'enemy', targetId: target.id, life: 0.55, maxLife: 0.55 });
+      }
+    }
+  }, []);
+
   const triggerRapidFire = useCallback(() => {
     const sim = simRef.current;
     if (sim.screen !== 'playing' || sim.cdRapid > 0) return;
@@ -1596,6 +1729,10 @@ export default function StickmanArcherGame() {
         e.preventDefault();
         jumpPlayer();
       } else if (k === 'b') triggerRapidFire();
+      else if (k === 's') {
+        e.preventDefault();
+        triggerArrowAbility();
+      }
       else if (k === '1') selectSpell('ember');
       else if (k === '2') selectSpell('frost');
       else if (k === '3') selectSpell('storm');
@@ -1624,7 +1761,7 @@ export default function StickmanArcherGame() {
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
     };
-  }, [triggerRapidFire, triggerDash, jumpPlayer, selectSpell, togglePause, toggleFullscreen]);
+  }, [triggerRapidFire, triggerArrowAbility, triggerDash, jumpPlayer, selectSpell, togglePause, toggleFullscreen]);
 
   // ── Main 60 FPS Delta-Time Simulation & Render Loop ──────────────────────
   useEffect(() => {
@@ -4923,6 +5060,15 @@ export default function StickmanArcherGame() {
   const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const sim = simRef.current;
     if (sim.screen !== 'playing') return;
+    // Double-tap on phone / touch triggers mid-air arrow ability!
+    const now = performance.now();
+    const hasActiveArrow = sim.arrows.some((a) => a.owner === 'player' && a.spell !== 'none' && !a.abilityUsed);
+    if (hasActiveArrow && now - sim.lastCanvasTapTime < 340) {
+      triggerArrowAbility();
+      sim.lastCanvasTapTime = 0;
+      return;
+    }
+    sim.lastCanvasTapTime = now;
     e.currentTarget.setPointerCapture(e.pointerId);
     sim.dragging = true;
     sim.dragStart = toWorldPoint(e);
@@ -5141,6 +5287,13 @@ export default function StickmanArcherGame() {
               title="Dash / Dodge (Shift or double-tap A/D)"
             >
               {hud.cdDash > 0 ? `${hud.cdDash.toFixed(0)}s` : 'DASH'}
+            </button>
+            <button
+              onClick={triggerArrowAbility}
+              className="px-2.5 py-1.5 rounded-xl cursor-pointer bg-cyan-600 text-white hover:bg-cyan-500"
+              title="Activate in-flight arrow ability (S key or double-tap canvas)"
+            >
+              SKILL [S]
             </button>
             {simRef.current.isPvp && (
               <div className="relative">
@@ -5475,7 +5628,7 @@ export default function StickmanArcherGame() {
                   <div className="my-2 flex flex-col items-center">
                     <div className="text-3xl leading-none mb-1">🧙‍♂️🏹</div>
                     <p className="font-mono text-[10px] text-[#D6B98C]">HOLD &amp; RELEASE TO AIM</p>
-                    <p className="font-mono text-[9px] text-white/55">A/D walk · Shift dash · Shoot arrows to PARRY!</p>
+                    <p className="font-mono text-[9px] text-white/55">A/D walk · Shift dash · S / 2×tap arrow skill!</p>
                     <p className="font-mono text-[9px] text-white/55">Pickups: 🍎 🍜 💣 🛡️ ⚡ 🏹</p>
                   </div>
 

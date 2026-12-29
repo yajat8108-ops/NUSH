@@ -1,6 +1,16 @@
 import { col, mat, glassMat, brassMat, blob, wood, white, dark, gold } from './materials.js';
 
 import { foliage, grassMaterial } from './graphics.js';
+import {
+  buildSofa,
+  buildDiningChair,
+  buildTable,
+  buildBed,
+  buildBathtub,
+  buildCrib,
+  buildTeapot,
+  buildTeddy,
+} from './furniture.js';
 
 export const rooms = [
   ['Kitchen', -12, -4, 0, 0xf6dfa6, 0xd9c7a5],
@@ -85,13 +95,9 @@ export function buildHouse(scene) {
     add(new THREE.SphereGeometry(r, 16, 12), c, x, p ? y : L + y, z, p, customMat);
 
   function table(x, z, w, d, h, c = wood) {
-    B(x, h, z, w, 0.15, d, c);
+    buildTable(scene, L, x, z, w, d, h, c);
     solids.push({ L, x, z, w: w / 2, d: d / 2 });
-    for (const i of [-1, 1]) {
-      for (const j of [-1, 1]) {
-        B(x + i * (w / 2 - 0.12), 0, z + j * (d / 2 - 0.12), 0.12, h, 0.12, c);
-      }
-    }
+    contact(x, z, w, d);
   }
 
   function lamp(x, y, z) {
@@ -206,23 +212,22 @@ export function buildHouse(scene) {
   B(0, 0.01, 1, 4, 0.03, 3, 0x7d5a7a);
   table(0, 0.6, 2.2, 1.4, 0.9);
   for (const x of [-1.6, 1.6]) {
-    B(x, 0.45, 0.6, 0.6, 0.12, 0.6, wood, 1);
-    B(x + Math.sign(x) * 0.25, 0.55, 0.6, 0.1, 0.8, 0.6, wood);
-    B(x, 0, 0.6, 0.15, 0.45, 0.15, wood);
+    buildDiningChair(scene, L, x, 0.6, x < 0 ? Math.PI / 2 : -Math.PI / 2);
+    solids.push({ L, x, z: 0.6, w: 0.3, d: 0.3 });
+    contact(x, 0.6, 0.6, 0.6);
   }
   for (const x of [-0.6, 0.6]) {
     C(x, 1.05, 0.6, 0.3, 0.04, white);
-    C(x, 1.09, 0.95, 0.1, 0.2, 0x5b8fc9);
   }
+  buildTeapot(scene, L, 0.05, 1.05, 0.6, 0x5b8fc9);
 
   // Living room
   B(8, 0.01, 0, 5, 0.03, 4, 0xd9715f);
-  B(8, 0, -3.1, 3.6, 0.7, 1.3, 0x3f6f8f, 1);
-  B(8, 0.7, -3.6, 3.6, 0.9, 0.35, 0x3f6f8f);
-  for (const x of [6.3, 9.7]) B(x, 0.7, -3.1, 0.3, 0.4, 1.3, 0x355e7a);
-  for (const x of [7.2, 8.8]) B(x, 0.7, -3.3, 0.7, 0.55, 0.25, gold);
+  buildSofa(scene, L, 8, -3.1, 0x3f6f8f);
+  solids.push({ L, x: 8, z: -3.1, w: 1.8, d: 0.65 });
+  contact(8, -3.1, 3.6, 1.3);
   table(8, -1, 1.8, 0.9, 0.5);
-  C(8, 0.65, -1, 0.14, 0.25, white);
+  buildTeapot(scene, L, 8, 0.65, -1, 0xf2e8dc);
   table(11, -3.2, 1, 1, 0.8);
   lamp(11, 0.95, -3.2);
   plant(5, -3.2);
@@ -230,7 +235,7 @@ export function buildHouse(scene) {
 
   // Porch
   table(15.5, -1, 1.1, 1.1, 0.7, white);
-  C(15.5, 0.85, -1, 0.18, 0.3, 0x5b8fc9);
+  buildTeapot(scene, L, 15.5, 0.85, -1, 0x5b8fc9);
   plant(13, -3);
   plant(16.3, -3);
   plant(16.3, 3.3);
@@ -239,11 +244,9 @@ export function buildHouse(scene) {
   // Bedroom
   L = 4;
   B(-8, 0.01, -0.3, 5, 0.03, 3.6, 0xe8a0a0);
-  B(-9, 0, -2.4, 2.4, 0.6, 3, wood, 1);
-  B(-9, 0.6, -2.3, 2.3, 0.3, 2.8, white);
-  B(-9, 0.9, -1.8, 2.35, 0.15, 1.8, 0x7b6bb0);
-  B(-9, 0.9, -3.3, 1.4, 0.25, 0.6, white);
-  B(-9, 0, -3.85, 2.5, 1.8, 0.15, wood);
+  buildBed(scene, L, -9, -2.4);
+  solids.push({ L, x: -9, z: -2.4, w: 1.25, d: 1.5 });
+  contact(-9, -2.4, 2.5, 3);
   table(-7.1, -3.4, 0.8, 0.8, 0.7);
   lamp(-7.1, 0.85, -3.4);
   B(-5.2, 0, -3.4, 1.4, 2.6, 0.9, 0xa97854, 1);
@@ -263,9 +266,9 @@ export function buildHouse(scene) {
   }
 
   // Bathroom
-  B(10, 0, -3, 2.8, 0.9, 1.6, white, 1);
-  B(10, 0.9, -3, 2.4, 0.03, 1.2, 0x7cc6e0);
-  for (const i of [0, 1, 2, 3]) S(9.3 + i * 0.35, 1, -2.8, 0.18, white);
+  buildBathtub(scene, L, 10, -3);
+  solids.push({ L, x: 10, z: -3, w: 1.4, d: 0.8 });
+  contact(10, -3, 2.8, 1.6);
   B(5.3, 0, -3.4, 0.8, 0.65, 0.9, white, 1);
   B(5.3, 0.65, -3.75, 0.9, 0.8, 0.3, white);
   C(5.3, 0.65, -3.2, 0.4, 0.1, 0xd6dde0);
@@ -275,13 +278,11 @@ export function buildHouse(scene) {
   B(7.5, 0.01, -0.8, 2, 0.03, 1.2, 0xf2a65a);
 
   // Nursery
-  B(15.6, 0, -3, 1.8, 0.5, 1.2, white, 1);
-  for (let i = 14.8; i < 16.5; i += 0.32) B(i, 0.5, -2.45, 0.07, 0.7, 0.07, white);
-  B(15.6, 0.5, -3, 1.6, 0.2, 1, 0x9fd3c7);
+  buildCrib(scene, L, 15.6, -3);
+  solids.push({ L, x: 15.6, z: -3, w: 0.9, d: 0.6 });
+  contact(15.6, -3, 1.8, 1.2);
   B(13, 0, -3.4, 1.2, 0.9, 0.8, 0x5b8fc9, 1);
-  S(13, 1.25, -3.4, 0.35, 0xb98a62);
-  S(13, 1.75, -3.4, 0.25, 0xb98a62);
-  for (const i of [-0.18, 0.18]) S(13 + i, 1.98, -3.4, 0.1, wood);
+  buildTeddy(scene, L, 13, 0.9, -3.4);
   C(14.5, 0, 0.2, 1.2, 0.03, gold);
   [0xd9534f, 0x5b8fc9, 0x4f8a5b].forEach((c, i) => B(14.2 + i * 0.4, 0.03, 0, 0.3, 0.3, 0.3, c));
 
