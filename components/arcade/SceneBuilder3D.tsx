@@ -63,44 +63,100 @@ function buildLocation(id: LocationId, scene: THREE.Scene) {
   });
 
   if (id === 'audi') {
-    // VIT Bhopal Open Audi — stepped concrete amphitheatre, circular stage & midnight-blue backdrop
-    sky(scene, 0x0b1228, 0x382854, true);
-    scene.fog = new THREE.FogExp2(0x1e1936, 0.028);
-    lights(scene, { sky: 0x9eb8ff, ground: 0x332030, hemi: 0.95, key: 0xffd5a6, keyI: 1.45, from: [5, 10, 8], area: 14 });
+    // VIT Bhopal Open Audi — solid extruded curved amphitheatre bowl, paved stage, grass rim & stage truss
+    sky(scene, 0x0a1126, 0x34244f, true);
+    scene.fog = new THREE.FogExp2(0x1b1732, 0.022);
+    lights(scene, { sky: 0xa4bcff, ground: 0x322030, hemi: 1.0, key: 0xffd7ab, keyI: 1.45, from: [5, 11, 8], area: 16 });
 
-    // Paved Open Audi stage floor
-    const stage = mesh(new THREE.CylinderGeometry(5.6, 5.9, 0.3, 40), concrete, 0, -0.15, 0, group, false);
+    // Surrounding landscaped grass ground
+    const lawn = mesh(new THREE.PlaneGeometry(46, 46), surface('grass', '#2d5434', 12, 12), 0, -0.08, 0, group, false);
+    lawn.rotation.x = -Math.PI / 2;
+    lawn.receiveShadow = true;
+
+    // Circular stone-paved stage plaza
+    const stage = mesh(new THREE.CylinderGeometry(4.6, 4.85, 0.16, 48), concrete, 0, -0.08, 0, group, false);
     stage.receiveShadow = true;
-    // Midnight-blue VIT trim ring
-    const trim = mesh(new THREE.TorusGeometry(5.62, 0.06, 8, 48), vitBlue, 0, 0.01, 0, group, false);
+    const trim = mesh(new THREE.TorusGeometry(4.62, 0.07, 8, 56), vitBlue, 0, 0.01, 0, group, false);
     trim.rotation.x = Math.PI / 2;
 
-    // Curved amphitheatre seating tiers wrapping behind
-    for (let tier = 0; tier < 4; tier++) {
-      const r = 6.1 + tier * 1.15;
-      const h = 0.42 + tier * 0.42;
-      const seg = new THREE.Mesh(
-        new THREE.CylinderGeometry(r, r + 0.15, 0.44, 36, 1, false, Math.PI * 0.68, Math.PI * 0.64),
-        tier % 2 === 0 ? std(0x7c828c, 0.85) : crispWhite
-      );
-      seg.position.y = h - 0.22;
-      seg.receiveShadow = true;
-      group.add(seg);
+    // Solid curved amphitheatre tiers using ExtrudeGeometry (no pie-slice artifacts!)
+    const stoneA = std(0x9a8f84, 0.86);
+    const stoneB = std(0xb3a79a, 0.82);
+    const coping = std(0xe6dfd6, 0.65);
+    const arcStart = Math.PI * 0.14;
+    const arcEnd = Math.PI * 0.86;
+
+    const makeTier = (innerR: number, outerR: number, height: number, mat: THREE.Material) => {
+      const sh = new THREE.Shape();
+      sh.absarc(0, 0, outerR, arcStart, arcEnd, false);
+      sh.absarc(0, 0, innerR, arcEnd, arcStart, true);
+      sh.closePath();
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: height, bevelEnabled: false, curveSegments: 36 });
+      // Map shape XY onto world XZ facing back behind the characters (-Z)
+      geo.rotateX(-Math.PI / 2);
+      const m = new THREE.Mesh(geo, mat);
+      m.position.y = -0.08;
+      m.castShadow = true;
+      m.receiveShadow = true;
+      group.add(m);
+    };
+
+    const tiers = 5;
+    for (let i = 0; i < tiers; i++) {
+      const innerR = 4.65 + i * 0.92;
+      const outerR = innerR + 0.96;
+      const h = 0.42 + i * 0.42;
+      makeTier(innerR, outerR, h, i % 2 === 0 ? stoneA : stoneB);
+      // Thin crisp light-stone top lip on each step
+      const lip = new THREE.Shape();
+      lip.absarc(0, 0, innerR + 0.22, arcStart, arcEnd, false);
+      lip.absarc(0, 0, innerR - 0.03, arcEnd, arcStart, true);
+      lip.closePath();
+      const lipGeo = new THREE.ExtrudeGeometry(lip, { depth: 0.06, bevelEnabled: false, curveSegments: 36 });
+      lipGeo.rotateX(-Math.PI / 2);
+      const lm = new THREE.Mesh(lipGeo, coping);
+      lm.position.y = h - 0.08;
+      lm.receiveShadow = true;
+      group.add(lm);
     }
 
-    // Modern concrete/glass Academic Block silhouette behind Open Audi
-    mesh(box(12, 5.2, 1.4, 0.08), std(0x6e747e, 0.78), 0, 3.8, -10.5, group);
+    // Warm low campus bollard lights along the curved front rim
+    for (let i = 0; i < 7; i++) {
+      const ang = THREE.MathUtils.lerp(arcStart + 0.14, arcEnd - 0.14, i / 6);
+      const bx = Math.cos(ang) * 4.55;
+      const bz = -Math.sin(ang) * 4.55;
+      mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.52, 10), std(0x232732, 0.6, 0.4), bx, 0.26, bz, group);
+      const cap = mesh(new THREE.SphereGeometry(0.07, 10, 8), lit(0xffdca0, 2.2), bx, 0.56, bz, group, false);
+      const bg = glow(0xffc970, 0.85, 0.45);
+      bg.position.copy(cap.position);
+      group.add(bg);
+    }
+
+    // Steel stage-light truss pillars flanking the Open Audi
+    const trussMat = std(0x2e3340, 0.45, 0.65);
+    [-4.35, 4.35].forEach((tx) => {
+      mesh(new THREE.BoxGeometry(0.18, 4.6, 0.18), trussMat, tx, 2.3, -2.4, group);
+      const spot = mesh(new THREE.SphereGeometry(0.14, 10, 8), lit(0xffe1b0, 2.0), tx, 4.5, -2.25, group, false);
+      const sg = glow(0xffcfa0, 1.35, 0.45);
+      sg.position.copy(spot.position);
+      group.add(sg);
+    });
+    mesh(new THREE.BoxGeometry(8.9, 0.16, 0.16), trussMat, 0, 4.55, -2.4, group);
+
+    // Modern concrete/glass VIT Bhopal Academic Block behind the bowl
+    mesh(box(13.5, 5.4, 1.6, 0.08), std(0x747b86, 0.78), 0, 3.8, -12.6, group);
+    mesh(new THREE.BoxGeometry(13.6, 0.48, 1.7), vitBlue, 0, 6.25, -12.6, group, false);
     for (let i = -4; i <= 4; i++) {
-      mesh(new THREE.BoxGeometry(0.95, 1.2, 0.08), i % 3 === 0 ? warmGlass : glass, i * 1.25, 4.3, -9.75, group, false);
-      mesh(new THREE.BoxGeometry(0.95, 1.1, 0.08), i % 2 === 0 ? warmGlass : glass, i * 1.25, 2.7, -9.75, group, false);
+      mesh(new THREE.BoxGeometry(0.95, 1.15, 0.08), i % 3 === 0 ? warmGlass : glass, i * 1.32, 4.45, -11.76, group, false);
+      mesh(new THREE.BoxGeometry(0.95, 1.05, 0.08), i % 2 === 0 ? warmGlass : glass, i * 1.32, 2.9, -11.76, group, false);
     }
-    addSign(group, 'VIT BHOPAL · OPEN AUDI', 4.8, 0.78, 0, 5.8, -9.65, '#0d2b5c', '#ffffff');
+    addSign(group, 'VIT BHOPAL · OPEN AUDI', 5.2, 0.8, 0, 5.65, -11.68, '#0d2b5c', '#ffffff');
 
-    // Fairground string light canopy & trees
-    addStringLights(group, -5.5, 5.5, 4.3, -3.5, 0.65, 12);
-    addStringLights(group, -5.0, 5.0, 3.9, 1.8, 0.55, 10);
-    group.add(tree(-5.8, -4.6, 3.4, 0.35), tree(5.9, -4.4, 3.6, 0.4));
-    group.add(motes(0xffc99e));
+    // Warm fest fairy lights draped overhead & surrounding trees
+    addStringLights(group, -4.3, 4.3, 4.45, -2.4, 0.48, 11);
+    addStringLights(group, -5.2, 5.2, 3.85, 2.2, 0.42, 10);
+    group.add(tree(-6.6, -4.2, 3.8, 0.35), tree(6.7, -4.0, 3.9, 0.4), tree(-8.2, -7.8, 4.2, 0.3), tree(8.1, -7.6, 4.1, 0.38));
+    group.add(motes(0xffd0a8));
   } else if (id === 'library') {
     // VIT Bhopal Central Library — warm wood reading desks, open-access stacks, crisp white/glass partitions
     sky(scene, 0x162236, 0x263a52, false);

@@ -141,15 +141,15 @@ export default function SceneBuilderGame() {
               onCanvasReady={handleCanvasReady}
             />
             <div className="absolute top-2.5 left-2.5 right-2.5 flex justify-between items-center pointer-events-none">
-              <span className="text-[11px] font-mono bg-black/55 backdrop-blur-sm px-2.5 py-1 rounded-full text-white border border-white/15">
+              <span className="text-[11px] font-mono bg-black/75 backdrop-blur-sm px-2.5 py-1 rounded-full !text-white border border-white/20 shadow">
                 📍 {selectedBg.name}
               </span>
-              <span className="text-[11px] font-mono bg-black/55 backdrop-blur-sm px-2.5 py-1 rounded-full text-[var(--butter)] border border-white/15">
+              <span className="text-[11px] font-mono bg-black/75 backdrop-blur-sm px-2.5 py-1 rounded-full !text-[#ffe17d] border border-white/20 shadow">
                 {selectedOutfit.name}
               </span>
             </div>
-            <span className="absolute bottom-2 left-1/2 -translate-x-1/2 text-[10px] font-mono text-white/65 bg-black/45 px-2.5 py-0.5 rounded-full pointer-events-none">
-              Drag to orbit 3D scene
+            <span className="absolute bottom-2 left-1/2 -translate-x-1/2 text-[10px] font-mono !text-white/90 bg-black/65 px-2.5 py-0.5 rounded-full pointer-events-none">
+              Drag to orbit 3D scene · Scroll to zoom
             </span>
           </div>
 
