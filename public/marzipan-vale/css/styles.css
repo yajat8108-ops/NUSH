@@ -38,4 +38,19 @@ button:disabled{opacity:.45;cursor:default}
 @media (max-width:760px),(max-height:520px){#order.cake,#order.shop{top:68px;left:auto;right:max(12px,env(safe-area-inset-right,0px));transform:none;flex-direction:column;gap:2px;padding:6px}
 #order.cake canvas{width:104px;height:90px}#order.shop canvas{width:80px;height:92px}#order b{font-size:12px;text-align:center}#order ul{font-size:11px}#order.shop ul{display:none}}
 #fade{position:absolute;inset:0;background:radial-gradient(circle,#fffaf0,#ffe2b4);opacity:0;pointer-events:none;transition:opacity .45s ease-in-out}
+#audioPop{position:absolute;top:52px;right:0;padding:10px 14px;display:flex;flex-direction:column;gap:8px;min-width:190px;z-index:20}
+.slider-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;font-weight:800}
+.slider-row input[type="range"]{width:110px;accent-color:var(--berry)}
+.cottage-modal{position:absolute;inset:0;background:rgba(42,24,18,.52);display:flex;align-items:center;justify-content:center;padding:16px;z-index:30}
+.cottage-card{max-width:520px;width:100%;max-height:84vh;overflow:auto;padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.cottage-hdr{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cottage-hdr h2{font:800 19px/1.2 var(--display);margin:0}
+.cottage-text{font-size:15px;line-height:1.5;text-align:center;margin:4px 0}
+.cottage-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:8px}
+.cottage-notes{display:flex;flex-direction:column;gap:6px;max-height:160px;overflow:auto}
+.cottage-note-chip{background:#fffaf0;border:1.5px solid #e7cfa8;border-radius:12px;padding:7px 10px;font-size:12px}
+.jigsaw-board{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;max-width:300px;width:100%;aspect-ratio:1/1;margin:0 auto}
+.jigsaw-tile{padding:0;border-radius:8px;border:2px solid #e7cfa8;background-size:300% 300%;background-repeat:no-repeat;box-shadow:none;aspect-ratio:1/1}
+.jigsaw-tile.selected{border-color:var(--berry);transform:scale(.95)}
+.song-keys{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
 details summary{cursor:pointer}details p{margin:6px 0 0}

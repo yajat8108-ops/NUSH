@@ -1,20 +1,45 @@
 /* ---------- scene, sky, light ---------- */
 const scene=new T.Scene();
-scene.fog=new T.Fog(col('#ffdcae'),36,92);
+scene.fog=new T.Fog(col('#e7dfcf'),38,95);
 const sky=new T.Mesh(ball(120,32),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{uT:wind,uD:{value:0}},vertexShader:'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
 fragmentShader:`varying vec3 p;uniform float uT,uD;
 float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
 float n(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
 float fbm(vec2 q){float a=.5,s=0.;for(int k=0;k<5;k++){s+=a*n(q);q*=2.03;a*=.5;}return s;}
-void main(){vec3 d=normalize(p);vec3 c=mix(vec3(1.,.86,.69),vec3(.44,.69,.94),smoothstep(.0,.18,d.y));
-vec2 q=d.xz/(d.y+.11)*.72+vec2(uT*.01,0.);float k=smoothstep(.48,.76,fbm(q))*smoothstep(.01,.09,d.y);
-c=mix(c,mix(vec3(.96,.85,.80),vec3(1.,.98,.94),smoothstep(.45,.88,fbm(q+.12))),k*.88);
-c+=vec3(1.,.82,.55)*pow(max(dot(d,normalize(vec3(-.6,.28,-.55))),0.),28.)*.45;c=mix(c,c*vec3(.36,.30,.62),uD);gl_FragColor=vec4(pow(c,vec3(2.2)),1.);}`}));
+void main(){
+  vec3 d=normalize(p);
+  float elev=clamp(d.y,0.,1.);
+  // Warm cream-peach horizon -> serene soft sky blue clearly visible above the hills
+  vec3 horizon=vec3(.98,.90,.80);
+  vec3 midBlue=vec3(.52,.76,.97);
+  vec3 zenith=vec3(.28,.55,.88);
+  vec3 c=mix(horizon,midBlue,smoothstep(.0,.075,elev));
+  c=mix(c,zenith,smoothstep(.08,.36,elev));
+  // Soft layered sunlit cumulus clouds positioned in the visible sky band
+  vec2 q=d.xz/(max(d.y,0.)+.11)*.62+vec2(uT*.008,0.);
+  float baseC=fbm(q);
+  float detailC=fbm(q*2.1+vec2(.4,.2));
+  float mask=smoothstep(.46,.74,baseC*.8+detailC*.25)*smoothstep(.005,.055,d.y);
+  vec3 cloudShade=vec3(.82,.85,.94);
+  vec3 cloudLit=vec3(1.,.98,.94);
+  vec3 cloudCol=mix(cloudShade,cloudLit,smoothstep(.40,.80,fbm(q+vec2(.09,.06))));
+  c=mix(c,cloudCol,mask*.92);
+  // Subtle low warm sun glow on left-back horizon
+  vec3 sunDir=normalize(vec3(-.72,.24,-.65));
+  float sDot=max(dot(d,sunDir),0.);
+  c+=vec3(1.,.86,.62)*pow(sDot,18.)*.28;
+  c+=vec3(1.,.95,.84)*pow(sDot,160.)*.55;
+  // Night/dusk tint for festival reward state
+  c=mix(c,c*vec3(.34,.32,.60),uD);
+  gl_FragColor=vec4(pow(max(c,vec3(0.)),vec3(2.2)),1.);
+}`}));
 scene.add(sky);
-const hemi=new T.HemisphereLight(col('#a9cfff'),col('#8a6a48'),.62);scene.add(hemi);
-const sun=new T.DirectionalLight(col('#ffd39a'),1.75);sun.castShadow=true;sun.shadow.mapSize.setScalar(phone?1024:2048);sun.shadow.bias=-.0004;sun.shadow.normalBias=.03;sun.shadow.radius=3;
-Object.assign(sun.shadow.camera,{left:-16,right:16,top:16,bottom:-16,near:1,far:60});scene.add(sun,sun.target);
-const fill=new T.DirectionalLight(col('#cfe0ff'),.2);fill.position.set(5,6,10);scene.add(fill);
+const hemi=new T.HemisphereLight(col('#8fc2ff'),col('#564a42'),.46);scene.add(hemi);
+const sun=new T.DirectionalLight(col('#ffc980'),1.78);sun.castShadow=true;
+sun.shadow.mapSize.setScalar(phone?1024:2048);sun.shadow.bias=-.0005;sun.shadow.normalBias=.035;sun.shadow.radius=4;
+Object.assign(sun.shadow.camera,{left:-18,right:18,top:18,bottom:-18,near:1,far:65});scene.add(sun,sun.target);
+// Cool sky bounce into shadows for warm-key / cool-shadow diorama contrast
+const fill=new T.DirectionalLight(col('#9ec6ff'),.22);fill.position.set(12,7,10);scene.add(fill);
 /* small environment for reflections */
 {const es=new T.Scene();es.add(new T.Mesh(ball(20),new T.MeshBasicMaterial({side:T.BackSide,color:col('#a8bfd6')})));
 [[0,12,0,'#fff3df',7],[-12,3,-6,'#ffb870',5],[12,5,8,'#dceaff',5],[0,-12,0,'#6b4a33',9]].forEach(a=>M(ball(a[4]),new T.MeshBasicMaterial({color:col(a[3])}),[a[0],a[1],a[2]],es,false));
@@ -47,9 +72,10 @@ const ground=(x,z)=>{const d=Math.hypot(x,z);const k=Math.max(0,d-9);return k*k*
 M(g,mat('#ffffff',.95,{map:noiseTex('#6f9b45',['#628c3c','#7fab4f','#8cae52','#5d8740'],900,6,10)}),null,village,false)}
 const dummy=new T.Object3D();
 function scatter(geo,m,n,place,cast=false,parent=village){const im=new T.InstancedMesh(geo,m,n);for(let i=0;i<n;i++){dummy.position.set(0,0,0);dummy.rotation.set(0,0,0);dummy.scale.set(1,1,1);const c=place(dummy,i);dummy.updateMatrix();im.setMatrixAt(i,dummy.matrix);if(c)im.setColorAt(i,col(c))}im.castShadow=cast;im.receiveShadow=true;im.frustumCulled=false;parent.add(im);return im}
-const HOUSES=[{id:'pairs',name:'Keepsake Tiles',x:-6,z:-2,ry:.45,wall:'#f3d9a4',roof:'#4f7fa8'},
- {id:'cake',name:'Crumb and Whisk',x:0,z:-4.6,ry:0,wall:'#f7c3b8',roof:'#b8485a'},
- {id:'shop',name:'The Hat Drawer',x:6,z:-2,ry:-.45,wall:'#c9e0c0',roof:'#7a5a9c'}];
+const HOUSES=[{id:'pairs',name:'Keepsake Tiles',x:-6.8,z:-2,ry:.48,wall:'#f3d9a4',roof:'#4f7fa8'},
+ {id:'cake',name:'Crumb and Whisk',x:-2.3,z:-4.8,ry:.16,wall:'#f7c3b8',roof:'#b8485a'},
+ {id:'shop',name:'The Hat Drawer',x:2.3,z:-4.8,ry:-.16,wall:'#c9e0c0',roof:'#7a5a9c'},
+ {id:'cottage',name:'Memory Cottage',x:6.8,z:-2,ry:-.48,wall:'#f6e3dc',roof:'#c96f5b'}];
 const onPath=(x,z)=>Math.abs(Math.hypot(x,z*1.15)-3.6)<.8||HOUSES.some(h=>{const t=Math.max(0,Math.min(1,(x*h.x+z*h.z)/(h.x*h.x+h.z*h.z)));return Math.hypot(x-h.x*t,z-h.z*t)<.7&&t>.3});
 const POND={x:-6.3,z:3.9};
 const clear=(x,z)=>Math.hypot(x-POND.x,(z-POND.z)*1.35)>2&&!onPath(x,z)&&!HOUSES.some(h=>Math.hypot(x-h.x,z-h.z)<2.2);
@@ -81,7 +107,7 @@ HOUSES.forEach(h=>{const g=new T.Group();g.position.set(h.x,0,h.z);g.rotation.y=
  scatter(box(.42,.07,.25,.025),mat('#ffffff',.5,{bumpMap:grain,bumpScale:.03}),110,(o,n)=>{const r=n/22|0,k=n%22,i=k>>1,d=k&1?1:-1;o.position.set(d*(1.75-r*.36),2.24+r*.29,-1.25+i*.25+(r%2)*.08);o.rotation.z=-d*.68;return '#'+new T.Color(h.roof).offsetHSL(R(-.015,.015),0,R(-.07,.07)).getHexString()},false,g);
  M(box(.4,1,.4,.05),mat('#a96652',.9),[.9,3.1,-.4],g);
  const door=M(box(.75,1.25,.14,.05),mat('#ffffff',.6,{map:woodTex}),[0,.63,1.26],g);M(ball(.06,10),mat('#e8b54a',.25,{metalness:1}),[.22,.6,1.36],g);
- const wm=mat('#ffe2a0',.2,{emissive:col('#ffb648'),emissiveIntensity:1.3});windowsM[h.id]=wm;
+ const wm=mat('#ffe2a0',.2,{emissive:col('#ffb648'),emissiveIntensity:h.id==='cottage'?.25:1.3});windowsM[h.id]=wm;
  [-.95,.95].forEach(x=>{M(box(.6,.6,.08,.04),beam,[x,1.2,1.23],g);M(box(.46,.46,.06,.03),wm,[x,1.2,1.27],g,false);M(box(.05,.46,.03,.01),beam,[x,1.2,1.31],g,false);M(box(.7,.16,.22,.04),beam,[x,.82,1.32],g);for(let i=0;i<6;i++)M(ball(.07,8),mat(pick(['#e8607a','#fff0b0','#c78be0']),.8),[x-.27+i*.108,.95,1.36],g,false)});
  const sign=M(box(1.9,.46,.1,.05),mat('#ffffff',.7),[0,1.88,1.36],g);
  M(new T.PlaneGeometry(1.82,.4),new T.MeshStandardMaterial({roughness:.7,map:canvasTex(512,112,(c,w,hh)=>{c.fillStyle='#fff3da';c.fillRect(0,0,w,hh);c.fillStyle='#4a2c22';c.textAlign='center';c.textBaseline='middle';c.font='800 58px "Baloo 2", Trebuchet MS';c.fillText(h.name,w/2,hh/2+4,w-30)})}),[0,1.88,1.42],g,false);
@@ -95,6 +121,9 @@ const o=new T.Points(g,new T.PointsMaterial({size:.075,map:canvasTex(32,32,c=>{c
 const glowTex=canvasTex(64,64,c=>{const q=c.createRadialGradient(32,32,0,32,32,32);q.addColorStop(0,'#fff');q.addColorStop(.45,'#fff8');q.addColorStop(1,'#fff0');c.fillStyle=q;c.fillRect(0,0,64,64)});
 const shadeM={};
 function blob(parent,x,y,z,w,d,op=.34){const m=shadeM[op]||(shadeM[op]=new T.MeshBasicMaterial({map:glowTex,color:0x1a0d08,transparent:true,opacity:op,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));const o=new T.Mesh(new T.PlaneGeometry(w,d),m);o.rotation.x=-Math.PI/2;o.position.set(x,y,z);parent.add(o);return o}
+/* subtle contact shadow under each willow trunk */
+[[-10,-5,1.25],[10.2,-4,1.1],[-3.4,-9,1.4],[4.2,-9.5,1.2],[-10,4,.9],[9.8,4.5,1]].forEach(([x,z,s])=>blob(village,x,ground(x,z)+.03,z,2.3*s,2.1*s,.38));
+window.syncVillageCottageGlow=function(p){if(windowsM.cottage)windowsM.cottage.emissiveIntensity=.25+p*2.1};
 doors.forEach(d=>blob(d.g,0,.025,0,5,4.2,.5));
 village.children.filter(o=>o.userData.body).forEach(c=>blob(village,c.position.x,.04,c.position.z,1.3,1.3,.45));
 /* far woodland: instanced storybook pine trees with trunks & tiered crowns (3 draw calls total!) */
@@ -121,10 +150,10 @@ ripple.encoding=T.LinearEncoding;ripple.wrapS=ripple.wrapT=T.RepeatWrapping;ripp
 {const w=M(new T.CircleGeometry(1.7,48),mat('#2f7f86',.06,{metalness:.55,normalMap:ripple,envMapIntensity:1.6}),[POND.x,.05,POND.z],village,false);w.rotation.x=-Math.PI/2;w.scale.y=.74;
  scatter(new T.IcosahedronGeometry(.2,1),mat('#ffffff',.6),52,(o,i)=>{const a=i/52*6.283;o.position.set(POND.x+Math.cos(a)*1.73,.07,POND.z+Math.sin(a)*1.29);o.scale.set(R(.8,1.3),R(.5,.8),R(.8,1.2));o.rotation.y=R(0,6);return pick(['#b9ab9a','#9d9184','#cbbca6'])},true);
  [[-.6,.3,.28],[.5,-.35,.22],[.75,.4,.17],[-.2,-.5,.15]].forEach(([x,z,k],i)=>{M(new T.CylinderGeometry(k,k,.02,20,1,false,.5,5.6),mat('#4f9a4a',.45),[POND.x+x,.07,POND.z+z],village,false);if(i<2)M(ball(.09,10),sss('#ff9fc0',.5,.5),[POND.x+x,.13,POND.z+z],village,false).scale.y=.7})}
-/* bunting and lanterns */
-[[-4.7,-1.8,-1.55,-3.4],[1.55,-3.4,4.7,-1.8]].forEach(([ax,az,bx,bz])=>{const at=k=>V(ax+(bx-ax)*k,2.35-Math.sin(k*Math.PI)*.5,az+(bz-az)*k);
- M(new T.TubeGeometry(new T.CatmullRomCurve3([0,.25,.5,.75,1].map(at)),30,.012,5),mat('#6d4a35'),null,village,false);
- for(let i=1;i<12;i++){const f=M(new T.ConeGeometry(.11,.28,3),sss(['#e8607a','#ffd45e','#6fb7d8','#8ecb6e'][i%4],.7,.3),null,village);f.position.copy(at(i/12)).y-=.15;f.rotation.x=Math.PI}});
+/* bunting and lanterns anchored neatly behind/between the 4 houses so signs stay clear */
+[[-5.4,-2.6,-3.4,-5.0],[-0.8,-5.3,0.8,-5.3],[3.4,-5.0,5.4,-2.6]].forEach(([ax,az,bx,bz])=>{const at=k=>V(ax+(bx-ax)*k,2.55-Math.sin(k*Math.PI)*.42,az+(bz-az)*k);
+ M(new T.TubeGeometry(new T.CatmullRomCurve3([0,.25,.5,.75,1].map(at)),20,.012,5),mat('#6d4a35'),null,village,false);
+ for(let i=1;i<8;i++){const f=M(new T.ConeGeometry(.1,.24,3),sss(['#e8607a','#ffd45e','#6fb7d8','#8ecb6e'][i%4],.7,.3),null,village);f.position.copy(at(i/8)).y-=.14;f.rotation.x=Math.PI}});
 const lampM=mat('#ffe7b0',.3,{emissive:col('#ffaa38'),emissiveIntensity:3.2});
 [[-3.3,2.5],[3.3,2.5],[-2.5,-2.9],[2.5,-2.9]].forEach(([x,z])=>{M(cyl(.035,.06,1.1,8),mat('#4c3a34',.4,{metalness:.6}),[x,.55,z],village);M(ball(.13,14),lampM,[x,1.2,z],village,false);M(new T.ConeGeometry(.19,.14,12),mat('#4c3a34',.4,{metalness:.6}),[x,1.37,z],village);blob(village,x,.04,z,.8,.8,.4)});
 /* fence */
@@ -132,9 +161,8 @@ for(let x=-12;x<=12;x+=.55){if(Math.abs(Math.abs(x)-3)<2)continue;const z=-7.2+M
 /* butterflies */
 const wing=new T.CircleGeometry(.11,10);wing.scale(1,.75,1);wing.translate(.11,0,0);wing.rotateX(-Math.PI/2);
 const flies=['#ffb03a','#7ec8ff','#ff86b0','#ffe25c','#c89bff','#ffffff'].map((c,i)=>{const g=new T.Group(),m=new T.MeshStandardMaterial({color:col(c),side:T.DoubleSide,emissive:col(c),emissiveIntensity:.3});const a=new T.Mesh(wing,m),b=new T.Mesh(wing,m);b.scale.x=-1;g.add(a,b);g.userData={a,b,k:i*1.7,cx:R(-6,6),cz:R(-1,4)};village.add(g);return g});
-/* sun shafts */
-const shaftM=new T.MeshBasicMaterial({map:canvasTex(64,256,c=>{const q=c.createLinearGradient(0,0,64,0);q.addColorStop(0,'#000');q.addColorStop(.5,'#fff');q.addColorStop(1,'#000');c.fillStyle=q;c.fillRect(0,0,64,256);const v=c.createLinearGradient(0,0,0,256);v.addColorStop(0,'#000');v.addColorStop(.3,'#0000');v.addColorStop(1,'#000');c.fillStyle=v;c.fillRect(0,0,64,256)}),color:col('#ffd08a'),transparent:true,opacity:.11,depthWrite:false,blending:T.AdditiveBlending,fog:false});
-[[-7,-3,1.6],[-3.5,-5,.9],[1.5,-6,2.2],[6,-4,1.1]].forEach(([x,z,w])=>{const m=new T.Mesh(new T.PlaneGeometry(w,13),shaftM);m.position.set(x,4.5,z);m.rotation.z=-.55;village.add(m)});
+/* diagonal light stripes removed for clean natural daylight */
+const shaftM={opacity:0};
 
 /* reward lanterns, shown once all three houses are finished */
 const festival=new T.Group();festival.visible=false;village.add(festival);
@@ -158,10 +186,10 @@ function specks(n,color,size,lo,hi,glow){const p=new Float32Array(n*3);for(let i
  const o=new T.Points(g,new T.PointsMaterial({color:col(color),size,map:pollen.material.map,transparent:true,depthWrite:false,blending:glow?T.AdditiveBlending:T.NormalBlending}));o.frustumCulled=false;village.add(o);return o}
 const petals=specks(90,'#ff9db8',.17,.2,5,false),fireflies=specks(120,'#f4ff8a',.2,.3,2.6,true);fireflies.visible=false;
 let dusk=0;const tint=(c,a,b)=>c.copy(col(a)).lerp(col(b),dusk);
-const DAY=['#ffd39a','#a9cfff','#ffdcae'].map(col),NIGHT=['#7d8cff','#5560b0','#4a3a68'].map(col);
+const DAY=['#ffc980','#8fc2ff','#e3e2d8'].map(col),NIGHT=['#7d8cff','#5560b0','#4a3a68'].map(col);
 function atmosphere(dt,t){const here=village.visible;dusk=here&&festival.visible?dusk+(1-dusk)*ease(.012,dt):0;
  [sun.color,hemi.color,scene.fog.color].forEach((c,i)=>c.copy(DAY[i]).lerp(NIGHT[i],dusk));
- sun.intensity=1.75-1.2*dusk;hemi.intensity=.62-.22*dusk;sky.material.uniforms.uD.value=dusk;shaftM.opacity=.11*(1-dusk);
+ sun.intensity=1.78-1.2*dusk;hemi.intensity=.46-.18*dusk;sky.material.uniforms.uD.value=dusk;shaftM.opacity=0;
  if(!here)return;fireflies.visible=dusk>.02;fireflies.material.opacity=dusk;if(calm)return;
  const a=petals.geometry.attributes.position;for(let i=0;i<a.count;i++){let y=a.getY(i)-dt*(.25+(i%4)*.07);if(y<.05)y=5;a.setXYZ(i,((a.getX(i)+11+dt*.3)%22)-11,y,a.getZ(i)+Math.sin(t*2+i)*dt*.3)}a.needsUpdate=true;
  const f=fireflies.geometry.attributes.position;for(let i=0;i<f.count;i++)f.setXYZ(i,f.getX(i)+Math.sin(t*.8+i*7)*dt*.3,f.getY(i)+Math.cos(t*1.3+i*3)*dt*.2,f.getZ(i)+Math.cos(t*.7+i*5)*dt*.3);f.needsUpdate=true}

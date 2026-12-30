@@ -1,5 +1,5 @@
 GAMES.village={start(){const all=HOUSES.every(h=>save.done[h.id]);festival.visible=all;
- ui(el('div','msg',all?'All three finished. The village lanterns are lit for you.':'Three little houses, three games. Tap one, choose below, or press 1, 2 or 3.'),row(...HOUSES.map(h=>btn((save.done[h.id]?'\u2713 ':'')+h.name,()=>enter(h.id),null,h.roof))))}};
+ ui(el('div','msg',all?'All four houses finished. The village lanterns are lit for you!':'Four little houses. Tap one, choose below, or press 1, 2, 3 or 4.'),row(...HOUSES.map(h=>btn((save.done[h.id]?'\u2713 ':'')+h.name,()=>enter(h.id),null,h.roof))))}};
 
 /* ---------- input ---------- */
 const tmp=V(0,0,0),ray=new T.Raycaster(),ptr=new T.Vector2(),look=V(0,2,6),plane=new T.Plane();let hoverHouse=null,down=null;
@@ -27,7 +27,7 @@ function frame(now){const raw=(now-last)/1000,dt=Math.min(.05,raw);last=now;adap
  if(view==='village'){ripple.offset.set(clock*.012,clock*.019);flies.forEach(f=>{const u=f.userData,t=clock*.35+u.k;f.position.set(u.cx+Math.sin(t*1.3)*2.2,1+Math.sin(t*3.1)*.35,u.cz+Math.cos(t)*1.6);f.rotation.y=Math.atan2(Math.cos(t*1.3)*2.86,-Math.sin(t)*1.6);const w=Math.sin(clock*16+u.k)*1.05;u.a.rotation.z=w;u.b.rotation.z=-w});
   const pp=pollen.geometry.attributes.position;if(!calm){for(let i=0;i<pp.count;i++){pp.setX(i,((pp.getX(i)+12+dt*(.18+(i%5)*.04))%24)-12);pp.setY(i,pp.getY(i)+Math.sin(clock+i)*dt*.12)}pp.needsUpdate=true}
   smoke.forEach(s=>{const k=(s.userData.k+clock*.09)%1;s.position.set(.9+k*k*1.6+Math.sin(k*9)*.1,3.7+k*2.4,-5);s.scale.setScalar(.5+k*1.8);s.material.opacity=.45*(1-k)*Math.min(1,k*8)})}
- doors.forEach(d=>{const on=hoverHouse===d.h||d.open;d.g.scale.y+=((on&&view==='village'?1.035:1)-d.g.scale.y)*ease(.15,dt);d.door.rotation.y+=((on?-.7:0)-d.door.rotation.y)*ease(.12,dt);d.door.position.x=d.door.rotation.y*.4;windowsM[d.h.id].emissiveIntensity+=((on?3.4:1.3)-windowsM[d.h.id].emissiveIntensity)*ease(.1,dt)});
+ doors.forEach(d=>{const on=hoverHouse===d.h||d.open;d.g.scale.y+=((on&&view==='village'?1.035:1)-d.g.scale.y)*ease(.15,dt);d.door.rotation.y+=((on?-.7:0)-d.door.rotation.y)*ease(.12,dt);d.door.position.x=d.door.rotation.y*.4;const baseEm=d.h.id==='cottage'?.25+Math.min(1,(save.cottage?.stonesUnlocked?.length||0)/8)*1.8:1.3;windowsM[d.h.id].emissiveIntensity+=((on?Math.max(3.0,baseEm+.8):baseEm)-windowsM[d.h.id].emissiveIntensity)*ease(.1,dt)});
  creatures.forEach(c=>{if(!c.parent)return;const u=c.userData,b=Math.sin(clock*2.2+u.phase)*.02;u.body.scale.set(1-b*.6,1+b,1-b*.6);const blink=((clock+u.phase)%4.3)<.12?.12:1;
   u.eyes.forEach(e=>{const local=e.parent.worldToLocal(tmp.copy(look)).sub(e.position);e.rotation.y=T.MathUtils.clamp(Math.atan2(local.x,Math.abs(local.z)),-.45,.45);e.rotation.x=T.MathUtils.clamp(-Math.atan2(local.y,Math.abs(local.z)),-.35,.35);e.scale.y=blink})});
  later=later.filter(l=>{l.s-=dt;if(l.s<=0){l.f();return false}return true});
@@ -37,7 +37,7 @@ function frame(now){const raw=(now-last)/1000,dt=Math.min(.05,raw);last=now;adap
  if(window.__mvFast){renderer.setRenderTarget(null);renderer.render(scene,camera);stats.calls=renderer.info.render.calls}
  else{odd=!odd;if(view==='cake'&&odd)renderer.shadowMap.needsUpdate=true;renderer.setRenderTarget(rt);renderer.render(scene,camera);stats.calls=renderer.info.render.calls;composite()}
  requestAnimationFrame(frame)}
-sun.position.set(-10,11,5);resize();renderer.compile(scene,camera);show('village');renderer.shadowMap.needsUpdate=true;cam.p.copy(cam.gp);cam.t.copy(cam.gt);GAMES.village.start();
+sun.position.set(-14,7.5,8);resize();renderer.compile(scene,camera);show('village');renderer.shadowMap.needsUpdate=true;cam.p.copy(cam.gp);cam.t.copy(cam.gt);GAMES.village.start();
 const stats={calls:0};
 function syncRendererTone(){
   if(window.__mvFast){

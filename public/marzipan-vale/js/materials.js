@@ -2,18 +2,18 @@ const $=id=>document.getElementById(id), tray=$('tray');
 if(!window.THREE){tray.textContent='The 3D library did not load. Check your connection and reload the page.';throw new Error('three.js missing')}
 const T=THREE, V=(x,y,z)=>new T.Vector3(x,y,z), R=(a,b)=>a+Math.random()*(b-a), pick=a=>a[Math.random()*a.length|0];
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const phone=matchMedia('(pointer: coarse)').matches&&Math.min(screen.width,screen.height)<600;
 let renderer;
 try{renderer=new T.WebGLRenderer({canvas:$('c'),antialias:false,powerPreference:'high-performance'})}
 catch(e){tray.textContent='This browser could not start 3D graphics (WebGL). Try another browser or device.';throw e}
-renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=phone?T.PCFShadowMap:T.PCFSoftShadowMap;
 /* scene renders in linear HDR; tone mapping happens in the final composite */
 
 const ease=(a,dt)=>1-Math.pow(1-a,dt*60);
-const phone=matchMedia('(pointer: coarse)').matches&&Math.min(screen.width,screen.height)<600;
 /* ---------- materials ---------- */
 const col=h=>new T.Color(h).convertSRGBToLinear();
 const mat=(c,r=.75,o={})=>new T.MeshStandardMaterial(Object.assign({color:col(c),roughness:r},o));
-const phys=(c,o={})=>new T.MeshStandardMaterial(Object.assign({color:col(c),roughness:o.roughness??.45},o));
+const phys=(c,o={})=>{const {clearcoat,clearcoatRoughness,transmission,ior,thickness,reflectivity,...rest}=o;return new T.MeshStandardMaterial(Object.assign({color:col(c),roughness:rest.roughness??.45},rest))};
 /* cheap subsurface look: warm wrap light and a glowing rim */
 function sss(c,r=.6,glow=.35,o={}){const m=phys(c,Object.assign({roughness:r},o));m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <output_fragment>',`float rim=pow(1.0-saturate(dot(normal,normalize(vViewPosition))),2.2);
 outgoingLight+=diffuseColor.rgb*vec3(1.0,.62,.45)*(rim*${glow.toFixed(2)}+${(glow*.18).toFixed(2)});

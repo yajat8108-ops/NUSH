@@ -1,18 +1,35 @@
-/* ---------- saved progress ---------- */
-const save={best:{},done:{}};
-try{const s=JSON.parse(localStorage.getItem('vale-save'));if(s){Object.assign(save.best,s.best);Object.assign(save.done,s.done)}}catch(e){}
+/* ---------- saved progress (v2 schema with safe migration) ---------- */
+const DEFAULT_SETTINGS={musicVol:0.7,sfxVol:0.85,difficulty:'cozy',timerOn:false,tutorialSeen:false};
+const DEFAULT_STATS={cakesServed:0,cakesBurned:0,pairsWon:0,pairsBestTime:0,hatsSolved:0,hatsFewestGuesses:0,cottageMemories:0,songBestStreak:0};
+const DEFAULT_COTTAGE={stonesUnlocked:[],jarHistory:[],jigsawsSolved:[],songDone:false,quizAnswers:{},lettersOpened:[]};
+const save={best:{},done:{},settings:{...DEFAULT_SETTINGS},stats:{...DEFAULT_STATS},trophies:[],decor:[],cottage:{...DEFAULT_COTTAGE}};
+try{
+  const s=JSON.parse(localStorage.getItem('vale-save'));
+  if(s){
+    Object.assign(save.best,s.best);
+    Object.assign(save.done,s.done);
+    if(s.settings)Object.assign(save.settings,s.settings);
+    if(s.stats)Object.assign(save.stats,s.stats);
+    if(Array.isArray(s.trophies))save.trophies=s.trophies;
+    if(Array.isArray(s.decor))save.decor=s.decor;
+    if(s.cottage)Object.assign(save.cottage,s.cottage);
+  }
+}catch(e){}
 const store=()=>{try{localStorage.setItem('vale-save',JSON.stringify(save))}catch(e){}};
 function record(key,n,higher){const b=save.best[key];if(!b||(higher?n>b:n<b)){save.best[key]=n;store()}}
 function finish(id){save.done[id]=true;store()}
+function awardTrophy(id){if(!save.trophies.includes(id)){save.trophies.push(id);store();if(typeof sWin==='function')sWin();return true}return false}
+function setOverlayDuck(on){if(typeof window.setMusicDuck==='function')window.setMusicDuck(!!on)}
 const HELP={pairs:'Tap two tiles to turn them over. Matching pairs stay up. Find them all in as few turns as you can.',
  cake:'Follow the order card. Pick the pan, batter, frosting and topping in turn, then send the cake out.',
- shop:'Choose a hat, glasses and cape, then check the outfit. In puzzle mode it is secret, and you have 10 guesses.'};
+ shop:'Choose a hat, glasses and cape, then check the outfit. In puzzle mode it is secret, and you have 10 guesses.',
+ cottage:'Explore Our Path, pull a daily Memory Jar note, solve jigsaw frames, play Haareya, take the couple quiz, and open letters!'};
 let helpOpen=false,keys=false;
 /* ---------- camera ---------- */
 const camera=new T.PerspectiveCamera(36,1,.1,200);
 const cam={p:V(0,11,21),t:V(0,1,-1.5),vp:V(0,0,0),vt:V(0,0,0),gp:V(0,10,18),gt:V(0,1,-1.5)};
 let view='village',busy=false,wide=1;
-const ROOM={pairs:{o:V(60,0,0),p:[0,9.2,6.4],t:[0,0,.9],w:7},cake:{o:V(90,0,0),p:[0,4.8,9.4],t:[0,1.15,0],w:8},shop:{o:V(120,0,0),p:[0,3.4,9],t:[0,.9,.4],w:5}};
+const ROOM={pairs:{o:V(60,0,0),p:[0,9.2,6.4],t:[0,0,.9],w:7},cake:{o:V(90,0,0),p:[0,4.8,9.4],t:[0,1.15,0],w:8},shop:{o:V(120,0,0),p:[0,3.4,9],t:[0,.9,.4],w:5},cottage:{o:V(150,0,0),p:[0,4.6,10.2],t:[0,1.25,-0.3],w:8}};
 function goals(){const a=innerWidth/Math.max(1,$('wrap').clientHeight);
  if(view==='village'){const k=Math.max(1,1.35/a);cam.gp.set(0,7.4*k,18*k);cam.gt.set(0,2.3,-2)}
  else{const r=ROOM[view],t=V(...r.t).add(r.o),k=Math.max(1,(r.w/7)*1.15/a);cam.gt.copy(t);cam.gp.set(...r.p).add(r.o).sub(t).multiplyScalar(k).add(t)}}
@@ -22,15 +39,15 @@ function resize(){const w=$('wrap').clientWidth,h=$('wrap').clientHeight,d=Math.
  camera.setViewOffset(w,h,0,view==='village'?h*.02:h*.11,w,h);camera.updateProjectionMatrix();goals()}
 addEventListener('resize',resize);
 let later=[];const wait=(s,f)=>later.push({s,f,v:view});
-function enter(v){if(busy||v===view)return;busy=true;sPop();
+function enter(v){if(busy||v===view)return;busy=true;sPop();if(typeof sDoorCreak==='function'&&v!=='village')sDoorCreak();if(typeof window.setSoundScene==='function')window.setSoundScene(v);
  if(v!=='village'&&!calm){const h=HOUSES.find(h=>h.id===v);cam.gt.set(h.x,1,h.z);cam.gp.set(h.x+Math.sin(h.ry)*4,1.7,h.z+Math.cos(h.ry)*4);doors.find(d=>d.h===h).open=true}
  setTimeout(()=>{$('fade').style.opacity=1},calm?0:650);
  setTimeout(()=>{view=v;later=[];show(v);parts.forEach(p=>freeBit(p.m));parts.length=0;doors.forEach(d=>d.open=false);resize();cam.p.copy(cam.gp).add(V(0,.6,1.2));cam.t.copy(cam.gt);cam.vp.set(0,0,0);cam.vt.set(0,0,0);
-  const o=v==='village'?V(0,0,0):ROOM[v].o;sun.position.set(o.x-10,11,o.z+5);sun.target.position.copy(o);
+  const o=v==='village'?V(0,0,0):ROOM[v].o;sun.position.set(o.x-(v==='village'?14:10),v==='village'?7.5:11,o.z+(v==='village'?8:5));sun.target.position.copy(o);
   const s=v==='village'?16:7;Object.assign(sun.shadow.camera,{left:-s,right:s,top:s,bottom:-s});sun.shadow.camera.updateProjectionMatrix();
   post.uniforms.tilt.value=v==='village'?1:.14;$('back').hidden=v==='village';
   $('h').textContent=v==='village'?'Marzipan Vale':HOUSES.find(h=>h.id===v).name;
-  $('sub').textContent={village:'Tap a house to step inside',pairs:'Find every matching pair',cake:'Bake the cake on the order card',shop:'Dress up your friend'}[v];
+  $('sub').textContent={village:'Tap a house to step inside',pairs:'Find every matching pair',cake:'Bake the cake on the order card',shop:'Dress up your friend',cottage:'Our cozy memory cottage'}[v];
   $('order').hidden=true;GAMES[v].start();renderer.shadowMap.needsUpdate=true;if(keys)tray.querySelector('button:not(:disabled)')?.focus();$('fade').style.opacity=0;busy=false},calm?380:1050)}
 $('back').onclick=()=>enter('village');
 function ui(...rows){const a=document.activeElement,was=tray.contains(a)?a.textContent:null;tray.textContent='';rows.forEach(r=>r&&tray.append(r));
