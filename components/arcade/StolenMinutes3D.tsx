@@ -231,150 +231,344 @@ function makeKurtaTexture() {
 interface CharRig {
   group: THREE.Group;
   body: THREE.Mesh;
-  leftJacket: THREE.Mesh;
-  rightJacket: THREE.Mesh;
+  shoulders: THREE.Mesh;
+  neck: THREE.Mesh;
+  pufferGroup: THREE.Group;
+  hoodieCollar: THREE.Group;
+  kurtaTrim: THREE.Group;
   hoodRing: THREE.Mesh;
   dupatta: THREE.Group;
   stripe: THREE.Mesh;
   belt: THREE.Mesh;
-  longHair: THREE.Mesh;
+  longHair: THREE.Group;
   head: THREE.Group;
-  leftArm: THREE.Mesh;
-  rightArm: THREE.Mesh;
+  leftArm: THREE.Group;
+  rightArm: THREE.Group;
+  leftLeg: THREE.Group;
+  rightLeg: THREE.Group;
+  leftEye: THREE.Group;
+  rightEye: THREE.Group;
+  sleeveMeshes: THREE.Mesh[];
+  jacketMeshes: THREE.Mesh[];
+  pantsMeshes: THREE.Mesh[];
 }
 
 function createCharacterRig(isYajat: boolean, kurtaTex: THREE.CanvasTexture): CharRig {
   const group = new THREE.Group();
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0xf2cbb0, roughness: 0.68 });
-  const hairMat = new THREE.MeshStandardMaterial({ color: 0x1a1318, roughness: 0.85 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: isYajat ? 0xe8be9e : 0xefc7ab, roughness: 0.62 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: 0x161015, roughness: 0.78 });
+  const shoeMat = new THREE.MeshStandardMaterial({ color: isYajat ? 0x1d1b22 : 0xf2eee9, roughness: 0.65 });
+  const soleMat = new THREE.MeshStandardMaterial({ color: 0xded9d2, roughness: 0.8 });
 
-  // Torso
-  const bodyMat = new THREE.MeshStandardMaterial({ color: isYajat ? 0xebe5d8 : 0x242124, roughness: 0.72 });
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 1.02, 16), bodyMat);
-  body.position.y = 0.82;
+  const pantsMat = new THREE.MeshStandardMaterial({ color: isYajat ? 0x222128 : 0x7a808b, roughness: 0.82 });
+  const pantsMeshes: THREE.Mesh[] = [];
+
+  // Articulated Legs + Sneakers
+  const makeLeg = (lx: number) => {
+    const legG = new THREE.Group();
+    legG.position.set(lx, 0.52, 0);
+    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.125, 0.28, 6, 12), pantsMat);
+    thigh.position.y = -0.18;
+    thigh.castShadow = true;
+    legG.add(thigh);
+    pantsMeshes.push(thigh);
+
+    // Rounded sneaker
+    const shoe = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.14, 6, 10), shoeMat);
+    shoe.rotation.x = Math.PI / 2;
+    shoe.position.set(0, -0.42, 0.08);
+    shoe.castShadow = true;
+    const sole = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.06, 0.34), soleMat);
+    sole.position.set(0, -0.48, 0.07);
+    legG.add(shoe, sole);
+    group.add(legG);
+    return legG;
+  };
+  const leftLeg = makeLeg(-0.18);
+  const rightLeg = makeLeg(0.18);
+
+  // Sculpted Torso (capsule silhouette) + rounded shoulders
+  const bodyMat = new THREE.MeshStandardMaterial({ color: isYajat ? 0xebe5d8 : 0x231f24, roughness: 0.68 });
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.38, 0.54, 10, 20), bodyMat);
+  body.scale.set(1.06, 1.0, 0.78);
+  body.position.y = 0.94;
   body.castShadow = true;
   group.add(body);
 
-  // Legs
-  const legMat = new THREE.MeshStandardMaterial({ color: isYajat ? 0x242329 : 0x7e838c, roughness: 0.8 });
-  [-0.18, 0.18].forEach((lx) => {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.44, 10), legMat);
-    leg.position.set(lx, 0.22, 0);
-    leg.castShadow = true;
-    group.add(leg);
+  const shoulders = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.58, 8, 16), bodyMat);
+  shoulders.rotation.z = Math.PI / 2;
+  shoulders.scale.set(1.0, 1.0, 0.85);
+  shoulders.position.set(0, 1.26, 0);
+  shoulders.castShadow = true;
+  group.add(shoulders);
+
+  // Neck
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.145, 0.2, 12), skinMat);
+  neck.position.set(0, 1.44, 0);
+  group.add(neck);
+
+  // Articulated Arms with quilted sleeves, dark cuffs & rounded hands
+  const sleeveMat = new THREE.MeshStandardMaterial({ color: isYajat ? 0xc9973b : 0x524d50, roughness: 0.62 });
+  const cuffMat = new THREE.MeshStandardMaterial({ color: isYajat ? 0x3b3d42 : 0x262326, roughness: 0.85 });
+  const sleeveMeshes: THREE.Mesh[] = [];
+  const makeArm = (ax: number) => {
+    const armG = new THREE.Group();
+    armG.position.set(ax, 1.28, 0);
+    const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.125, 0.48, 8, 12), sleeveMat);
+    sleeve.position.y = -0.26;
+    sleeve.castShadow = true;
+    armG.add(sleeve);
+    sleeveMeshes.push(sleeve);
+
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.105, 0.1, 12), cuffMat);
+    cuff.position.y = -0.52;
+    armG.add(cuff);
+
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.095, 12, 10), skinMat);
+    hand.position.y = -0.61;
+    hand.castShadow = true;
+    armG.add(hand);
+
+    armG.rotation.z = ax < 0 ? 0.18 : -0.18;
+    group.add(armG);
+    return armG;
+  };
+  const leftArm = makeArm(-0.5);
+  const rightArm = makeArm(0.5);
+
+  // Quilted Puffer Jacket Group (Samvitya real photos: layered horizontal ribs!)
+  const pufferGroup = new THREE.Group();
+  const jacketMat = new THREE.MeshStandardMaterial({ color: isYajat ? 0xc9973b : 0x524d50, roughness: 0.52 });
+  const jacketMeshes: THREE.Mesh[] = [];
+  [-0.27, 0.27].forEach((jx) => {
+    for (let r = 0; r < 4; r++) {
+      const puff = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.18, 6, 12), jacketMat);
+      puff.rotation.z = Math.PI / 2;
+      puff.scale.set(0.68, 1.0, 1.55);
+      puff.position.set(jx, 0.68 + r * 0.2, 0.04);
+      puff.castShadow = true;
+      pufferGroup.add(puff);
+      jacketMeshes.push(puff);
+    }
   });
+  // Puffer collar wrap
+  const jCollar = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.09, 8, 18, Math.PI * 1.4), jacketMat);
+  jCollar.rotation.x = Math.PI / 2;
+  jCollar.rotation.z = Math.PI * 0.8;
+  jCollar.position.set(0, 1.38, -0.02);
+  pufferGroup.add(jCollar);
+  jacketMeshes.push(jCollar);
+  group.add(pufferGroup);
 
-  // Arms
-  const armMat = new THREE.MeshStandardMaterial({ color: isYajat ? 0xc9973b : 0x524d50, roughness: 0.7 });
-  const leftArm = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.11, 0.72, 10), armMat);
-  leftArm.position.set(-0.52, 0.88, 0);
-  leftArm.rotation.z = 0.22;
-  leftArm.castShadow = true;
-  const rightArm = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.11, 0.72, 10), armMat);
-  rightArm.position.set(0.52, 0.88, 0);
-  rightArm.rotation.z = -0.22;
-  rightArm.castShadow = true;
-  group.add(leftArm, rightArm);
+  // Cream hoodie collar + drawstrings (Yajat Samvitya photo)
+  const hoodieCollar = new THREE.Group();
+  const hcMat = new THREE.MeshStandardMaterial({ color: 0xebe5d8, roughness: 0.8 });
+  const hcRing = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.065, 8, 18), hcMat);
+  hcRing.rotation.x = Math.PI / 2;
+  hcRing.position.set(0, 1.39, 0.02);
+  hoodieCollar.add(hcRing);
+  if (isYajat) {
+    [-0.06, 0.06].forEach((dx) => {
+      const str = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.24, 6), new THREE.MeshStandardMaterial({ color: 0xd6cec0 }));
+      str.position.set(dx, 1.24, 0.31);
+      hoodieCollar.add(str);
+    });
+  }
+  group.add(hoodieCollar);
 
-  // Open puffer jacket sides (visible in Samvitya set)
-  const jMat = new THREE.MeshStandardMaterial({ color: isYajat ? 0xc9973b : 0x524d50, roughness: 0.65 });
-  const leftJacket = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.94, 0.56), jMat);
-  leftJacket.position.set(-0.29, 0.84, 0.04);
-  const rightJacket = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.94, 0.56), jMat);
-  rightJacket.position.set(0.29, 0.84, 0.04);
-  group.add(leftJacket, rightJacket);
+  // Traditional Kurta / Kurti Embroidered Trim
+  const kurtaTrim = new THREE.Group();
+  if (isYajat) {
+    const placket = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.34, 0.04), new THREE.MeshStandardMaterial({ color: 0xe6d6bc }));
+    placket.position.set(0, 1.22, 0.31);
+    kurtaTrim.add(placket);
+    for (let i = 0; i < 3; i++) {
+      const bt = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 8), new THREE.MeshStandardMaterial({ color: 0xc9973b, metalness: 0.5, roughness: 0.3 }));
+      bt.position.set(0, 1.3 - i * 0.1, 0.34);
+      kurtaTrim.add(bt);
+    }
+  } else {
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.72, 0.05), new THREE.MeshStandardMaterial({ color: 0xdf5c82, roughness: 0.6 }));
+    panel.position.set(0, 0.96, 0.29);
+    kurtaTrim.add(panel);
+    const hem = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.035, 6, 20), new THREE.MeshStandardMaterial({ color: 0xffe082, metalness: 0.45, roughness: 0.35 }));
+    hem.rotation.x = Math.PI / 2;
+    hem.scale.set(1.04, 0.78, 1);
+    hem.position.set(0, 0.56, 0);
+    kurtaTrim.add(hem);
+  }
+  group.add(kurtaTrim);
 
-  // Squid Game black zipper + belt
+  // Squid Game black zipper + belt + hood rim
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x161216, roughness: 0.55 });
-  const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.98, 0.06), darkMat);
-  stripe.position.set(0, 0.82, 0.44);
-  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.49, 0.5, 0.12, 16), darkMat);
-  belt.position.set(0, 0.68, 0);
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.96, 0.06), darkMat);
+  stripe.position.set(0, 0.94, 0.33);
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.43, 0.11, 20), darkMat);
+  belt.scale.set(1.04, 1, 0.78);
+  belt.position.set(0, 0.76, 0);
   const hoodRing = new THREE.Mesh(
-    new THREE.TorusGeometry(0.45, 0.1, 10, 22),
+    new THREE.TorusGeometry(0.43, 0.1, 12, 26),
     new THREE.MeshStandardMaterial({ color: 0xe02b20, roughness: 0.6 })
   );
-  hoodRing.position.set(0, 1.66, -0.02);
+  hoodRing.position.set(0, 1.72, -0.04);
   group.add(stripe, belt, hoodRing);
 
-  // Dupatta (for Nush's Traditional outfit)
+  // Flowing Blush-Pink Dupatta (Nush Traditional photo)
   const dupatta = new THREE.Group();
-  const dupMat = new THREE.MeshStandardMaterial({ color: 0xf29eb0, transparent: true, opacity: 0.88, roughness: 0.75 });
-  [-0.45, 0.45].forEach((dx) => {
-    const dr = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.86, 0.34), dupMat);
-    dr.position.set(dx, 0.84, 0.18);
+  const dupMat = new THREE.MeshStandardMaterial({ color: 0xf29eb0, transparent: true, opacity: 0.86, roughness: 0.72, side: THREE.DoubleSide });
+  [-0.44, 0.44].forEach((dx) => {
+    const dr = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.95, 0.28), dupMat);
+    dr.position.set(dx, 0.92, 0.12);
+    dr.rotation.z = dx < 0 ? 0.08 : -0.08;
     dupatta.add(dr);
   });
+  const backDrape = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.52, 0.08), dupMat);
+  backDrape.position.set(0, 1.12, -0.26);
+  dupatta.add(backDrape);
   group.add(dupatta);
 
-  // Head group
+  // Sculpted Long Hair (Nush)
+  const longHair = new THREE.Group();
+  const backCurtain = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.58, 8, 14), hairMat);
+  backCurtain.scale.set(1.22, 1.0, 0.55);
+  backCurtain.position.set(0, 1.32, -0.22);
+  longHair.add(backCurtain);
+  [-0.29, 0.29].forEach((hx) => {
+    const lock = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.52, 6, 10), hairMat);
+    lock.position.set(hx, 1.42, 0.08);
+    longHair.add(lock);
+  });
+  group.add(longHair);
+
+  // Sculpted Head Group
   const head = new THREE.Group();
-  head.position.y = 1.64;
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.38, 20, 16), skinMat);
+  head.position.y = 1.72;
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.34, 24, 20), skinMat);
+  skull.scale.set(0.96, 1.04, 0.98);
   skull.castShadow = true;
   head.add(skull);
 
-  // Hair cap
-  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.4, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.56), hairMat);
-  hairCap.position.y = 0.05;
-  head.add(hairCap);
-
-  // Long flowing hair behind Nush
-  const longHair = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.92, 0.24), hairMat);
-  longHair.position.set(0, 1.24, -0.24);
-  group.add(longHair);
-
-  // Eyes & blush
-  const eyeMat = new THREE.MeshStandardMaterial({ color: 0x1b1218, roughness: 0.2 });
-  [-0.14, 0.14].forEach((ex) => {
-    const e = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), eyeMat);
-    e.position.set(ex, 0.02, 0.34);
-    head.add(e);
+  // Ears
+  [-0.32, 0.32].forEach((ex) => {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 10), skinMat);
+    ear.position.set(ex, -0.02, 0);
+    head.add(ear);
   });
-  const blushMat = new THREE.MeshBasicMaterial({ color: 0xff7096, transparent: true, opacity: 0.45 });
-  [-0.22, 0.22].forEach((bx) => {
-    const bl = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), blushMat);
-    bl.scale.set(1.2, 0.6, 0.4);
-    bl.position.set(bx, -0.07, 0.32);
+
+  // Subtle rounded nose
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), skinMat);
+  nose.position.set(0, -0.04, 0.34);
+  head.add(nose);
+
+  // Sculpted Layered Hair Cap
+  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.365, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.56), hairMat);
+  hairCap.position.y = 0.04;
+  head.add(hairCap);
+  if (isYajat) {
+    // Wavy parted bangs matching samvitya-fairylights-1.jpg
+    [-0.14, 0.14].forEach((bx, i) => {
+      const wave = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.16, 6, 10), hairMat);
+      wave.rotation.z = i === 0 ? 0.65 : -0.65;
+      wave.rotation.x = 0.2;
+      wave.position.set(bx, 0.24, 0.22);
+      head.add(wave);
+    });
+  } else {
+    // Smooth center-part crown + tiny golden earrings
+    const earRingMat = new THREE.MeshStandardMaterial({ color: 0xffd966, metalness: 0.7, roughness: 0.25 });
+    [-0.33, 0.33].forEach((ex) => {
+      const er = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), earRingMat);
+      er.position.set(ex, -0.08, 0.04);
+      head.add(er);
+    });
+  }
+
+  // Glossy Eyes with white catchlight sparkles (blinking groups!)
+  const makeEye = (ex: number) => {
+    const eg = new THREE.Group();
+    eg.position.set(ex, 0.02, 0.305);
+    const iris = new THREE.Mesh(new THREE.SphereGeometry(0.046, 10, 10), new THREE.MeshStandardMaterial({ color: 0x1e141c, roughness: 0.12 }));
+    const shine = new THREE.Mesh(new THREE.SphereGeometry(0.016, 6, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    shine.position.set(0.016, 0.018, 0.036);
+    eg.add(iris, shine);
+    head.add(eg);
+    return eg;
+  };
+  const leftEye = makeEye(-0.125);
+  const rightEye = makeEye(0.125);
+
+  // Expressive eyebrows
+  [-0.125, 0.125].forEach((ex, i) => {
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.02, 0.02), hairMat);
+    brow.position.set(ex, 0.105, 0.31);
+    brow.rotation.z = i === 0 ? 0.08 : -0.08;
+    head.add(brow);
+  });
+
+  // Soft cheek blush
+  const blushMat = new THREE.MeshBasicMaterial({ color: 0xff7096, transparent: true, opacity: 0.36 });
+  [-0.19, 0.19].forEach((bx) => {
+    const bl = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 8), blushMat);
+    bl.scale.set(1.25, 0.62, 0.35);
+    bl.position.set(bx, -0.075, 0.285);
     head.add(bl);
   });
 
+  // Warm curved smile
+  const smile = new THREE.Mesh(
+    new THREE.TorusGeometry(0.068, 0.014, 6, 14, Math.PI),
+    new THREE.MeshBasicMaterial({ color: 0x7a3e44 })
+  );
+  smile.rotation.z = Math.PI;
+  smile.position.set(0, -0.105, 0.31);
+  head.add(smile);
+
   if (isYajat) {
-    // Rectangular glasses matching real photos
-    const glMat = new THREE.MeshStandardMaterial({ color: 0x221b22, roughness: 0.3, metalness: 0.4 });
-    [-0.14, 0.14].forEach((gx) => {
-      const f = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.016, 6, 4), glMat);
+    // Sleek dark rectangular eyeglasses with faint lens sheen
+    const glMat = new THREE.MeshStandardMaterial({ color: 0x1d171f, roughness: 0.25, metalness: 0.5 });
+    const lensMat = new THREE.MeshPhysicalMaterial({ color: 0xdff2ff, transparent: true, opacity: 0.16, roughness: 0.05, clearcoat: 1 });
+    [-0.125, 0.125].forEach((gx) => {
+      const f = new THREE.Mesh(new THREE.TorusGeometry(0.088, 0.013, 6, 4), glMat);
       f.rotation.z = Math.PI / 4;
-      f.position.set(gx, 0.02, 0.37);
+      f.scale.set(1.08, 0.85, 1);
+      f.position.set(gx, 0.02, 0.34);
       head.add(f);
+      const lens = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.085), lensMat);
+      lens.position.set(gx, 0.02, 0.335);
+      head.add(lens);
     });
-    const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.022, 0.022), glMat);
-    bridge.position.set(0, 0.02, 0.37);
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.018, 0.018), glMat);
+    bridge.position.set(0, 0.02, 0.345);
     head.add(bridge);
-    // Light beard band
+    // Subtle light beard & mustache contour
     const beard = new THREE.Mesh(
-      new THREE.SphereGeometry(0.36, 16, 10, 0, Math.PI * 2, Math.PI * 0.56, Math.PI * 0.28),
-      new THREE.MeshStandardMaterial({ color: 0x3b2c2a, transparent: true, opacity: 0.38, roughness: 0.9 })
+      new THREE.SphereGeometry(0.328, 18, 12, 0, Math.PI * 2, Math.PI * 0.58, Math.PI * 0.28),
+      new THREE.MeshStandardMaterial({ color: 0x2e211e, transparent: true, opacity: 0.36, roughness: 0.92 })
     );
-    beard.position.set(0, -0.03, 0.03);
+    beard.position.set(0, -0.02, 0.03);
     head.add(beard);
   }
 
   group.add(head);
-
-  // Store kurtaTex ref on userData for outfit swapping
   group.userData.kurtaTex = kurtaTex;
 
-  return { group, body, leftJacket, rightJacket, hoodRing, dupatta, stripe, belt, longHair, head, leftArm, rightArm };
+  return {
+    group, body, shoulders, neck, pufferGroup, hoodieCollar, kurtaTrim,
+    hoodRing, dupatta, stripe, belt, longHair, head,
+    leftArm, rightArm, leftLeg, rightLeg, leftEye, rightEye,
+    sleeveMeshes, jacketMeshes, pantsMeshes,
+  };
 }
 
 function applyRigOutfit(rig: CharRig, isYajat: boolean, fit: ResolvedFit) {
   const bMat = rig.body.material as THREE.MeshStandardMaterial;
-  const aMat = rig.leftArm.material as THREE.MeshStandardMaterial;
-  const jMat = rig.leftJacket.material as THREE.MeshStandardMaterial;
+  const sMat = rig.sleeveMeshes[0].material as THREE.MeshStandardMaterial;
+  const jMat = rig.jacketMeshes[0].material as THREE.MeshStandardMaterial;
+  const pMat = rig.pantsMeshes[0].material as THREE.MeshStandardMaterial;
 
-  rig.leftJacket.visible = false;
-  rig.rightJacket.visible = false;
+  rig.pufferGroup.visible = false;
+  rig.hoodieCollar.visible = false;
+  rig.kurtaTrim.visible = false;
   rig.hoodRing.visible = false;
   rig.dupatta.visible = false;
   rig.stripe.visible = false;
@@ -384,35 +578,39 @@ function applyRigOutfit(rig: CharRig, isYajat: boolean, fit: ResolvedFit) {
   if (fit === 'squid') {
     bMat.map = null;
     bMat.color.setHex(0xe02b20);
-    aMat.color.setHex(0xe02b20);
+    sMat.color.setHex(0xe02b20);
+    pMat.color.setHex(0xc92218);
     rig.hoodRing.visible = true;
     rig.stripe.visible = true;
     rig.belt.visible = true;
   } else if (fit === 'traditional') {
+    pMat.color.setHex(isYajat ? 0xe8dfd0 : 0xdf5c82);
+    rig.kurtaTrim.visible = true;
     if (isYajat) {
       bMat.map = rig.group.userData.kurtaTex as THREE.CanvasTexture;
       bMat.color.setHex(0xffffff);
-      aMat.color.setHex(0xf4ead8);
+      sMat.color.setHex(0xf4ead8);
     } else {
       bMat.map = null;
       bMat.color.setHex(0xe5b23a);
-      aMat.color.setHex(0xdf5c82);
+      sMat.color.setHex(0xdf5c82);
       rig.dupatta.visible = true;
     }
   } else {
     // Samvitya matching puffers
     bMat.map = null;
+    pMat.color.setHex(isYajat ? 0x222128 : 0x7a808b);
+    rig.pufferGroup.visible = true;
+    rig.hoodieCollar.visible = isYajat;
     if (isYajat) {
       bMat.color.setHex(0xebe5d8);
       jMat.color.setHex(0xc9973b);
-      aMat.color.setHex(0xc9973b);
+      sMat.color.setHex(0xc9973b);
     } else {
-      bMat.color.setHex(0x242124);
+      bMat.color.setHex(0x231f24);
       jMat.color.setHex(0x524d50);
-      aMat.color.setHex(0x524d50);
+      sMat.color.setHex(0x524d50);
     }
-    rig.leftJacket.visible = true;
-    rig.rightJacket.visible = true;
   }
   bMat.needsUpdate = true;
 }
@@ -956,6 +1154,27 @@ export default function StolenMinutes3D() {
 
       // Animate Ferris wheel in Samvitya room
       wheel.rotation.z += dt * 0.22;
+
+      // Lifelike breathing, blinking & gentle arm/head motion
+      const breatheY = Math.sin(s.time * 2.1) * 0.018;
+      const blinkY = Math.sin(s.time * 0.85) > 0.975 ? 0.14 : 1;
+      const blinkN = Math.sin(s.time * 0.85 + 2.4) > 0.975 ? 0.14 : 1;
+      yajat.leftEye.scale.y = yajat.rightEye.scale.y = blinkY;
+      nush.leftEye.scale.y = nush.rightEye.scale.y = blinkN;
+      yajat.head.position.y = 1.72 + breatheY;
+      nush.head.position.y = 1.72 - breatheY * 0.8;
+      yajat.head.rotation.z = Math.sin(s.time * 0.9) * 0.04;
+      nush.head.rotation.z = Math.sin(s.time * 0.9 + 1.1) * 0.04;
+      const walking = s.phase === 'playing' && s.chapterIdx === 1 && (Math.abs(s.touchX) > 0.1 || Math.abs(s.touchZ) > 0.1 || s.keys['a'] || s.keys['d'] || s.keys['w'] || s.keys['s'] || s.keys['arrowleft'] || s.keys['arrowright'] || s.keys['arrowup'] || s.keys['arrowdown']);
+      const swing = walking ? Math.sin(s.time * 11) * 0.45 : Math.sin(s.time * 1.8) * 0.05;
+      yajat.leftArm.rotation.x = swing;
+      yajat.rightArm.rotation.x = -swing;
+      yajat.leftLeg.rotation.x = -swing * 0.85;
+      yajat.rightLeg.rotation.x = swing * 0.85;
+      nush.leftArm.rotation.x = -swing;
+      nush.rightArm.rotation.x = swing;
+      nush.leftLeg.rotation.x = swing * 0.85;
+      nush.rightLeg.rotation.x = -swing * 0.85;
 
       if (s.phase !== 'playing') {
         camera.position.lerp(new THREE.Vector3(Math.sin(s.time * 0.25) * 1.4, 3.3, 8.8), dt * 2.5);
