@@ -127,8 +127,9 @@ export default function StolenMinutes3D({ onClose }: { onClose?: () => void } = 
     <MotionConfig reducedMotion="user">
     <div
       ref={root}
-      className={`relative w-full overflow-hidden select-none bg-[#130d1e] text-white ${full ? 'h-screen' : 'rounded-3xl border border-white/15 shadow-2xl aspect-[3/4] sm:aspect-video'}`}
-      style={{ touchAction: 'none' }}
+      data-preserve-dark="true"
+      className={`relative w-full overflow-hidden select-none text-white ${full ? 'h-screen' : 'rounded-3xl border border-white/15 shadow-2xl aspect-[3/4] sm:aspect-video'}`}
+      style={{ touchAction: 'none', backgroundColor: '#130d1e', color: '#ffffff' }}
     >
       <div ref={mount} className="absolute inset-0" />
 
@@ -207,13 +208,14 @@ export default function StolenMinutes3D({ onClose }: { onClose?: () => void } = 
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.3 }}
-            className="absolute inset-0 flex flex-col items-center justify-between px-4 pt-12 sm:pt-14 pb-3 sm:pb-4 text-center pointer-events-none bg-gradient-to-b from-[#130920]/45 via-transparent to-[#0d0718]/75"
+            className="absolute inset-0 flex flex-col items-center justify-between px-4 pt-12 sm:pt-14 pb-3 sm:pb-4 text-center pointer-events-none"
+            style={{ background: 'linear-gradient(180deg, rgba(19,9,32,0.48) 0%, rgba(19,9,32,0) 42%, rgba(13,7,24,0.72) 100%)' }}
           >
             <div className="mt-1 sm:mt-2">
-              <h2 className="text-4xl sm:text-6xl font-black tracking-tight text-white drop-shadow-[0_4px_22px_rgba(0,0,0,0.48)]">
+              <h2 className="text-4xl sm:text-6xl font-black tracking-tight drop-shadow-[0_4px_22px_rgba(0,0,0,0.55)]" style={{ color: '#ffffff' }}>
                 Stolen Minutes
               </h2>
-              <p className="text-[10px] sm:text-[11px] font-mono uppercase tracking-[0.34em] text-white/80 mt-1 drop-shadow-[0_2px_8px_rgba(0,0,0,0.65)]">
+              <p className="text-[10px] sm:text-[11px] font-mono uppercase tracking-[0.34em] mt-1 drop-shadow-[0_2px_8px_rgba(0,0,0,0.7)]" style={{ color: 'rgba(255,255,255,0.86)' }}>
                 Our 2026 · five stolen moments
               </p>
             </div>
@@ -221,7 +223,8 @@ export default function StolenMinutes3D({ onClose }: { onClose?: () => void } = 
             <div className="pointer-events-auto flex flex-col items-center w-full">
               <button
                 onClick={() => start(0, false)}
-                className="px-9 sm:px-11 py-3 sm:py-3.5 rounded-full bg-gradient-to-r from-[#ff5c8a] via-[#e460cb] to-[#a96bff] text-white font-bold text-sm sm:text-[15px] shadow-[0_8px_28px_rgba(255,92,138,0.45)] hover:brightness-110 hover:scale-[1.03] active:scale-[0.97] transition-[transform,filter] duration-150"
+                className="px-9 sm:px-11 py-3 sm:py-3.5 rounded-full font-bold text-sm sm:text-[15px] shadow-[0_8px_28px_rgba(255,92,138,0.45)] hover:brightness-110 hover:scale-[1.03] active:scale-[0.97] transition-[transform,filter] duration-150"
+                style={{ background: 'linear-gradient(90deg, #ff5c8a 0%, #e460cb 52%, #a96bff 100%)', color: '#ffffff' }}
               >
                 ▶ Play our story
               </button>
@@ -230,7 +233,8 @@ export default function StolenMinutes3D({ onClose }: { onClose?: () => void } = 
                   <button
                     key={c.id}
                     onClick={() => start(i, true)}
-                    className="px-3 sm:px-3.5 py-1.5 rounded-full bg-[#120b1f]/78 hover:bg-[#1e1333]/90 border border-white/15 text-[11px] font-semibold text-white/95 whitespace-nowrap backdrop-blur-sm active:scale-[0.97] transition-[transform,background-color] duration-150"
+                    className="px-3 sm:px-3.5 py-1.5 rounded-full border border-white/15 text-[11px] font-semibold whitespace-nowrap backdrop-blur-sm hover:brightness-125 active:scale-[0.97] transition-[transform,filter] duration-150"
+                    style={{ backgroundColor: 'rgba(18,11,31,0.78)', color: 'rgba(255,255,255,0.95)' }}
                   >
                     {c.emoji} {c.title}{save.stickers.includes(c.id) ? ' ★' : ''}
                   </button>

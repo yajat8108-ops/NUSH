@@ -556,6 +556,20 @@ main h2.font-caveat {
   color: #6E3F4F !important;
 }
 
+/* Preserve true 3D viewports & overlays from global theme rewrites */
+[data-theme='light'] main [data-preserve-dark='true'] {
+  background: #130d1e !important;
+  color: #ffffff !important;
+}
+[data-theme='light'] main [data-preserve-dark='true'] .text-white {
+  color: #ffffff !important;
+}
+[data-theme='light'] main [data-preserve-dark='true'] [class*='bg-black/'] {
+  background-color: rgba(12, 8, 22, 0.72) !important;
+  color: #ffffff !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+}
+
 /* ===== Glowing Letter & Accent Highlight System (Strictly Palette-Matched) ===== */
 @keyframes letterGlow {
   0%, 100% {

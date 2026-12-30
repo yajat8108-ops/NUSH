@@ -132,7 +132,7 @@ export default function SceneBuilderGame() {
       ) : (
         <>
           {/* Live Interactive 3D VIT Bhopal Viewport */}
-          <div className="w-full h-[270px] sm:h-[310px] rounded-2xl relative overflow-hidden border border-white/20 mb-4 bg-[#0e1022] shadow-inner">
+          <div data-preserve-dark="true" className="w-full h-[270px] sm:h-[310px] rounded-2xl relative overflow-hidden border border-white/20 mb-4 bg-[#0e1022] shadow-inner">
             <SceneBuilder3D
               location={selectedBg.id}
               outfit={selectedOutfit.fit}
