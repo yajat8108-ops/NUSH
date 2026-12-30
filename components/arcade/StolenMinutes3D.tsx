@@ -201,19 +201,41 @@ export default function StolenMinutes3D() {
 
       <AnimatePresence>
         {phase === 'title' && !error && (
-          <motion.div key="t" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 flex flex-col items-center justify-between p-4 pt-14 sm:pt-16 text-center pointer-events-none bg-gradient-to-b from-[#10091d]/70 via-transparent to-[#10091d]/85">
-            <div>
-              <h2 className="text-4xl sm:text-6xl font-black tracking-tight drop-shadow-[0_4px_24px_rgba(255,92,138,0.55)]">Stolen Minutes</h2>
-              <p className="text-[11px] sm:text-xs font-mono uppercase tracking-[0.3em] text-[#ffb3c6] mt-1">Our 2026 · five stolen moments</p>
+          <motion.div
+            key="t"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.3 }}
+            className="absolute inset-0 flex flex-col items-center justify-between px-4 pt-12 sm:pt-14 pb-3 sm:pb-4 text-center pointer-events-none bg-gradient-to-b from-[#130920]/45 via-transparent to-[#0d0718]/75"
+          >
+            <div className="mt-1 sm:mt-2">
+              <h2 className="text-4xl sm:text-6xl font-black tracking-tight text-white drop-shadow-[0_4px_22px_rgba(0,0,0,0.48)]">
+                Stolen Minutes
+              </h2>
+              <p className="text-[10px] sm:text-[11px] font-mono uppercase tracking-[0.34em] text-white/80 mt-1 drop-shadow-[0_2px_8px_rgba(0,0,0,0.65)]">
+                Our 2026 · five stolen moments
+              </p>
             </div>
-            <div className="pointer-events-auto flex flex-col items-center">
-              <button onClick={() => start(0, false)} className="px-9 py-3 rounded-full bg-gradient-to-r from-[#ff5c8a] to-[#b56cff] font-bold text-sm shadow-[0_8px_30px_rgba(255,92,138,0.5)] hover:scale-105 active:scale-95 transition">▶ Play our story</button>
-              <div className="mt-3 flex flex-wrap justify-center gap-1.5 max-w-2xl">
+
+            <div className="pointer-events-auto flex flex-col items-center w-full">
+              <button
+                onClick={() => start(0, false)}
+                className="px-9 sm:px-11 py-3 sm:py-3.5 rounded-full bg-gradient-to-r from-[#ff5c8a] via-[#e460cb] to-[#a96bff] text-white font-bold text-sm sm:text-[15px] shadow-[0_8px_28px_rgba(255,92,138,0.45)] hover:brightness-110 hover:scale-[1.03] active:scale-[0.97] transition-[transform,filter] duration-150"
+              >
+                ▶ Play our story
+              </button>
+              <div className="mt-3 flex flex-wrap sm:flex-nowrap justify-center gap-1.5 sm:gap-2 max-w-full">
                 {CHAPTERS.map((c, i) => (
-                  <button key={c.id} onClick={() => start(i, true)} className={btn}>{c.emoji} {c.title} {save.stickers.includes(c.id) ? '★' : ''}</button>
+                  <button
+                    key={c.id}
+                    onClick={() => start(i, true)}
+                    className="px-3 sm:px-3.5 py-1.5 rounded-full bg-[#120b1f]/78 hover:bg-[#1e1333]/90 border border-white/15 text-[11px] font-semibold text-white/95 whitespace-nowrap backdrop-blur-sm active:scale-[0.97] transition-[transform,background-color] duration-150"
+                  >
+                    {c.emoji} {c.title}{save.stickers.includes(c.id) ? ' ★' : ''}
+                  </button>
                 ))}
               </div>
-              <p className="text-[10px] font-mono text-white/55 mt-2">Best {save.bestScore} · Stickers {save.stickers.length}/5 · tap us to say hi</p>
             </div>
           </motion.div>
         )}
