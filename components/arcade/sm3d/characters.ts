@@ -8,6 +8,7 @@ import { damp, mesh, std, V } from './kit';
 import { blob, rimLight } from './fx';
 
 export type Pose = 'idle' | 'walk' | 'sit' | 'wave' | 'cheer' | 'lean' | 'read' | 'crouch';
+export type Expression = 'auto' | 'happy' | 'shy' | 'panicked';
 export type Who = 'yajat' | 'nush' | 'guard' | 'librarian';
 
 function taper(profile: [number, number][], seg = 24) {
@@ -56,8 +57,10 @@ export class Human {
   legs: { up: THREE.Group; low: THREE.Group }[] = [];
   private eyes: THREE.Group[] = [];
   private lids: THREE.Mesh[] = [];
+  private brows: THREE.Mesh[] = [];
   private mouth!: THREE.Mesh;
   private blush: THREE.MeshBasicMaterial;
+  expression: Expression = 'auto';
   private top: THREE.MeshStandardMaterial;
   private sleeve: THREE.MeshStandardMaterial;
   private pants: THREE.MeshStandardMaterial;
@@ -148,25 +151,26 @@ export class Human {
     for (const side of [-1, 1]) {
       const ear = mesh(new THREE.SphereGeometry(0.038, 14, 12), skin, side * 0.182, -0.005, -0.01, this.head);
       ear.scale.set(0.45, 1, 0.75);
-      const eye = new THREE.Group(); eye.position.set(side * 0.068, 0.012, 0.166);
-      mesh(new THREE.SphereGeometry(0.029, 18, 14), std(0xf4efec, 0.18), 0, 0, 0, eye, false).scale.set(1.15, 0.78, 0.7);
-      mesh(new THREE.CircleGeometry(0.0145, 20), std(0x3a2015, 0.1), 0, 0, 0.0218, eye, false);
-      mesh(new THREE.CircleGeometry(0.0068, 14), std(0x050303, 0.05), 0, 0, 0.0223, eye, false);
-      mesh(new THREE.CircleGeometry(0.0034, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }), 0.006, 0.006, 0.0228, eye, false);
+      const eye = new THREE.Group(); eye.position.set(side * 0.068, 0.014, 0.168);
+      mesh(new THREE.SphereGeometry(0.036, 18, 14), std(0xf7f2ef, 0.16), 0, 0, 0, eye, false).scale.set(1.12, 0.86, 0.7);
+      mesh(new THREE.CircleGeometry(0.0195, 20), std(0x3a2015, 0.08), 0, 0, 0.0265, eye, false);
+      mesh(new THREE.CircleGeometry(0.009, 14), std(0x050303, 0.05), 0, 0, 0.0272, eye, false);
+      mesh(new THREE.CircleGeometry(0.0046, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }), 0.007, 0.007, 0.0278, eye, false);
+      mesh(new THREE.CircleGeometry(0.0024, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), -0.006, -0.005, 0.0278, eye, false);
       this.head.add(eye); this.eyes.push(eye);
       // upper lid with lash line
-      const lid = mesh(new THREE.TorusGeometry(0.033, male ? 0.0038 : 0.0052, 6, 18, Math.PI * 0.8), std(0x1d100e, 0.6), side * 0.068, 0.012, 0.19, this.head, false);
+      const lid = mesh(new THREE.TorusGeometry(0.039, male ? 0.0045 : 0.0062, 6, 18, Math.PI * 0.8), std(0x1d100e, 0.6), side * 0.068, 0.015, 0.194, this.head, false);
       lid.rotation.z = Math.PI * 0.1; lid.scale.y = 0.72; this.lids.push(lid);
-      const brow = mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(-0.036, -0.004, -0.004), V(0, 0.008, 0.004), V(0.036, 0, -0.006)]), 10, male ? 0.0072 : 0.0048, 6), hair, side * 0.07, 0.062, 0.185, this.head, false);
-      brow.rotation.y = side * 0.3; brow.scale.x = side;
-      const cheek = mesh(new THREE.CircleGeometry(0.032, 20), this.blush, side * 0.098, -0.052, 0.163, this.head, false);
-      cheek.rotation.y = side * 0.55; cheek.scale.y = 0.65;
+      const brow = mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(-0.038, -0.004, -0.004), V(0, 0.008, 0.004), V(0.038, 0, -0.006)]), 10, male ? 0.0082 : 0.0056, 6), hair, side * 0.07, 0.072, 0.186, this.head, false);
+      brow.rotation.y = side * 0.3; brow.scale.x = side; this.brows.push(brow);
+      const cheek = mesh(new THREE.CircleGeometry(0.044, 20), this.blush, side * 0.102, -0.052, 0.165, this.head, false);
+      cheek.rotation.y = side * 0.55; cheek.scale.y = 0.62;
     }
     const nose = mesh(new THREE.ConeGeometry(0.024, 0.078, 12), skin, 0, -0.026, 0.19, this.head, false);
     nose.rotation.x = -0.32;
     mesh(new THREE.SphereGeometry(0.0195, 14, 10), skin, 0, -0.058, 0.194, this.head, false).scale.set(1.25, 0.85, 0.9);
-    this.mouth = mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(-0.046, 0.008, -0.012), V(-0.018, -0.006, 0.002), V(0, -0.004, 0.004), V(0.018, -0.006, 0.002), V(0.046, 0.008, -0.012)]), 20, 0.0082, 8),
-      std(who === 'nush' ? 0xb4505c : 0x93584e, 0.35), 0, -0.108, 0.177, this.head, false);
+    this.mouth = mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(-0.056, 0.012, -0.012), V(-0.022, -0.008, 0.002), V(0, -0.006, 0.004), V(0.022, -0.008, 0.002), V(0.056, 0.012, -0.012)]), 20, 0.0115, 8),
+      std(who === 'nush' ? 0xc44b5e : 0x9b544c, 0.32), 0, -0.108, 0.179, this.head, false);
 
     // hair cap, tilted back to clear the forehead
     const cap = mesh(new THREE.SphereGeometry(0.207, 36, 24, 0, Math.PI * 2, 0, Math.PI * 0.52), hair, 0, 0.022, -0.012, this.head);
@@ -427,6 +431,18 @@ export class Human {
     this.head.rotation.x = damp(this.head.rotation.x, pitch, 7.5, safeDt);
     this.head.rotation.z = damp(this.head.rotation.z, tilt + yaw * 0.06, 4.5, safeDt);
 
+    // Resolve clear facial expression: happy, shy, or panicked
+    const expr: Exclude<Expression, 'auto'> =
+      this.expression !== 'auto'
+        ? this.expression
+        : p === 'crouch'
+          ? 'panicked'
+          : p === 'cheer' || p === 'wave'
+            ? 'happy'
+            : p === 'lean' || this.love > 0.65
+              ? 'shy'
+              : 'happy';
+
     // Natural randomized blinking with smooth ease
     this.blinkTimer -= safeDt;
     if (this.blinkTimer <= 0) {
@@ -436,14 +452,25 @@ export class Human {
     const loveShut = this.love > 0.85 && p === 'lean';
     this.blinkAmt = damp(this.blinkAmt, 0, 14, safeDt);
     const shutTarget = loveShut || this.blinkAmt > 0.42;
-    this.eyes.forEach((e) => (e.scale.y = damp(e.scale.y, shutTarget ? 0.08 : 1, 34, safeDt)));
-    this.lids.forEach((lid) => (lid.position.y = damp(lid.position.y, shutTarget ? 0 : 0.014, 34, safeDt)));
+    const eyeScaleY = expr === 'panicked' ? 1.24 : expr === 'shy' ? 0.88 : 1.04;
+    this.eyes.forEach((e) => (e.scale.y = damp(e.scale.y, shutTarget ? 0.08 : eyeScaleY, 34, safeDt)));
+    this.lids.forEach((lid) => (lid.position.y = damp(lid.position.y, shutTarget ? 0 : expr === 'panicked' ? 0.026 : 0.014, 34, safeDt)));
 
-    // Smooth expression blending (smile & blush)
-    const mSX = 1 + this.love * 0.18;
-    const mSY = 1 + this.love * 0.7;
-    this.mouth.scale.x = damp(this.mouth.scale.x, mSX, 9, safeDt);
-    this.mouth.scale.y = damp(this.mouth.scale.y, mSY, 9, safeDt);
-    this.blush.opacity = damp(this.blush.opacity, 0.1 + this.love * 0.34, 8, safeDt);
+    // Eyebrows express happy / shy / panicked clearly from afar
+    this.brows.forEach((brw, i) => {
+      const side = i === 0 ? -1 : 1;
+      const targetY = expr === 'panicked' ? 0.092 : expr === 'shy' ? 0.078 : 0.074;
+      const targetRot = expr === 'panicked' ? side * 0.28 : expr === 'shy' ? side * 0.14 : -side * 0.06;
+      brw.position.y = damp(brw.position.y, targetY, 12, safeDt);
+      brw.rotation.z = damp(brw.rotation.z, targetRot, 12, safeDt);
+    });
+
+    // Smooth expression blending (mouth curve & stronger rosy blush)
+    const mSX = expr === 'panicked' ? 0.65 : expr === 'shy' ? 0.86 : 1.18 + this.love * 0.22;
+    const mSY = expr === 'panicked' ? -1.45 : expr === 'shy' ? 0.9 : 1.25 + this.love * 0.55;
+    const targetBlush = expr === 'shy' ? 0.58 : expr === 'panicked' ? 0.1 : 0.3 + this.love * 0.3;
+    this.mouth.scale.x = damp(this.mouth.scale.x, mSX, 10, safeDt);
+    this.mouth.scale.y = damp(this.mouth.scale.y, mSY, 10, safeDt);
+    this.blush.opacity = damp(this.blush.opacity, targetBlush, 9, safeDt);
   }
 }

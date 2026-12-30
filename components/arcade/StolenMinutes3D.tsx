@@ -53,7 +53,7 @@ function Stick({ game }: { game: React.MutableRefObject<Game | null> }) {
   );
 }
 
-export default function StolenMinutes3D() {
+export default function StolenMinutes3D({ onClose }: { onClose?: () => void } = {}) {
   const root = useRef<HTMLDivElement>(null);
   const mount = useRef<HTMLDivElement>(null);
   const game = useRef<Game | null>(null);
@@ -134,24 +134,24 @@ export default function StolenMinutes3D() {
 
       {error && <div className={`${panel} bg-[#130d1e]`}>This device could not start WebGL. Try a current Chrome, Edge or Safari with hardware acceleration on.</div>}
 
-      {/* top bar */}
-      <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2 sm:p-3 pointer-events-none z-20">
+      {/* clean single-row top bar (sound, quality & fullscreen live inside Pause on gameplay) */}
+      <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-2 p-2 sm:p-3 pointer-events-none z-20">
         {live ? (
-          <div className={`${chip} !rounded-2xl px-3 py-2 min-w-0 w-[46%] max-w-xs`}>
+          <div className={`${chip} !rounded-2xl px-3 py-1.5 min-w-0 flex-1 max-w-[210px] sm:max-w-xs`}>
             <p className="text-[11px] sm:text-xs font-bold truncate">{ch.emoji} {ch.num}/5 · {ch.title}</p>
             <p className="hidden sm:block text-[10px] text-white/60 truncate">{ch.objective}</p>
-            <div className="mt-1.5 h-1.5 rounded-full bg-white/15 overflow-hidden">
+            <div className="mt-1 h-1.5 rounded-full bg-white/15 overflow-hidden">
               <div className="h-full rounded-full transition-[width] duration-150" style={{ width: `${hud.progress}%`, background: ch.accent }} />
             </div>
           </div>
-        ) : <span />}
-        <div className="flex flex-wrap justify-end gap-1.5 pointer-events-auto">
-          {live && <motion.span key={`h${hud.hearts}`} initial={{ scale: 1.5 }} animate={{ scale: 1 }} className={`${chip} px-2.5 py-1.5 text-xs`}>{'❤️'.repeat(Math.max(0, hud.hearts))}{'🤍'.repeat(Math.max(0, 3 - hud.hearts))}</motion.span>}
-          {live && <motion.span key={`c${hud.combo}`} initial={{ scale: hud.combo ? 1.3 : 1 }} animate={{ scale: 1 }} className={`${chip} px-3 py-1.5 text-xs font-mono tabular-nums text-[#ffe17d]`}>{hud.score}{hud.combo > 1 ? ` · ${hud.combo}🔥` : ''}</motion.span>}
-          <button className={btn} onClick={cycleOutfit} title="Change outfit">{live ? OUTFIT_LABELS[outfit].split(' ')[0] : OUTFIT_LABELS[outfit]}</button>
-          <button className={btn} onClick={() => { const m = !muted; setMuted(m); game.current?.audio.setMuted(m); }} aria-label="Sound">{muted ? '🔇' : '🔊'}</button>
-          <button className={btn} onClick={() => { const q = low ? 'high' : 'low'; setLow(!low); game.current?.setQuality(q); }} title="Graphics quality">{low ? 'SD' : 'HD'}</button>
-          <button className={btn} onClick={toggleFull} aria-label="Fullscreen">{full ? '🗗' : '⛶'}</button>
+        ) : (
+          onClose ? <button className={`${btn} pointer-events-auto shrink-0`} onClick={onClose} aria-label="Exit game">← Exit</button> : <span />
+        )}
+        <div className="flex items-center flex-nowrap shrink-0 gap-1.5 pointer-events-auto">
+          {live && <motion.span key={`h${hud.hearts}`} initial={{ scale: 1.4 }} animate={{ scale: 1 }} className={`${chip} px-2 py-1 text-[11px] whitespace-nowrap`}>{'❤️'.repeat(Math.max(0, hud.hearts))}{'🤍'.repeat(Math.max(0, 3 - hud.hearts))}</motion.span>}
+          {live && <motion.span key={`c${hud.combo}`} initial={{ scale: hud.combo ? 1.25 : 1 }} animate={{ scale: 1 }} className={`${chip} px-2.5 py-1 text-[11px] font-mono tabular-nums text-[#ffe17d] whitespace-nowrap`}>{hud.score}{hud.combo > 1 ? ` · ${hud.combo}🔥` : ''}</motion.span>}
+          {!live && <button className={btn} onClick={cycleOutfit} title="Change outfit">{OUTFIT_LABELS[outfit]}</button>}
+          {!live && <button className={btn} onClick={toggleFull} aria-label="Fullscreen">{full ? '🗗' : '⛶'}</button>}
           {phase === 'playing' && <button className={btn} onClick={() => game.current?.pause(true)} aria-label="Pause">⏸</button>}
         </div>
       </div>
@@ -241,26 +241,42 @@ export default function StolenMinutes3D() {
         )}
 
         {phase === 'paused' && (
-          <motion.div key="p" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className={`${panel} bg-[#10091d]/80 backdrop-blur-sm z-10`}>
-            <h3 className="text-2xl font-bold mb-3">Paused</h3>
-            {ch.how.map((h) => <p key={h} className="text-xs text-white/70">{h}</p>)}
-            <div className="flex gap-2 mt-5">
-              <button className={btn} onClick={() => game.current?.pause(false)}>▶ Resume</button>
-              <button className={btn} onClick={() => game.current?.retry()}>↻ Restart room</button>
+          <motion.div key="p" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className={`${panel} bg-[#10091d]/82 backdrop-blur-sm z-10`}>
+            <h3 className="text-2xl font-bold mb-2">Paused</h3>
+            <div className="max-w-xs space-y-1 mb-4">
+              {ch.how.map((h) => <p key={h} className="text-xs text-white/75">{h}</p>)}
+            </div>
+            <div className="flex flex-wrap justify-center gap-2 mb-4">
+              <button className={btn} onClick={cycleOutfit}>{OUTFIT_LABELS[outfit]}</button>
+              <button className={btn} onClick={() => { const m = !muted; setMuted(m); game.current?.audio.setMuted(m); }}>{muted ? '🔇 Sound Off' : '🔊 Sound On'}</button>
+              <button className={btn} onClick={() => { const q = low ? 'high' : 'low'; setLow(!low); game.current?.setQuality(q); }}>{low ? 'Quality: SD' : 'Quality: HD'}</button>
+              <button className={btn} onClick={toggleFull}>{full ? '🗗 Exit Full' : '⛶ Fullscreen'}</button>
+            </div>
+            <div className="flex flex-wrap justify-center gap-2">
+              <button className="px-5 py-2 rounded-full bg-white text-[#1b1228] font-bold text-xs active:scale-95 transition" onClick={() => game.current?.pause(false)}>▶ Resume</button>
+              <button className={btn} onClick={() => game.current?.retry()}>↻ Restart</button>
               <button className={btn} onClick={() => game.current?.menu()}>Menu</button>
+              {onClose && <button className={btn} onClick={onClose}>← Exit</button>}
             </div>
           </motion.div>
         )}
 
         {phase === 'chapter_clear' && (
-          <motion.div key="c" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className={`${panel} !justify-end !pb-6 bg-gradient-to-t from-[#10091d]/95 via-[#10091d]/35 to-transparent z-10`}>
-            <motion.div initial={{ scale: 0, rotate: -30 }} animate={{ scale: 1, rotate: -6 }} transition={{ type: 'spring', delay: 0.2 }} className="text-5xl mb-2 rounded-2xl bg-white p-3 shadow-2xl">{ch.emoji}</motion.div>
-            <p className="text-xs font-mono uppercase tracking-widest text-[#ffe17d]">Sticker unlocked: {ch.sticker}</p>
-            <h3 className="text-2xl font-bold">{ch.title} cleared!</h3>
-            <p className="text-sm text-white/75 mb-4">{ch.stickerDesc} · {final} pts</p>
+          <motion.div key="c" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className={`${panel} !justify-center bg-[#10091d]/78 backdrop-blur-sm z-10`}>
+            <motion.div initial={{ scale: 0.9, rotate: -4 }} animate={{ scale: 1, rotate: -1.5 }} transition={{ type: 'spring', bounce: 0.4 }} className="rounded-2xl bg-[#fff8ec] text-[#2a1830] p-3.5 sm:p-4 max-w-xs w-full shadow-2xl border border-[#e7cfa8] mb-4">
+              {ch.photo ? (
+                <img src={ch.photo} alt={ch.title} className="w-full h-36 object-cover rounded-xl mb-2.5" />
+              ) : (
+                <div className="w-full h-24 rounded-xl bg-gradient-to-br from-[#ffe5ec] to-[#fff1cf] flex items-center justify-center text-5xl mb-2.5">{ch.emoji}</div>
+              )}
+              <p className="text-[10px] font-mono uppercase tracking-widest text-[#c0426a]">Sticker: {ch.sticker}</p>
+              <h3 className="text-lg font-black leading-tight mt-0.5">{ch.title}</h3>
+              <p className="text-xs text-[#593a48] mt-1.5 leading-relaxed italic">“{ch.storyBeat}”</p>
+              <p className="text-[10px] font-mono text-[#8a6573] mt-2">{ch.date} · {final} pts</p>
+            </motion.div>
             <div className="flex gap-2">
-              <button className="px-6 py-2.5 rounded-full bg-white text-[#1b1228] font-bold text-sm active:scale-95 transition" onClick={() => { setHud(EMPTY); game.current?.next(); }}>
-                {game.current?.single || idx >= 4 ? 'See keepsake card →' : `Next: ${CHAPTERS[idx + 1].title} →`}
+              <button className="px-6 py-2.5 rounded-full bg-gradient-to-r from-[#ff5c8a] to-[#b56cff] text-white font-bold text-sm active:scale-95 transition" onClick={() => { setHud(EMPTY); game.current?.next(); }}>
+                {game.current?.single || idx >= 4 ? 'Open final letter 💌' : `Next: ${CHAPTERS[idx + 1].title} →`}
               </button>
               <button className={btn} onClick={() => game.current?.menu()}>Menu</button>
             </div>
@@ -280,16 +296,29 @@ export default function StolenMinutes3D() {
         )}
 
         {phase === 'victory' && (
-          <motion.div key="v" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className={`${panel} bg-[#10091d]/65 z-10`}>
-            <motion.div initial={{ rotate: -8, y: 60 }} animate={{ rotate: -2, y: 0 }} className="rounded-2xl bg-[#fff7ea] text-[#2a1830] p-5 max-w-sm shadow-2xl">
-              <p className="text-[10px] font-mono uppercase tracking-widest text-[#c0426a]">Keepsake postcard</p>
-              <h3 className="text-4xl font-black my-1">{final} pts</h3>
-              <p className="text-xl my-2">{CHAPTERS.map((c) => (save.stickers.includes(c.id) ? c.emoji : '▫️')).join(' ')}</p>
-              <p className="text-xs italic">“From library stares and 2 AM Maggi to Indore wins and fairy lights — still picking you every single day.”</p>
+          <motion.div key="v" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className={`${panel} bg-[#10091d]/76 backdrop-blur-sm z-10`}>
+            <motion.div initial={{ rotate: -6, y: 40, opacity: 0 }} animate={{ rotate: -1, y: 0, opacity: 1 }} transition={{ type: 'spring', bounce: 0.35 }} className="relative rounded-2xl bg-[#fff8ec] text-[#2a1830] p-5 sm:p-6 max-w-sm w-full shadow-2xl border-2 border-[#e6cca2] text-left">
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-[#c0426a]">Final Letter · 2026</p>
+                <span className="text-lg">💌</span>
+              </div>
+              <p className="text-sm font-bold text-[#3b1d2e] mb-2">Dear Nush,</p>
+              <p className="text-xs leading-relaxed text-[#4f3040] space-y-2">
+                Thank you for turning ordinary campus nights into the best memories of my life — from 0% studying in Central Library and running from 8 PM guards, to our quiet moment past AB-2, 2:00 AM cheese Maggi in Indore, and dancing under the Samvitya fairy lights.
+              </p>
+              <p className="text-xs leading-relaxed text-[#4f3040] mt-2">
+                Every little world and game I build is just another way of saying: I still pick you, every single day.
+              </p>
+              <p className="text-xs font-bold text-[#c0426a] mt-3">— Always yours, Yajat ❤️</p>
+              <div className="mt-3 pt-2.5 border-t border-[#e7d3b4] flex items-center justify-between text-[11px] font-mono text-[#7c5868]">
+                <span>{CHAPTERS.map((c) => (save.stickers.includes(c.id) ? c.emoji : '▫️')).join('')}</span>
+                <span>{final} pts</span>
+              </div>
             </motion.div>
-            <div className="flex gap-2 mt-5">
+            <div className="flex flex-wrap justify-center gap-2 mt-5">
               <button className="px-6 py-2.5 rounded-full bg-gradient-to-r from-[#ff5c8a] to-[#b56cff] font-bold text-sm active:scale-95 transition" onClick={() => start(0, false)}>Play again ↻</button>
               <button className={btn} onClick={() => game.current?.menu()}>Menu</button>
+              {onClose && <button className={btn} onClick={onClose}>← Back</button>}
             </div>
           </motion.div>
         )}

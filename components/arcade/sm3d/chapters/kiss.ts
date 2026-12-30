@@ -123,9 +123,11 @@ export function makeKiss(g: Game): Chapter {
       y.speed = n.speed = 0.5;
       y.lookAt = leaning ? null : n.root.localToWorld(V(0, 1.55, 0));
       n.lookAt = leaning ? null : y.root.localToWorld(V(0, 1.62, 0));
-      y.love = n.love = done ? 1 : Math.min(0.8, hits / BEATS + lean * 0.4);
+      y.love = n.love = done ? 1 : Math.min(0.85, hits / BEATS + lean * 0.4);
+      y.expression = n.expression = 'shy';
       g.love = y.love * 0.8 + pulse * 0.4;
-      camPos.z = 5.4 - (hits / BEATS) * 1.3 - lean * 0.5; camPos.y = 2.0 - (hits / BEATS) * 0.2;
+      camPos.z = damp(camPos.z, 4.9 - (hits / BEATS) * 1.65 - lean * 0.65, 2.2, dt);
+      camPos.y = damp(camPos.y, 1.98 - (hits / BEATS) * 0.28, 2.2, dt);
 
       petalT -= dt;
       if (petalT <= 0) { petalT = 0.14; g.particles.emit('petal', V((Math.random() - 0.5) * 10, 4.2, (Math.random() - 0.6) * 4), 0xff9ec4); }

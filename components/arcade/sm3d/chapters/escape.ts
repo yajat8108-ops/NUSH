@@ -220,8 +220,9 @@ export function makeEscape(g: Game): Chapter {
 
       g.love = hidden ? 0.45 : 0;
       y.love = n.love = hidden ? 0.8 : 0.2;
+      y.expression = n.expression = alert > 0.15 ? 'panicked' : hidden ? 'shy' : 'auto';
       portal.material.opacity = 0.4 + Math.sin(g.time * 3) * 0.12;
-      camPos.set(px + 1.3, 6.1, 8.4); camLook.set(px + 1.3, 0.6, -0.5);
+      camPos.set(px + 0.9, 4.15, 5.8); camLook.set(px + 0.9, 0.95, 0);
       key.position.set(px - 4, 10, 7); key.target.position.set(px, 0, 0); key.target.updateMatrixWorld();
       if (px >= GOAL - 0.15) {
         const bonus = Math.max(0, Math.round((60 - clock) * 10));
