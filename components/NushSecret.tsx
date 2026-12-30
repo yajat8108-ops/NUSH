@@ -12,6 +12,7 @@ import { DoomsdaySecret, FoodFestSecret, EternitySecret } from '@/components/sec
 const PianoSecret = dynamic(() => import('@/components/secrets/PianoSecret'), { ssr: false });
 const UkuleleSecret = dynamic(() => import('@/components/secrets/UkuleleSecret'), { ssr: false });
 const DollhouseSecret = dynamic(() => import('@/components/secrets/DollhouseSecret'), { ssr: false });
+const MarzipanValeSecret = dynamic(() => import('@/components/secrets/MarzipanValeSecret'), { ssr: false });
 const ConstellationSecret = dynamic(() => import('@/components/secrets/ConstellationSecret'), { ssr: false });
 const Magic8BallSecret = dynamic(() => import('@/components/secrets/Magic8BallSecret'), { ssr: false });
 const MorseDecoderSecret = dynamic(() => import('@/components/secrets/MorseDecoderSecret'), { ssr: false });
@@ -354,6 +355,14 @@ export default function NushSecret() {
         origin: { x: 0.5, y: 0.5 },
         colors: ['#F4D5DC', '#D6B98C', '#C2185B', '#FFFFFF'],
       });
+    } else if (secretName === 'purble' || secretName === 'purblepalace' || secretName === 'purbleplace' || secretName === 'marzipan') {
+      SoundEngine.diamondGlow();
+      confetti({
+        particleCount: 110,
+        spread: 100,
+        origin: { x: 0.5, y: 0.5 },
+        colors: ['#C4385A', '#F2B34C', '#FFF6E6', '#BFE0F2'],
+      });
     } else if (secretName === 'stars' || secretName === 'sky') {
       SoundEngine.diamondGlow();
     } else if (secretName === '8ball' || secretName === 'fortune') {
@@ -430,6 +439,7 @@ export default function NushSecret() {
         else if (b.includes('piano')) triggerSecret('piano');
         else if (b.includes('ukulele') || b.includes('uke')) triggerSecret('ukulele');
         else if (b.includes('dollhouse') || b.includes('ourhouse') || b.includes('dreamhouse')) triggerSecret('dollhouse');
+        else if (b.includes('purble') || b.includes('marzipan')) triggerSecret('purble');
         else if (b.includes('stars') || b.includes('sky')) triggerSecret('stars');
         else if (b.includes('8ball') || b.includes('fortune')) triggerSecret('8ball');
         else if (b.includes('decode') || b.includes('morse')) triggerSecret('decode');
@@ -1708,6 +1718,11 @@ export default function NushSecret() {
           <DollhouseSecret onClose={dismissSecret} />
         )}
 
+        {/* 22d. PURBLE PALACE / MARZIPAN VALE (3D COZY VILLAGE SECRET) */}
+        {(activeSecret === 'purble' || activeSecret === 'purblepalace' || activeSecret === 'purbleplace' || activeSecret === 'marzipan') && (
+          <MarzipanValeSecret onClose={dismissSecret} />
+        )}
+
         {/* 23. CONSTELLATION OF US */}
         {(activeSecret === 'stars' || activeSecret === 'sky') && (
           <ConstellationSecret onClose={dismissSecret} />
@@ -1792,6 +1807,7 @@ export default function NushSecret() {
 
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
                 {[
+                  { label: 'purble', name: '🧁 Purble Palace (3D)', id: 'purble' },
                   { label: 'dollhouse', name: '🏡 Our Little Dollhouse', id: 'dollhouse' },
                   { label: 'doomsday', name: '🎬 Avengers: Doomsday', id: 'doomsday' },
                   { label: 'foodfest', name: '🪔 Food Fest Golden Hr', id: 'foodfest' },
