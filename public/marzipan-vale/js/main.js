@@ -60,6 +60,63 @@ if(gfxBtn){
   gfxBtn.onclick=()=>{window.__mvFast=!window.__mvFast;try{localStorage.setItem('vale-fast',window.__mvFast?'1':'0')}catch(e){}syncRendererTone();resize();renderer.shadowMap.needsUpdate=true;syncGfx();gfxBtn.blur()};
 }
 window.__vale={stats,enter,GAMES,view:()=>view};
+
+/* ---------- Phase 6: Trophies, Stats, Difficulty, Chatter & First-Time Tutorial ---------- */
+const TROPHY_DEFS = [
+  ['master_baker', '🧁 Master Baker', 'Serve 5 perfect cakes'],
+  ['memory_keeper', '🃏 Memory Keeper', 'Clear a Keepsake Tiles board'],
+  ['style_icon', '🎩 Style Icon', 'Solve an outfit in The Hat Drawer'],
+  ['haareya_virtuoso', '🎹 Haareya Virtuoso', 'Complete Our Song in the cottage'],
+  ['all_lights_lit', '🏡 All Lights Lit', 'Light up every corner of Memory Cottage'],
+];
+function openMetaModal(mode = 'meta') {
+  let m = $('metaModal');
+  if (!m) { m = el('div', 'cottage-modal'); m.id = 'metaModal'; $('wrap').appendChild(m); }
+  if (typeof setOverlayDuck === 'function') setOverlayDuck(true);
+  m.textContent = '';
+  const card = el('div', 'card cottage-card');
+  const hdr = el('div', 'cottage-hdr');
+  hdr.append(el('h2', null, mode === 'tutorial' ? 'Welcome to Marzipan Vale' : 'Village Guide & Trophies'));
+  hdr.append(btn('Close', () => { m.hidden = true; if (typeof setOverlayDuck === 'function') setOverlayDuck(false); }, 'on'));
+  card.append(hdr);
+  if (mode === 'tutorial') {
+    card.append(
+      el('p', 'cottage-text', 'Four cozy houses live in this little valley. Tap any house (or press 1–4) to step inside!'),
+      el('div', 'cottage-note-chip', '1. Keepsake Tiles — match wooden cards & use Peek.'),
+      el('div', 'cottage-note-chip', '2. Crumb & Whisk — bake cakes before the courier rolls out.'),
+      el('div', 'cottage-note-chip', '3. The Hat Drawer — guess outfits with your stylist helper.'),
+      el('div', 'cottage-note-chip', '4. Memory Cottage — Our Path, Memory Jar, Jigsaw, Haareya, Quiz & Letters.'),
+      row(btn('Let’s explore!', () => { save.settings.tutorialSeen = true; store(); m.hidden = true; if (typeof setOverlayDuck === 'function') setOverlayDuck(false); }, 'go'))
+    );
+  } else {
+    const diffRow = row(
+      el('span', 'lab', 'Difficulty'),
+      ...['cozy', 'classic', 'rush'].map(d => btn(d[0].toUpperCase() + d.slice(1), () => { save.settings.difficulty = d; store(); openMetaModal('meta'); }, save.settings.difficulty === d ? 'on' : ''))
+    );
+    const st = save.stats || {};
+    const statsGrid = el('div', 'cottage-grid');
+    [
+      `🧁 Cakes served: ${st.cakesServed || 0}`,
+      `🃏 Pairs won: ${st.pairsWon || 0}`,
+      `⏱ Best pairs: ${st.pairsBestTime ? st.pairsBestTime + 's' : '—'}`,
+      `🎩 Outfits solved: ${st.hatsSolved || 0}`,
+      `🏡 Memories lit: ${st.cottageMemories || 0}`,
+      `🎹 Song streak: ${st.songBestStreak || 0}`,
+    ].forEach(txt => statsGrid.append(el('div', 'cottage-note-chip', txt)));
+    const tList = el('div', 'cottage-notes');
+    TROPHY_DEFS.forEach(([id, title, desc]) => {
+      const has = save.trophies.includes(id);
+      tList.append(el('div', 'cottage-note-chip', `${has ? '🏆' : '🔒'} ${title} — ${desc}`));
+    });
+    card.append(diffRow, statsGrid, tList, row(btn('Replay Tutorial', () => openMetaModal('tutorial'))));
+  }
+  m.appendChild(card);
+  m.hidden = false;
+}
+if ($('statsBtn')) $('statsBtn').onclick = () => { if (typeof sPop === 'function') sPop(); openMetaModal('meta'); };
+if (!save.settings.tutorialSeen) {
+  setTimeout(() => { if (view === 'village' && !save.settings.tutorialSeen) openMetaModal('tutorial'); }, 900);
+}
 requestAnimationFrame(frame);
 addEventListener('pointerdown',()=>keys=false);
 addEventListener('keydown',e=>{keys=true;if(e.ctrlKey||e.metaKey||e.altKey)return;

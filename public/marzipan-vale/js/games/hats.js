@@ -57,13 +57,18 @@
   if(h===3){E(70,58,46,11,HATS[3][1]);E(70,48,23,18,HATS[3][1]);B(48,50,44,7,'#4f9a54')}
   if(h<0){g.fillStyle='#c4385a';g.font='800 34px sans-serif';g.textAlign='center';g.fillText('?',70,40);g.fillText('?',22,130);g.fillText('?',118,92)}}
  function showWish(){const open=peek||over;orderCard('shop',open?'Wear this':'Secret outfit',SLOTS.map(([name,list],i)=>open?[(over!=='lose'&&cur[i]===secret[i]&&open?'\u2713 ':'')+list[secret[i]][0]+(i===2?' cape':i===1?' glasses':''),'']:[name+': ?','']),140,160,drawOutfit)}
- function render(){showWish();const rows=SLOTS.map(([name,list],s)=>row(el('span','lab',name),...list.map(([n,c],i)=>{const b=btn(n,()=>wear(s,i),cur[s]===i?'on':'',c);b.disabled=!!over;b.setAttribute('aria-pressed',cur[s]===i);return b})));
+  let hintText='';
+  function giveHint(){if(over)return;const idx=[0,1,2].find(i=>cur[i]!==secret[i]);if(idx===undefined){hintText='You already have every piece right!';render();return}const[slotName,list]=SLOTS[idx];hintText=`Hint: try ${list[secret[idx]][0]} for ${slotName.toLowerCase()}!`;if(typeof sSqueak==='function')sSqueak('happy');render()}
+  function render(){showWish();const rows=SLOTS.map(([name,list],s)=>row(el('span','lab',name),...list.map(([n,c],i)=>{const b=btn(n,()=>{wear(s,i);if(s===2&&typeof sSwish==='function')sSwish()},cur[s]===i?'on':'',c);b.disabled=!!over;b.setAttribute('aria-pressed',cur[s]===i);return b})));
   const last=history[history.length-1];
-  const text=over==='win'?`That is the outfit, solved in ${history.length}`:over==='lose'?`Out of guesses. It was ${secret.map((v,i)=>SLOTS[i][1][v][0]).join(', ')}.`:last?`${last.n} of 3 right. ${MAX-history.length} guesses left.`:peek?'Dress your friend like the picture, then check':'Guess the secret outfit. You have 10 tries.';
-  const b=over?btn('New friend',fresh,'go'):btn('Check outfit',guess,'go');if(!over)b.disabled=cur.includes(-1);
+  const pips='●'.repeat(history.length)+'○'.repeat(Math.max(0,MAX-history.length));
+  const text=over==='win'?`That is the outfit, solved in ${history.length}!`:over==='lose'?`Out of guesses. It was ${secret.map((v,i)=>SLOTS[i][1][v][0]).join(', ')}.`:last?`${last.n} of 3 right · ${pips}`:peek?'Dress your friend like the picture, then check':`Guess the secret outfit · ${pips}`;
+  if(over==='win'){save.stats.hatsSolved=(save.stats.hatsSolved||0)+1;if(!save.stats.hatsFewestGuesses||history.length<save.stats.hatsFewestGuesses)save.stats.hatsFewestGuesses=history.length;awardTrophy('style_icon');store()}
+  const b=over?btn('New friend',()=>{hintText='';fresh()},'go'):btn('Check outfit',guess,'go');if(!over)b.disabled=cur.includes(-1);
   const log=el('div','msg',history.map((h,i)=>`${i+1}. ${h.c.map((v,s)=>SLOTS[s][1][v][0]).join(' + ')}: ${h.n}`).reverse().slice(0,4).join('   |   '));
-  const mode=btn(peek?'Play as a guessing puzzle':'Show me the picture',()=>{peek=!peek;fresh()});
-  ui(el('div','msg big',text),...rows,row(b,mode),history.length?log:null,save.best.outfit?el('div','msg',`Best puzzle: ${save.best.outfit} guesses`):null)}
+  const mode=btn(peek?'Play as a guessing puzzle':'Show me the picture',()=>{peek=!peek;hintText='';fresh()});
+  const hintBtn=btn('💡 Hint',giveHint);hintBtn.disabled=!!over;
+  ui(el('div','msg big',text),hintText?el('div','msg',hintText):null,...rows,row(b,hintBtn,mode),history.length?log:null,save.best.outfit?el('div','msg',`Best puzzle: ${save.best.outfit} guesses`):null)}
  GAMES.shop={start(){fresh()},
   update(dt){spin+=spinV*dt;spinV+=(-spin*9-spinV*2.2)*dt;const f=friend.userData;f.shake=(f.shake||0)*Math.exp(-3*dt);f.jump=f.jump||0;f.jv=f.jv||0;if(f.jump){f.jv=f.jump;f.jump=0}f.y=f.y||0;if(f.y>0||f.jv>0){f.jv-=11*dt;f.y=Math.max(0,f.y+f.jv*dt);if(!f.y)f.jv=0}
    const yaw=spin+Math.sin(clock*20)*f.shake*.18;friend.rotation.y=yaw;friend.position.y=.34+f.y;
@@ -71,6 +76,7 @@
    glassG.position.y*=Math.exp(-10*dt);if(cape.visible){cape.position.y=f.y;sim(dt,yaw)}},
   point(){return false},debug:()=>({wear,guess,state:()=>({secret,cur,history,over})})}}
 {const g=ROOMS.shop;
+ const stylist=creature('#d4b4f5');stylist.position.set(-3.4,0,.25);stylist.scale.setScalar(.54);stylist.rotation.y=.55;g.add(stylist);
  M(new T.TorusGeometry(1.25,.09,14,64),gold,[0,1.75,-2.15],g);M(new T.CircleGeometry(1.22,48),mat('#dfeaf2',.04,{metalness:1,envMapIntensity:1.2}),[0,1.75,-2.2],g,false);
  for(let i=0;i<15;i++){const x=-3.3+i*.47,f=M(new T.ConeGeometry(.17,.36,3),sss(['#e8607a','#ffd45e','#6fb7d8','#8ecb6e'][i%4],.7,.3),[x,3.45-Math.sin(i/14*Math.PI)*.3,-2.15],g);f.rotation.x=Math.PI}
  M(new T.CircleGeometry(2.5,64).rotateX(-Math.PI/2),mat('#c4586c',.95,{map:noiseTex('#ffffff',['#e8d0d4','#fff0f0'],900,3,3)}),[0,.002,.2],g,false);

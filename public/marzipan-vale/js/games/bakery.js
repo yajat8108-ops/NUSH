@@ -84,23 +84,38 @@
   if(t>1.5&&!b.upper.visible){b.upper.visible=b.jam.visible=true;stage.children.slice(0,2).forEach(o=>o.visible=false)}
   if(b.upper.visible){b.upper.position.y=.89+Math.max(0,1.95-t)*2.2;if(t>1.95&&!b.hit){b.hit=true;sqv=-2.6;nudge(1);sClack()}}
   if(t>2.6){coil.emissiveIntensity=1;ovenL.intensity=0;bake=null;return true}return false}
- function serve(){served++;const wrong=KEYS.filter(k=>made[k]!==order[k]);if(!wrong.length){score++;record('cake',score,true);finish('cake');sWin();msg='Just right. The customer is delighted.';burst(g,V(cx,1.6,0),40,'#ffd36b',1.6,.045,1.4)}else{sNo();msg=`Not quite: wrong ${wrong.map(k=>O[k][0].toLowerCase()).join(' and ')}.`}goalX=8;render()}
- GAMES.cake={start(){served=score=0;msg='';bake=null;coil.emissiveIntensity=1;ovenL.intensity=0;g.children.filter(o=>o.userData.blob).forEach(o=>g.remove(o));newCake()},
-  update(dt){if(!cake)return;/* belt with inertia */const ax=(goalX-cx)*14-vx*6.5;vx+=ax*dt;cx+=vx*dt;cake.position.x=cx;if(wide<1.1){const r=ROOM.cake,x=r.o.x+T.MathUtils.clamp(cx,-4.2,4.6);cam.gt.set(x,r.t[1],r.t[2]);cam.gp.set(x,7.2,14)}beltT.offset.x-=vx*dt*.18;
+ function serve(){served++;const wrong=KEYS.filter(k=>made[k]!==order[k]);if(!wrong.length){score++;save.stats.cakesServed=(save.stats.cakesServed||0)+1;record('cake',score,true);finish('cake');if(score>=5)awardTrophy('master_baker');sWin();if(typeof sSqueak==='function')sSqueak('happy');if(typeof sWagonSqueak==='function')sWagonSqueak();bakeryReact=1;msg=`Just right! (${score} served · ${Math.max(0,3-mistakes)}❤ left)`;burst(g,V(cx,1.6,0),32,'#ffd36b',1.6,.045,1.2)}else{mistakes++;save.stats.cakesBurned=(save.stats.cakesBurned||0)+1;sNo();if(typeof sSqueak==='function')sSqueak('confused');bakeryReact=-1;msg=mistakes>=3?`Shift over! Served ${score} cakes. Tap New Shift to bake again.`:`Mistake (${mistakes}/3): wrong ${wrong.map(k=>O[k][0].toLowerCase()).join(' and ')}.`}courierGo=true;courierX=4.6;goalX=8;store();render()}
+ let mistakes=0,bakeryReact=0,courierGo=false,courierX=7.6;
+ GAMES.cake={start(){served=score=mistakes=0;msg='';bake=null;bakeryReact=0;courierGo=false;courierX=7.6;coil.emissiveIntensity=1;ovenL.intensity=0;g.children.filter(o=>o.userData.blob).forEach(o=>g.remove(o));newCake()},
+  update(dt){if(!cake)return;
+   // Baker & courier wagon animations
+   if(typeof bakerEgg!=='undefined'){bakerEgg.position.y=bakeryReact>0?Math.abs(Math.sin(clock*12))*.22:0;bakerEgg.rotation.z=bakeryReact<0?Math.sin(clock*18)*.12:0;if(bakeryReact!==0&&Math.abs(goalX-cx)<.2)bakeryReact*=.96}
+   if(typeof courierG!=='undefined'){if(courierGo){courierX+=dt*3.8;if(courierX>8.5){courierGo=false;courierX=7.6}}courierG.position.x=courierX;courierG.visible=courierGo||courierX<7.5}
+   /* belt with inertia */const ax=(goalX-cx)*14-vx*6.5;vx+=ax*dt;cx+=vx*dt;cake.position.x=cx;if(wide<1.1){const r=ROOM.cake,x=r.o.x+T.MathUtils.clamp(cx,-4.2,4.6);cam.gt.set(x,r.t[1],r.t[2]);cam.gp.set(x,7.2,14)}beltT.offset.x-=vx*dt*.18;
    stage.rotation.z=T.MathUtils.clamp(ax*.0016,-.05,.05);
    sqv+=(-sq*210-sqv*9)*dt;sq+=sqv*dt;const s=T.MathUtils.clamp(sq,-.16,.14);stage.scale.set(1-s*.6,1+s,1-s*.6);stage.position.y=-.52*s;
    const moving=Math.abs(goalX-cx)>.08||Math.abs(vx)>.3;
-   if(anim&&!moving){if(!anim.started){anim.started=true;begin(anim)}
+   if(anim&&!moving){if(!anim.started){anim.started=true;begin(anim);if(anim.k==='batter'&&typeof sBatterPlop==='function')sBatterPlop();if(anim.k==='frost'&&typeof sFrostSquish==='function')sFrostSquish();if(anim.k==='top'&&typeof sSprinkle==='function')sSprinkle()}
      let done=false;
      if(anim.k==='batter'&&anim.baking)done=runBake(dt);
      else if(anim.k==='frost'){anim.t+=dt;const u=Math.min(1,anim.t/2.6);frostG.geometry.setDrawRange(0,(u*anim.n/6|0)*6);anim.base.scale.setScalar(Math.min(1,u*2.5)*.93+.001);
        const p=anim.curve.getPointAt(u);nozzle.position.set(cx+p.x,p.y+.03,p.z);done=u>=1;if(done)nozzle.visible=false}
      else done=run(anim,dt);
-     if(done&&anim.k==='batter'&&!anim.baking){anim.baking=true;done=false;startBake()}
+     if(done&&anim.k==='batter'&&!anim.baking){anim.baking=true;done=false;startBake();if(typeof sOvenDing==='function')sOvenDing()}
      if(done){anim=null;step++;goalX=step<4?STOP[step]:4.2;if(step===3)goalX=STOP[3];if(step===2)goalX=STOP[2];render()}}},
-  point(){return false},debug:()=>({choose,serve,state:()=>({step,busy:!!anim,order,made,served,score})})}}
+  point(){return false},debug:()=>({choose,serve,state:()=>({step,busy:!!anim,order,made,served,score,mistakes})})}}
 
 {const g=ROOMS.cake,copper=mat('#d98a5c',.25,{metalness:1});
+ // Baker egg character with chef toque beside the oven
+ window.bakerEgg=creature('#ffe6cc');bakerEgg.position.set(-4.35,0,-.75);bakerEgg.scale.setScalar(.55);
+ M(cyl(.36,.32,.26,14),mat('#ffffff',.8),[0,1.92,0],bakerEgg.userData.body,false);
+ M(ball(.38,14),mat('#ffffff',.85),[0,2.14,0],bakerEgg.userData.body,false).scale.y=.72;
+ g.add(bakerEgg);
+ // Courier egg character with wheeled wagon
+ window.courierG=new T.Group();courierG.position.set(7.6,0,1.1);g.add(courierG);
+ const cEgg=creature('#a9d4f5');cEgg.scale.setScalar(.48);courierG.add(cEgg);
+ M(box(.95,.36,.7,.04),mat('#a86f45',.7),[-.85,.32,0],courierG);
+ [-.48,-1.22].forEach(wx=>[-.38,.38].forEach(wz=>M(cyl(.15,.15,.08,10).rotateX(Math.PI/2),mat('#4a3225',.8),[wx,.15,wz],courierG)));
  [-3.1,-1,1,3.1].forEach(x=>{M(cyl(.008,.008,1.2,6),mat('#4c3a34'),[x,3.75,-.9],g,false);M(new T.ConeGeometry(.34,.3,28,1,true),mat('#d98a5c',.25,{metalness:1,side:T.DoubleSide}),[x,3.05,-.9],g);M(ball(.11,14),mat('#fff0c8',.3,{emissive:col('#ffc46a'),emissiveIntensity:4}),[x,2.95,-.9],g,false)});
  /* work counter in front of the belt */
  M(cyl(.62,.4,.45,32),porcelain,[-3.2,.23,2.3],g);M(ball(.5,24),sss('#f6dc9a',.3,.3),[-3.2,.38,2.3],g).scale.y=.25;const w=M(cyl(.035,.035,1.1,10),mat('#b98255',.5),[-2.75,.75,2.2],g);w.rotation.z=-.75;
