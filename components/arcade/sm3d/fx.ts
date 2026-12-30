@@ -10,7 +10,7 @@ export function rimLight(root: THREE.Object3D) {
     if (!m?.isMeshStandardMaterial) return;
     m.onBeforeCompile = (s) => {
       s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>',
-        'outgoingLight += vec3(0.42,0.46,0.95) * pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0) * 0.3;\n#include <opaque_fragment>');
+        'float fres = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.8);\noutgoingLight += mix(vec3(0.45,0.48,0.98), vec3(1.0,0.72,0.82), 0.35) * fres * 0.38;\n#include <opaque_fragment>');
     };
     m.customProgramCacheKey = () => 'rim';
   });

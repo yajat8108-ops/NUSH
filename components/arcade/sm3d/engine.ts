@@ -37,20 +37,26 @@ export interface Chapter {
 }
 
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, time: { value: 0 }, hurt: { value: 0 }, love: { value: 0 } },
+  uniforms: { tDiffuse: { value: null }, time: { value: 0 }, hurt: { value: 0 }, love: { value: 0 }, blurAmt: { value: 1 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float time, hurt, love; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float time, hurt, love, blurAmt; varying vec2 vUv;
     void main(){
       vec2 d = vUv - 0.5; float r = dot(d,d);
-      vec2 o = d * (0.0015 + hurt * 0.02) * r * 4.0;
+      vec2 o = d * (0.0012 + hurt * 0.018) * r * 3.6;
       vec3 c = vec3(texture2D(tDiffuse, vUv + o).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - o).b);
-      float b = smoothstep(0.28, 0.5, abs(vUv.y - 0.48)) * 0.0028;
-      if (b > 0.0) c = (c + texture2D(tDiffuse, vUv + vec2(b, b)).rgb + texture2D(tDiffuse, vUv - vec2(b, b)).rgb + texture2D(tDiffuse, vUv + vec2(-b, b)).rgb + texture2D(tDiffuse, vUv + vec2(b, -b)).rgb) / 5.0;
-      c = mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, 1.12);
-      c *= 1.0 - smoothstep(0.16, 0.62, r) * 0.55;
+      if (blurAmt > 0.01) {
+        float b = smoothstep(0.3, 0.5, abs(vUv.y - 0.48)) * 0.0022 * blurAmt;
+        if (b > 0.0001) c = (c + texture2D(tDiffuse, vUv + vec2(b, b)).rgb + texture2D(tDiffuse, vUv - vec2(b, b)).rgb + texture2D(tDiffuse, vUv + vec2(-b, b)).rgb + texture2D(tDiffuse, vUv + vec2(b, -b)).rgb) * 0.2;
+      }
+      // Subtle filmic warmth & saturation lift
+      float luma = dot(c, vec3(0.299, 0.587, 0.114));
+      c = mix(vec3(luma), c, 1.15);
+      c = c * (0.985 + 0.03 * smoothstep(0.15, 0.85, luma));
+      c += vec3(0.015, 0.006, -0.008) * smoothstep(0.45, 0.95, luma);
+      c *= 1.0 - smoothstep(0.18, 0.65, r) * 0.48;
       c += vec3(0.22, 0.0, 0.02) * hurt * smoothstep(0.05, 0.45, r);
-      c += vec3(0.09, 0.02, 0.06) * love * smoothstep(0.08, 0.5, r);
-      c += (fract(sin(dot(vUv * (time + 1.0), vec2(12.9898,78.233))) * 43758.5453) - 0.5) * 0.012;
+      c += vec3(0.10, 0.025, 0.065) * love * smoothstep(0.08, 0.5, r);
+      c += (fract(sin(dot(vUv * (time + 1.0), vec2(12.9898,78.233))) * 43758.5453) - 0.5) * 0.008;
       gl_FragColor = vec4(c, 1.0);
     }`,
 };
@@ -97,6 +103,11 @@ export class Game {
   private scale = 1;
   private punch = 0;
   private baseFov = 40;
+  private lastPunch = 0;
+  private _want = V();
+  private _lookTgt = V();
+  private _mid = V();
+  private _titleLook = V();
   rings = new Rings();
   private ro: ResizeObserver;
   private off: (() => void)[] = [];
@@ -119,10 +130,10 @@ export class Game {
     this.env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
     pm.dispose();
 
-    const rt = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: 4 });
+    const rt = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: 2 });
     this.composer = new EffectComposer(r, rt);
     this.renderPass = new RenderPass(new THREE.Scene(), this.camera);
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(2, 2), 0.55, 0.55, 0.92);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(2, 2), 0.48, 0.62, 0.88);
     this.grade = new ShaderPass(GradeShader);
     this.composer.addPass(this.renderPass);
     this.composer.addPass(this.bloom);
@@ -139,11 +150,13 @@ export class Game {
 
   private resize() {
     const w = this.el.clientWidth || 800, h = this.el.clientHeight || 450;
-    const pr = this.quality === 'high' ? Math.min(window.devicePixelRatio || 1, 1.75) * this.scale : 1;
+    const pr = this.quality === 'high' ? Math.min(window.devicePixelRatio || 1, 1.6) * this.scale : 1;
     this.renderer.setPixelRatio(pr);
     this.renderer.setSize(w, h, false);
     this.composer.setPixelRatio(pr);
     this.composer.setSize(w, h);
+    // Half-resolution bloom is ~75% cheaper and produces a softer, creamier glow
+    this.bloom.setSize(Math.max(2, Math.floor(w * 0.5)), Math.max(2, Math.floor(h * 0.5)));
     this.camera.aspect = w / h;
     // keep the same horizontal framing on tall phone screens
     this.camera.fov = clamp((2 * Math.atan(Math.tan((40 * Math.PI) / 360) * Math.max(1, 1.6 / (w / h))) * 180) / Math.PI, 40, 74);
@@ -154,6 +167,7 @@ export class Game {
   setQuality(q: 'high' | 'low') {
     this.quality = q;
     this.bloom.enabled = q === 'high';
+    this.grade.uniforms.blurAmt.value = q === 'high' ? 1 : 0;
     this.renderer.shadowMap.enabled = q === 'high';
     this.chapter.scene.traverse((o) => {
       const m = (o as THREE.Mesh).material as THREE.Material | undefined;
@@ -403,17 +417,20 @@ export class Game {
     clock.value = this.time;
     this.pollPad();
     this.punch = damp(this.punch, 0, 7, dt);
-    this.camera.fov = this.baseFov - this.punch;
-    this.camera.updateProjectionMatrix();
+    if (Math.abs(this.punch - this.lastPunch) > 0.001) {
+      this.lastPunch = this.punch;
+      this.camera.fov = this.baseFov - this.punch;
+      this.camera.updateProjectionMatrix();
+    }
     if (this.phase === 'title') {
-      const t = V(this.mouse.x * 2.5, 1.6 + this.mouse.y, 3);
-      this.yajat.lookAt = this.nush.lookAt = t;
+      this._titleLook.set(this.mouse.x * 2.5, 1.6 + this.mouse.y, 3);
+      this.yajat.lookAt = this.nush.lookAt = this._titleLook;
     }
 
     const c = this.chapter;
-    const want = c.camPos.clone(), look = c.camLook.clone();
+    const want = this._want.copy(c.camPos), look = this._lookTgt.copy(c.camLook);
     if (this.clearTimer || this.phase === 'chapter_clear' || this.phase === 'victory') {
-      const mid = this.yajat.root.position.clone().add(this.nush.root.position).multiplyScalar(0.5);
+      const mid = this._mid.copy(this.yajat.root.position).add(this.nush.root.position).multiplyScalar(0.5);
       want.set(mid.x + Math.sin(this.time * 0.5) * 1.2, 2.1, mid.z + 4.4);
       look.set(mid.x, 1.25, mid.z);
     }
@@ -427,10 +444,14 @@ export class Game {
       this.shake = damp(this.shake, 0, 7, dt);
     }
     this.hurt = damp(this.hurt, 0, 3.5, dt);
-    this.grade.uniforms.time.value = this.time % 10;
-    this.grade.uniforms.hurt.value = this.hurt;
-    this.grade.uniforms.love.value = this.love;
-    this.composer.render();
+    if (this.quality === 'high') {
+      this.grade.uniforms.time.value = this.time % 10;
+      this.grade.uniforms.hurt.value = this.hurt;
+      this.grade.uniforms.love.value = this.love;
+      this.composer.render();
+    } else {
+      this.renderer.render(this.chapter.scene, this.camera);
+    }
     if (this.phase === 'playing') this.pushHud();
   };
 
