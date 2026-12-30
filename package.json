@@ -10,7 +10,8 @@
     "lint": "next lint",
     "build:wasm": "bash build-wasm.sh",
     "build:all": "bash build-wasm.sh && next build",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test tests/*.test.ts"
   },
   "dependencies": {
     "canvas-confetti": "^1.9.4",

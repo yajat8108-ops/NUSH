@@ -31,7 +31,25 @@ import {
   Target,
 } from 'lucide-react';
 import { ArcherAudio } from '@/lib/archerAudio';
-import { ArcherNetSession, DuelPacket, NetRole, NetStatus } from '@/lib/archerNet';
+import { ArcherNetSession, type DuelPacket, type NetRole, type NetStatus } from '@/features/stickman/network';
+import { createRig, stepRig, impulseRig } from '@/features/stickman/physics';
+import { getBossMeta, getEnemyHpBase, getEnemyColors } from '@/features/stickman/enemies';
+import { drawBullseyeTarget, drawPlayerBuffAuras, drawEmoteBubbles } from '@/features/stickman/render';
+import type {
+  Platform,
+  StuckArrow,
+  RagdollPart,
+  RagdollRig,
+  Enemy,
+  Pickup,
+  Arrow,
+  HomingOrb,
+  Particle,
+  FloatingText,
+  ChainBolt,
+  HookTether,
+  Shockwave,
+} from '@/features/stickman/types';
 import {
   ACHIEVEMENTS,
   ARROW_TRAILS,
@@ -61,206 +79,6 @@ import {
   loadSave,
   persistSave,
 } from '@/lib/archerConfig';
-
-interface Platform {
-  x: number;
-  y: number;
-  w: number;
-  isPlayerTower?: boolean;
-  ownerId?: number;
-  baseX?: number;
-  baseY?: number;
-  moveAmp?: number;
-  moveSpeed?: number;
-  movePhase?: number;
-}
-
-interface StuckArrow {
-  ox: number;
-  oy: number;
-  angle: number;
-  color: string;
-}
-
-interface RagdollPart {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  angle: number;
-  va: number;
-  len: number;
-  color: string;
-  isHead?: boolean;
-  isShield?: boolean;
-}
-
-interface RagdollRig {
-  torsoA: number; torsoV: number;
-  headA: number; headV: number;
-  frontLegA: number; frontLegV: number;
-  backLegA: number; backLegV: number;
-}
-
-function createRig(): RagdollRig {
-  return { torsoA: 0, torsoV: 0, headA: 0, headV: 0, frontLegA: 0, frontLegV: 0, backLegA: 0, backLegV: 0 };
-}
-
-function stepRig(rig: RagdollRig, dt: number, vx: number, grounded: boolean) {
-  const solve = (a: number, v: number, target: number, k: number, damp: number) => {
-    const acc = (target - a) * k - v * damp;
-    const nv = v + acc * dt;
-    const na = Math.max(-0.75, Math.min(0.75, a + nv * dt));
-    return [na, nv] as const;
-  };
-  const torsoTarget = Math.max(-0.36, Math.min(0.36, vx * 0.0014));
-  const airFlail = grounded ? 0 : Math.sin(performance.now() * 0.018) * 0.34;
-  [rig.torsoA, rig.torsoV] = solve(rig.torsoA, rig.torsoV, torsoTarget, 95, 11);
-  [rig.headA, rig.headV] = solve(rig.headA, rig.headV, -rig.torsoA * 0.45, 115, 10);
-  [rig.frontLegA, rig.frontLegV] = solve(rig.frontLegA, rig.frontLegV, airFlail, 75, 9);
-  [rig.backLegA, rig.backLegV] = solve(rig.backLegA, rig.backLegV, -airFlail, 75, 9);
-}
-
-function impulseRig(rig: RagdollRig, zone: 'head' | 'body' | 'legs', dir: number, power = 1) {
-  if (zone === 'head') {
-    rig.headV += dir * 9.5 * power;
-    rig.torsoV += dir * 4.2 * power;
-  } else if (zone === 'legs') {
-    rig.frontLegV += dir * 8.0 * power;
-    rig.backLegV -= dir * 5.2 * power;
-    rig.torsoV -= dir * 1.8 * power;
-  } else {
-    rig.torsoV += dir * 6.5 * power;
-    rig.headV += dir * 3.8 * power;
-    rig.frontLegV += dir * 4.4 * power;
-    rig.backLegV -= dir * 3.6 * power;
-  }
-}
-
-interface Enemy {
-  id: number;
-  kind: EnemyKind;
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  baseY: number;
-  platX: number;
-  platW: number;
-  falling: boolean;
-  fallRot: number;
-  hp: number;
-  maxHp: number;
-  armorHp?: number;
-  maxArmorHp?: number;
-  shieldHp?: number;
-  maxShieldHp?: number;
-  atkCooldown: number;
-  atkInterval: number;
-  patternFlip: number;
-  drawAngle: number;
-  burnTicks: number;
-  burnTimer: number;
-  slowTimer: number;
-  hitFlash: number;
-  bobPhase: number;
-  hatColor: string;
-  capeColor: string;
-  stuckArrows: StuckArrow[];
-  rig?: RagdollRig;
-  bossType?: BossArchetype;
-  bossName?: string;
-  laserTimer?: number;
-  teleportTimer?: number;
-  healTimer?: number;
-}
-
-interface Pickup {
-  id: number;
-  kind: PickupKind;
-  x: number;
-  y: number;
-  baseY: number;
-  vx: number;
-  phase: number;
-  life: number;
-  maxLife: number;
-  holdDuration: number;
-}
-
-interface Arrow {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  owner: 'player' | 'enemy';
-  spell: SpellId;
-  dmg: number;
-  life: number;
-  trail: { x: number; y: number }[];
-  carriedPickup?: 'apple' | 'maggi';
-  didSplit?: boolean;
-  isBombArrow?: boolean;
-  abilityUsed?: boolean;
-}
-
-interface HomingOrb {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  dmg: number;
-  life: number;
-  color: string;
-}
-
-interface Particle {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  color: string;
-  life: number;
-  maxLife: number;
-  size: number;
-  gravityScale?: number;
-}
-
-interface FloatingText {
-  x: number;
-  y: number;
-  text: string;
-  color: string;
-  life: number;
-  maxLife: number;
-  big?: boolean;
-}
-
-interface ChainBolt {
-  x1: number;
-  y1: number;
-  x2: number;
-  y2: number;
-  life: number;
-  color?: string;
-}
-
-interface HookTether {
-  from: 'player' | 'remote';
-  targetKind: 'enemy' | 'player' | 'remote';
-  targetId?: number;
-  life: number;
-  maxLife: number;
-}
-
-interface Shockwave {
-  x: number;
-  y: number;
-  r: number;
-  maxR: number;
-  color: string;
-  life: number;
-}
 
 export default function StickmanArcherGame() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -4530,65 +4348,14 @@ export default function StickmanArcherGame() {
         );
       }
 
-      // Player buff auras (shield bubble & berserk golden glow)
-      if (sim.playerShield) {
-        ctx.save();
-        ctx.strokeStyle = 'rgba(56,189,248,0.85)';
-        ctx.fillStyle = 'rgba(56,189,248,0.12)';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(sim.playerX, sim.playerY - 38, 42 + Math.sin(sim.time * 6) * 2, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.restore();
-      }
-      if (sim.berserkTimer > 0) {
-        ctx.save();
-        ctx.strokeStyle = 'rgba(250,204,21,0.75)';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(sim.playerX, sim.playerY - 38, 36 + Math.sin(sim.time * 10) * 3, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // Floating PvP emotes
-      sim.emotes.forEach((em) => {
-        const px = em.who === 'player' ? sim.playerX : sim.remotePlayer.x;
-        const py = (em.who === 'player' ? sim.playerY : sim.remotePlayer.y) - 108 - (em.maxLife - em.life) * 26;
-        ctx.save();
-        ctx.globalAlpha = Math.max(0, Math.min(1, em.life / 0.5));
-        ctx.fillStyle = 'rgba(15,23,42,0.88)';
-        ctx.beginPath();
-        ctx.roundRect(px - 34, py - 18, 68, 30, 12);
-        ctx.fill();
-        ctx.strokeStyle = '#FB7185';
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-        ctx.font = 'bold 14px sans-serif';
-        ctx.fillStyle = '#FFFFFF';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(em.text, px, py - 3);
-        ctx.restore();
-      });
+      // Player buff auras & floating PvP emotes (from features/stickman/render.ts)
+      drawPlayerBuffAuras(ctx, sim.playerX, sim.playerY, sim.time, sim.playerShield, sim.berserkTimer > 0);
+      drawEmoteBubbles(ctx, sim.emotes, sim.playerX, sim.playerY, sim.remotePlayer.x, sim.remotePlayer.y);
 
       // Enemies
       sim.enemies.forEach((e) => {
         if (e.kind === 'target') {
-          ctx.save();
-          ctx.translate(e.x, e.y);
-          [26, 18, 10].forEach((r, idx) => {
-            ctx.fillStyle = idx % 2 === 0 ? '#EF4444' : '#FFF1F2';
-            ctx.beginPath();
-            ctx.arc(0, 0, r, 0, Math.PI * 2);
-            ctx.fill();
-          });
-          ctx.fillStyle = '#FACC15';
-          ctx.beginPath();
-          ctx.arc(0, 0, 4, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
+          drawBullseyeTarget(ctx, e.x, e.y);
           return;
         }
         // Sniper red laser sight telegraph

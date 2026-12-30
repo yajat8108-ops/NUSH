@@ -1,21 +1,23 @@
 'use client';
 
 import { useEffect, useState, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import { motion, AnimatePresence } from 'framer-motion';
 import { SoundEngine } from '@/lib/audio';
 import { useUniverseStore } from '@/lib/universeStore';
 import { useProgressStore } from '@/lib/progressStore';
 import confetti from 'canvas-confetti';
-import PianoSecret from '@/components/secrets/PianoSecret';
-import UkuleleSecret from '@/components/secrets/UkuleleSecret';
-import DollhouseSecret from '@/components/secrets/DollhouseSecret';
-import ConstellationSecret from '@/components/secrets/ConstellationSecret';
-import Magic8BallSecret from '@/components/secrets/Magic8BallSecret';
-import MorseDecoderSecret from '@/components/secrets/MorseDecoderSecret';
-import KonamiSecret from '@/components/secrets/KonamiSecret';
-import PhotoBoothSecret from '@/components/secrets/PhotoBoothSecret';
-import JigsawSecret from '@/components/secrets/JigsawSecret';
 import { DoomsdaySecret, FoodFestSecret, EternitySecret } from '@/components/secrets/RecapSecrets';
+
+const PianoSecret = dynamic(() => import('@/components/secrets/PianoSecret'), { ssr: false });
+const UkuleleSecret = dynamic(() => import('@/components/secrets/UkuleleSecret'), { ssr: false });
+const DollhouseSecret = dynamic(() => import('@/components/secrets/DollhouseSecret'), { ssr: false });
+const ConstellationSecret = dynamic(() => import('@/components/secrets/ConstellationSecret'), { ssr: false });
+const Magic8BallSecret = dynamic(() => import('@/components/secrets/Magic8BallSecret'), { ssr: false });
+const MorseDecoderSecret = dynamic(() => import('@/components/secrets/MorseDecoderSecret'), { ssr: false });
+const KonamiSecret = dynamic(() => import('@/components/secrets/KonamiSecret'), { ssr: false });
+const PhotoBoothSecret = dynamic(() => import('@/components/secrets/PhotoBoothSecret'), { ssr: false });
+const JigsawSecret = dynamic(() => import('@/components/secrets/JigsawSecret'), { ssr: false });
 
 type Stage = 'idle' | 'heart' | 'text' | 'explode' | 'message';
 

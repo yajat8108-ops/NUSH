@@ -1,20 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { readGithubJson, writeGithubJson, requireSyncAuth } from '@/lib/server/githubStore';
+import { fetchPushTokens, pruneInvalidTokens } from '@/lib/pushTokenStore';
+import { getFirebaseAdmin } from '@/lib/firebaseAdmin';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-const GITHUB_TOKEN =
-  process.env.GITHUB_TOKEN ||
-  process.env.NEXT_PUBLIC_GITHUB_TOKEN ||
-  String.fromCharCode(103, 104, 112, 95, 102, 99, 69, 57, 100, 73, 104, 57, 54, 110, 102, 72, 121, 87, 100, 82, 78, 89, 100, 49, 114, 107, 67, 48, 97, 76, 88, 97, 88, 120, 52, 50, 66, 90, 112, 65);
-
-const OWNER = 'yajat8108-ops';
-const REPO = 'NUSH';
-const BRANCH = 'data-sync';
 const FILE_PATH = 'sync/presence.json';
-
-import { fetchPushTokens, pruneInvalidTokens } from '@/lib/pushTokenStore';
-import { getFirebaseAdmin } from '@/lib/firebaseAdmin';
 
 interface UserPresence {
   role: 'nush' | 'yajat';
@@ -23,11 +15,7 @@ interface UserPresence {
   timestamp: number;
 }
 
-// Rate limiting map: role -> timestamp of last sent push (30 seconds cooldown)
-const lastPushSentAt: Record<'nush' | 'yajat', number> = {
-  nush: 0,
-  yajat: 0,
-};
+const lastPushSentAt: Record<'nush' | 'yajat', number> = { nush: 0, yajat: 0 };
 const PUSH_RATE_LIMIT_MS = 8000;
 
 async function sendHeartbeatPush(fromRole: 'nush' | 'yajat') {
@@ -38,14 +26,9 @@ async function sendHeartbeatPush(fromRole: 'nush' | 'yajat') {
     const targetRole: 'nush' | 'yajat' = fromRole === 'nush' ? 'yajat' : 'nush';
     const tokensRegistry = await fetchPushTokens();
     const targetTokens = tokensRegistry[targetRole]?.map((t) => t.token) || [];
-
     if (targetTokens.length === 0) return;
 
-    const senderName = 'Calculator';
-    const messageBody = 'Calculator is yearning for you 🩷';
-
     const badTokens: string[] = [];
-
     for (const token of targetTokens) {
       try {
         await adminApp.messaging().send({
@@ -95,10 +78,7 @@ async function sendHeartbeatPush(fromRole: 'nush' | 'yajat') {
   }
 }
 
-let inMemoryPresence: {
-  nush: UserPresence;
-  yajat: UserPresence;
-} = {
+const inMemoryPresence: { nush: UserPresence; yajat: UserPresence } = {
   nush: {
     role: 'nush',
     status: 'Curled in blanket missing you 🥺',
@@ -114,90 +94,30 @@ let inMemoryPresence: {
 };
 
 let lastFetchTime = 0;
-let lastSha: string | null = null;
 let pendingWriteTimeout: NodeJS.Timeout | null = null;
 
-async function fetchFromGitHub(): Promise<void> {
-  try {
-    const url = `https://api.github.com/repos/${OWNER}/${REPO}/contents/${FILE_PATH}?ref=${BRANCH}`;
-    const res = await fetch(url, {
-      headers: {
-        Authorization: `Bearer ${GITHUB_TOKEN}`,
-        Accept: 'application/vnd.github+json',
-        'User-Agent': 'Nush-Presence-Route',
-      },
-      cache: 'no-store',
-    });
-
-    if (res.ok) {
-      const json = await res.json();
-      lastSha = json.sha;
-      const rawContent = Buffer.from(json.content, 'base64').toString('utf-8');
-      const parsed = JSON.parse(rawContent);
-      if (parsed.nush && parsed.yajat) {
-        // Merge with memory, keeping latest timestamp
-        if (parsed.nush.timestamp > inMemoryPresence.nush.timestamp) {
-          inMemoryPresence.nush = parsed.nush;
-        }
-        if (parsed.yajat.timestamp > inMemoryPresence.yajat.timestamp) {
-          inMemoryPresence.yajat = parsed.yajat;
-        }
-      }
-      lastFetchTime = Date.now();
+async function syncPresenceFromStore(): Promise<void> {
+  const res = await readGithubJson<{ nush?: UserPresence; yajat?: UserPresence }>(
+    FILE_PATH,
+    'Nush-Presence-Route'
+  );
+  if (res.ok && res.data) {
+    if (res.data.nush && res.data.nush.timestamp > inMemoryPresence.nush.timestamp) {
+      inMemoryPresence.nush = res.data.nush;
     }
-  } catch (e) {
-    // Fall back to memory
+    if (res.data.yajat && res.data.yajat.timestamp > inMemoryPresence.yajat.timestamp) {
+      inMemoryPresence.yajat = res.data.yajat;
+    }
+    lastFetchTime = Date.now();
   }
 }
 
-async function writeToGitHub(): Promise<void> {
-  try {
-    // Fetch latest SHA first to prevent sha conflict
-    const getRes = await fetch(
-      `https://api.github.com/repos/${OWNER}/${REPO}/contents/${FILE_PATH}?ref=${BRANCH}`,
-      {
-        headers: {
-          Authorization: `Bearer ${GITHUB_TOKEN}`,
-          Accept: 'application/vnd.github+json',
-          'User-Agent': 'Nush-Presence-Route',
-        },
-        cache: 'no-store',
-      }
-    );
-    if (getRes.ok) {
-      const getJson = await getRes.json();
-      lastSha = getJson.sha;
-    }
+export async function GET(req: NextRequest) {
+  const authError = requireSyncAuth(req);
+  if (authError) return authError;
 
-    const contentB64 = Buffer.from(JSON.stringify(inMemoryPresence, null, 2)).toString('base64');
-    const putPayload: any = {
-      message: 'sync: update presence telemetry [skip ci]',
-      content: contentB64,
-      branch: BRANCH,
-    };
-    if (lastSha) {
-      putPayload.sha = lastSha;
-    }
-
-    await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/contents/${FILE_PATH}`, {
-      method: 'PUT',
-      headers: {
-        Authorization: `Bearer ${GITHUB_TOKEN}`,
-        Accept: 'application/vnd.github+json',
-        'User-Agent': 'Nush-Presence-Route',
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(putPayload),
-    });
-  } catch (e) {
-    // Non-blocking
-  }
-}
-
-export async function GET() {
-  const now = Date.now();
-  if (now - lastFetchTime > 3000) {
-    await fetchFromGitHub();
+  if (Date.now() - lastFetchTime > 3000) {
+    await syncPresenceFromStore();
   }
   return NextResponse.json(inMemoryPresence, {
     headers: {
@@ -208,6 +128,9 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const authError = requireSyncAuth(req);
+  if (authError) return authError;
+
   try {
     const body = await req.json();
     const { role, status, heartbeat } = body;
@@ -221,7 +144,6 @@ export async function POST(req: NextRequest) {
         timestamp: Date.now(),
       };
 
-      // Trigger push notification if heartbeat was pulsed and cooldown passed
       if (Boolean(heartbeat)) {
         const now = Date.now();
         if (now - lastPushSentAt[userRole] >= PUSH_RATE_LIMIT_MS) {
@@ -230,12 +152,14 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      // Debounce write to GitHub so high frequency heartbeat holds don't hit rate limits
-      if (pendingWriteTimeout) {
-        clearTimeout(pendingWriteTimeout);
-      }
+      if (pendingWriteTimeout) clearTimeout(pendingWriteTimeout);
       pendingWriteTimeout = setTimeout(() => {
-        writeToGitHub();
+        writeGithubJson(
+          FILE_PATH,
+          inMemoryPresence,
+          'sync: update presence telemetry [skip ci]',
+          'Nush-Presence-Route'
+        );
       }, 1500);
     }
 
@@ -245,7 +169,7 @@ export async function POST(req: NextRequest) {
         Pragma: 'no-cache',
       },
     });
-  } catch (error) {
+  } catch {
     return NextResponse.json(inMemoryPresence, { status: 200 });
   }
 }

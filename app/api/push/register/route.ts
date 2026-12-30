@@ -1,15 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { registerPushToken } from '@/lib/pushTokenStore';
+import { requireSyncAuth } from '@/lib/server/githubStore';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export async function POST(req: NextRequest) {
   try {
+    const authError = requireSyncAuth(req);
+    if (authError) return authError;
+
     const sharedSecret = process.env.PUSH_SHARED_SECRET;
     const providedSecret = req.headers.get('x-push-secret');
-
-    // Protect registration if PUSH_SHARED_SECRET is set
     if (sharedSecret && providedSecret !== sharedSecret) {
       return NextResponse.json({ error: 'Unauthorized push registration' }, { status: 401 });
     }

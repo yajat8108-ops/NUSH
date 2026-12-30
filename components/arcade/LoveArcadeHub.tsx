@@ -1,23 +1,25 @@
 'use client';
 
 import React, { useState } from 'react';
+import dynamic from 'next/dynamic';
 import { motion, AnimatePresence } from 'framer-motion';
-import LoveNinjaGame from './LoveNinjaGame';
-import LoveMazeGame from './LoveMazeGame';
-import HeartCatcherGame from './HeartCatcherGame';
-import RhythmTapGame from './RhythmTapGame';
-import WordScrambleGame from './WordScrambleGame';
-import FortuneSpinnerGame from './FortuneSpinnerGame';
-import TruthOrDareGame from './TruthOrDareGame';
-import SceneBuilderGame from './SceneBuilderGame';
-import CollageMakerGame from './CollageMakerGame';
-import LoveClickerGame from './LoveClickerGame';
-import AffectionCounterGame from './AffectionCounterGame';
-import WouldYouRatherGame from './WouldYouRatherGame';
-import TwoPlayerLoveGame from './TwoPlayerLoveGame';
-import StickmanArcherGame from './StickmanArcherGame';
 import SectionHead from '../SectionHead';
 import { SoundEngine } from '@/lib/audio';
+
+const LoveNinjaGame = dynamic(() => import('./LoveNinjaGame'), { ssr: false });
+const LoveMazeGame = dynamic(() => import('./LoveMazeGame'), { ssr: false });
+const HeartCatcherGame = dynamic(() => import('./HeartCatcherGame'), { ssr: false });
+const RhythmTapGame = dynamic(() => import('./RhythmTapGame'), { ssr: false });
+const WordScrambleGame = dynamic(() => import('./WordScrambleGame'), { ssr: false });
+const FortuneSpinnerGame = dynamic(() => import('./FortuneSpinnerGame'), { ssr: false });
+const TruthOrDareGame = dynamic(() => import('./TruthOrDareGame'), { ssr: false });
+const SceneBuilderGame = dynamic(() => import('./SceneBuilderGame'), { ssr: false });
+const CollageMakerGame = dynamic(() => import('./CollageMakerGame'), { ssr: false });
+const LoveClickerGame = dynamic(() => import('./LoveClickerGame'), { ssr: false });
+const AffectionCounterGame = dynamic(() => import('./AffectionCounterGame'), { ssr: false });
+const WouldYouRatherGame = dynamic(() => import('./WouldYouRatherGame'), { ssr: false });
+const TwoPlayerLoveGame = dynamic(() => import('./TwoPlayerLoveGame'), { ssr: false });
+const StickmanArcherGame = dynamic(() => import('./StickmanArcherGame'), { ssr: false });
 
 type Category = 'play' | 'think' | 'create' | 'unnecessary';
 
