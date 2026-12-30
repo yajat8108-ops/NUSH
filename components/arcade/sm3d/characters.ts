@@ -75,6 +75,16 @@ export class Human {
   private vel = 0;
   private swing = 0;
   private swingV = 0;
+  private hairSway = 0;
+  private hairSwayV = 0;
+  private dupSway = 0;
+  private dupSwayV = 0;
+  private hopY = 0;
+  private breathPhase = rand() * Math.PI * 2;
+  private blinkTimer = 1.6 + rand() * 2.8;
+  private blinkAmt = 0;
+  private baseScale = 1;
+  private _lookLocal = V();
   private shadow = blob();
 
   constructor(public who: Who) {
@@ -271,6 +281,7 @@ export class Human {
       mesh(new RoundedBoxGeometry(0.22, 0.02, 0.13, 2, 0.008), capM, 0, 0.165, 0.2, this.head);
     }
     const s = who === 'nush' ? 0.95 : 1;
+    this.baseScale = s;
     this.root.scale.setScalar(s);
     rimLight(this.root);
     this.root.add(this.shadow);
@@ -302,78 +313,137 @@ export class Human {
   }
 
   update(dt: number, t: number) {
+    const safeDt = Math.min(dt, 0.05);
     const p = this.pose;
-    this.phase += dt * (p === 'walk' || p === 'crouch' ? 8.5 * this.speed : 1);
+    const isMoving = p === 'walk' || p === 'crouch';
+    this.phase += safeDt * (isMoving ? 8.5 * this.speed : 0.9);
     const rp = this.root.position;
-    const sp = Math.min(8, Math.hypot(rp.x - this.lastX, rp.z - this.lastZ) / Math.max(dt, 0.001));
+    const dx = rp.x - this.lastX, dz = rp.z - this.lastZ;
+    const sp = Math.min(8, Math.hypot(dx, dz) / Math.max(safeDt, 0.001));
     this.lastX = rp.x; this.lastZ = rp.z;
-    this.vel = damp(this.vel, sp, 8, dt);
-    // damped spring gives hair and cloth their follow-through
-    this.swingV += ((Math.min(1, this.vel / 4) * 0.34 - this.swing) * 90 - this.swingV * 8) * dt;
-    this.swing += this.swingV * dt;
-    this.parts.longHair.rotation.x = this.swing * 0.55;
-    this.parts.dupatta.rotation.x = this.swing * 0.4 + Math.sin(t * 2.2) * 0.012;
-    const hop = p === 'cheer' ? Math.max(0, Math.sin(t * 7)) * 0.22 : 0;
-    this.root.position.y = hop;
-    this.shadow.position.y = 0.02 - hop / this.root.scale.y;
-    this.shadow.scale.setScalar(1 - hop * 1.4);
-    const ph = this.phase, br = Math.sin(t * 1.9 + (this.who === 'nush' ? 1 : 0));
+    this.vel = damp(this.vel, sp, 10, safeDt);
+
+    // Independent damped springs for hair & dupatta follow-through
+    const speedFactor = Math.min(1, this.vel / 3.8);
+    const breeze = Math.sin(t * 1.45 + this.breathPhase) * 0.028;
+    const targetHair = speedFactor * 0.38 + breeze;
+    this.hairSwayV += ((targetHair - this.hairSway) * 78 - this.hairSwayV * 9.5) * safeDt;
+    this.hairSway += this.hairSwayV * safeDt;
+
+    const targetDup = speedFactor * 0.44 + breeze * 1.4;
+    this.dupSwayV += ((targetDup - this.dupSway) * 62 - this.dupSwayV * 7.8) * safeDt;
+    this.dupSway += this.dupSwayV * safeDt;
+
+    this.swingV += ((speedFactor * 0.34 - this.swing) * 90 - this.swingV * 9) * safeDt;
+    this.swing += this.swingV * safeDt;
+
+    this.parts.longHair.rotation.x = this.hairSway * 0.58;
+    this.parts.longHair.rotation.z = Math.sin(t * 1.15 + this.breathPhase) * 0.018 + (isMoving ? Math.cos(this.phase) * 0.04 : 0);
+    this.parts.dupatta.rotation.x = this.dupSway * 0.48 + Math.sin(t * 2.1 + this.breathPhase) * 0.016;
+    this.parts.dupatta.rotation.z = Math.cos(t * 1.6 + this.breathPhase) * 0.022;
+
+    // Smooth cheer hop with subtle squash & stretch
+    const targetHop = p === 'cheer' ? Math.pow(Math.max(0, Math.sin(t * 6.5)), 0.85) * 0.22 : 0;
+    this.hopY = damp(this.hopY, targetHop, 16, safeDt);
+    this.root.position.y = this.hopY;
+    const squash = p === 'cheer' ? Math.sin(t * 13) * 0.035 : isMoving ? Math.cos(this.phase * 2) * 0.015 : 0;
+    const bs = this.baseScale;
+    this.root.scale.set(bs * (1 - squash * 0.6), bs * (1 + squash), bs * (1 - squash * 0.6));
+    this.shadow.position.y = 0.02 - this.hopY / Math.max(0.1, this.root.scale.y);
+    this.shadow.scale.setScalar(Math.max(0.55, 1 - this.hopY * 1.35));
+
+    const ph = this.phase;
+    const br = Math.sin(t * 1.85 + this.breathPhase);
+    const weightShift = Math.sin(t * 0.68 + this.breathPhase);
+
     // [armX, armZ(out), elbow] per side, then legs [hip, knee]
-    let a = [[0.02, 0.1, -0.16], [0.02, 0.1, -0.16]], l = [[0, 0], [0, 0]];
-    let hipY = 0.98 + br * 0.004, lean = 0.01 * br, nod = 0, tilt = Math.sin(t * 0.7 + this.phase) * 0.035;
-    if (p === 'walk' || p === 'crouch') {
-      const s = Math.sin(ph), low = p === 'crouch';
-      a = [[-s * 0.55, 0.11, -0.35], [s * 0.55, 0.11, -0.35]];
-      l = [[s * 0.6, Math.max(0, -Math.cos(ph)) * 0.9], [-s * 0.6, Math.max(0, Math.cos(ph)) * 0.9]];
-      hipY = 0.97 + Math.abs(Math.cos(ph)) * 0.035;
-      lean = 0.07;
+    let a = [
+      [0.02 + br * 0.018, 0.1 + br * 0.008, -0.16 - br * 0.02],
+      [0.02 - br * 0.012, 0.1 + br * 0.008, -0.16 - br * 0.02],
+    ];
+    let l = [[0, 0], [0, 0]];
+    let hipY = 0.98 + br * 0.006, lean = 0.012 * br, nod = br * 0.012;
+    let tilt = Math.sin(t * 0.62 + this.breathPhase) * 0.04;
+    let hipX = weightShift * 0.022;
+
+    if (isMoving) {
+      const s = Math.sin(ph), c = Math.cos(ph), low = p === 'crouch';
+      a = [[-s * 0.56, 0.11, -0.34 - Math.max(0, s) * 0.18], [s * 0.56, 0.11, -0.34 - Math.max(0, -s) * 0.18]];
+      l = [[s * 0.62, Math.max(0, -c) * 0.92], [-s * 0.62, Math.max(0, c) * 0.92]];
+      hipY = 0.965 + Math.abs(c) * 0.04;
+      hipX = s * 0.018;
+      lean = 0.075;
       if (low) { hipY = 0.74; lean = 0.42; nod = -0.3; l = l.map(([h, k]) => [h - 0.75, k + 1.25]); }
     } else if (p === 'sit' || p === 'read') {
-      hipY = 0.64; l = [[-1.5, 1.5], [-1.5, 1.5]];
+      hipY = 0.64; hipX = 0; l = [[-1.5, 1.5], [-1.5, 1.5]];
       a = [[-0.62, 0.05, -1.15], [-0.62, 0.05, -1.15]];
-      lean = 0.1 + br * 0.008; if (p === 'read') nod = 0.34;
+      lean = 0.1 + br * 0.01; if (p === 'read') nod = 0.34 + Math.sin(t * 0.9) * 0.02;
     } else if (p === 'wave') {
-      a[1] = [-0.1, 2.35, -0.5 - Math.sin(t * 9) * 0.45]; tilt = 0.12;
+      const wv = Math.sin(t * 9.5);
+      a[1] = [-0.1 + wv * 0.06, 2.38, -0.48 - wv * 0.42];
+      tilt = 0.13 + wv * 0.03;
+      hipX = -0.02;
     } else if (p === 'cheer') {
-      a = [[-0.15, 2.6, -0.35], [-0.15, 2.6, -0.35]];
-      hipY += Math.abs(Math.sin(t * 7)) * 0.12;
+      const ch = Math.sin(t * 6.5);
+      a = [[-0.15 + ch * 0.08, 2.6 + ch * 0.08, -0.32], [-0.15 - ch * 0.08, 2.6 + ch * 0.08, -0.32]];
+      hipY += Math.abs(ch) * 0.08;
+      hipX = 0;
     } else if (p === 'lean') {
-      a = [[-0.85, -0.02, -0.55], [-0.85, -0.02, -0.55]]; lean = 0.13; nod = 0.06; tilt = 0.2;
+      a = [[-0.85, -0.02, -0.55], [-0.85, -0.02, -0.55]];
+      lean = 0.13 + br * 0.01; nod = 0.06; tilt = 0.2; hipX = 0;
     } else if (p === 'idle') {
-      lean += 0.005;
+      lean += 0.008;
     }
-    const k = 14;
+
+    const kArm = isMoving ? 16 : 11;
+    const kLeg = isMoving ? 16 : 12;
     this.arms.forEach((arm, i) => {
       const side = i ? 1 : -1;
-      arm.up.rotation.x = damp(arm.up.rotation.x, a[i][0], k, dt);
-      arm.up.rotation.z = damp(arm.up.rotation.z, side * a[i][1], k, dt);
-      arm.low.rotation.x = damp(arm.low.rotation.x, a[i][2], k, dt);
+      arm.up.rotation.x = damp(arm.up.rotation.x, a[i][0], kArm, safeDt);
+      arm.up.rotation.z = damp(arm.up.rotation.z, side * a[i][1], kArm, safeDt);
+      arm.low.rotation.x = damp(arm.low.rotation.x, a[i][2], kArm, safeDt);
     });
     this.legs.forEach((leg, i) => {
-      leg.up.rotation.x = damp(leg.up.rotation.x, l[i][0], k, dt);
-      leg.low.rotation.x = damp(leg.low.rotation.x, l[i][1], k, dt);
+      leg.up.rotation.x = damp(leg.up.rotation.x, l[i][0], kLeg, safeDt);
+      leg.low.rotation.x = damp(leg.low.rotation.x, l[i][1], kLeg, safeDt);
     });
-    this.hips.position.y = damp(this.hips.position.y, hipY, k, dt);
-    this.chest.rotation.x = damp(this.chest.rotation.x, lean + Math.min(0.16, this.vel * 0.025), 9, dt);
-    this.chest.rotation.y = damp(this.chest.rotation.y, p === 'walk' ? Math.sin(ph) * 0.14 : 0, 12, dt);
-    this.hips.rotation.z = damp(this.hips.rotation.z, p === 'walk' ? Math.cos(ph) * 0.05 : br * 0.008, 10, dt);
-    this.chest.scale.z = 1 + br * 0.012;
+    this.hips.position.y = damp(this.hips.position.y, hipY, 13, safeDt);
+    this.hips.position.x = damp(this.hips.position.x, hipX, 6, safeDt);
+    this.chest.rotation.x = damp(this.chest.rotation.x, lean + Math.min(0.16, this.vel * 0.025), 9, safeDt);
+    this.chest.rotation.y = damp(this.chest.rotation.y, isMoving ? Math.sin(ph) * 0.15 : weightShift * 0.045, 11, safeDt);
+    this.hips.rotation.z = damp(this.hips.rotation.z, isMoving ? Math.cos(ph) * 0.055 : weightShift * 0.022, 9, safeDt);
+    this.chest.scale.z = 1 + br * 0.015;
+    this.chest.scale.y = 1 + br * 0.008;
 
-    let yaw = Math.sin(t * 0.43 + this.who.length) * 0.1, pitch = nod;
+    // Zero-GC lookAt tracking with smooth damping
+    let yaw = Math.sin(t * 0.43 + this.breathPhase) * 0.11, pitch = nod;
     if (this.lookAt) {
-      const local = this.neck.worldToLocal(this.lookAt.clone()).sub(this.head.position);
-      yaw = THREE.MathUtils.clamp(Math.atan2(local.x, local.z), -0.95, 0.95);
-      pitch = THREE.MathUtils.clamp(-Math.atan2(local.y, Math.hypot(local.x, local.z)), -0.4, 0.4);
+      this._lookLocal.copy(this.lookAt);
+      this.neck.worldToLocal(this._lookLocal).sub(this.head.position);
+      yaw = THREE.MathUtils.clamp(Math.atan2(this._lookLocal.x, this._lookLocal.z), -0.95, 0.95);
+      pitch = THREE.MathUtils.clamp(-Math.atan2(this._lookLocal.y, Math.hypot(this._lookLocal.x, this._lookLocal.z)), -0.4, 0.4);
     }
-    this.head.rotation.y = damp(this.head.rotation.y, yaw, 7, dt);
-    this.head.rotation.x = damp(this.head.rotation.x, pitch, 7, dt);
-    this.head.rotation.z = damp(this.head.rotation.z, tilt, 4, dt);
+    this.head.rotation.y = damp(this.head.rotation.y, yaw, 7.5, safeDt);
+    this.head.rotation.x = damp(this.head.rotation.x, pitch, 7.5, safeDt);
+    this.head.rotation.z = damp(this.head.rotation.z, tilt + yaw * 0.06, 4.5, safeDt);
 
-    const c = (t + (this.who === 'nush' ? 1.7 : 0)) % 3.9;
-    const shut = c < 0.13 || (this.love > 0.85 && p === 'lean');
-    this.eyes.forEach((e) => (e.scale.y = damp(e.scale.y, shut ? 0.08 : 1, 40, dt)));
-    this.lids.forEach((lid) => (lid.position.y = damp(lid.position.y, shut ? 0 : 0.014, 40, dt)));
-    this.mouth.scale.set(1 + this.love * 0.18, 1 + this.love * 0.7, 1);
-    this.blush.opacity = 0.1 + this.love * 0.34;
+    // Natural randomized blinking with smooth ease
+    this.blinkTimer -= safeDt;
+    if (this.blinkTimer <= 0) {
+      this.blinkTimer = Math.random() < 0.16 ? 0.22 : 2.6 + Math.random() * 2.8;
+      this.blinkAmt = 1;
+    }
+    const loveShut = this.love > 0.85 && p === 'lean';
+    this.blinkAmt = damp(this.blinkAmt, 0, 14, safeDt);
+    const shutTarget = loveShut || this.blinkAmt > 0.42;
+    this.eyes.forEach((e) => (e.scale.y = damp(e.scale.y, shutTarget ? 0.08 : 1, 34, safeDt)));
+    this.lids.forEach((lid) => (lid.position.y = damp(lid.position.y, shutTarget ? 0 : 0.014, 34, safeDt)));
+
+    // Smooth expression blending (smile & blush)
+    const mSX = 1 + this.love * 0.18;
+    const mSY = 1 + this.love * 0.7;
+    this.mouth.scale.x = damp(this.mouth.scale.x, mSX, 9, safeDt);
+    this.mouth.scale.y = damp(this.mouth.scale.y, mSY, 9, safeDt);
+    this.blush.opacity = damp(this.blush.opacity, 0.1 + this.love * 0.34, 8, safeDt);
   }
 }
