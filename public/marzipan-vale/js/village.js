@@ -6,10 +6,10 @@ fragmentShader:`varying vec3 p;uniform float uT,uD;
 float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}
 float n(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
 float fbm(vec2 q){float a=.5,s=0.;for(int k=0;k<5;k++){s+=a*n(q);q*=2.03;a*=.5;}return s;}
-void main(){vec3 d=normalize(p);vec3 c=mix(vec3(1.,.80,.58),vec3(.36,.62,.90),smoothstep(.0,.11,d.y));
-vec2 q=d.xz/(d.y+.09)*.75+vec2(uT*.012,0.);float k=smoothstep(.5,.78,fbm(q))*smoothstep(.015,.07,d.y);
-c=mix(c,mix(vec3(.93,.76,.72),vec3(1.,.97,.90),smoothstep(.5,.9,fbm(q+.12))),k);
-c+=vec3(1.,.72,.38)*pow(max(dot(d,normalize(vec3(-.6,.3,-.55))),0.),40.)*.7;c=mix(c,c*vec3(.36,.30,.62),uD);gl_FragColor=vec4(pow(c,vec3(2.2)),1.);}`}));
+void main(){vec3 d=normalize(p);vec3 c=mix(vec3(1.,.86,.69),vec3(.44,.69,.94),smoothstep(.0,.18,d.y));
+vec2 q=d.xz/(d.y+.11)*.72+vec2(uT*.01,0.);float k=smoothstep(.48,.76,fbm(q))*smoothstep(.01,.09,d.y);
+c=mix(c,mix(vec3(.96,.85,.80),vec3(1.,.98,.94),smoothstep(.45,.88,fbm(q+.12))),k*.88);
+c+=vec3(1.,.82,.55)*pow(max(dot(d,normalize(vec3(-.6,.28,-.55))),0.),28.)*.45;c=mix(c,c*vec3(.36,.30,.62),uD);gl_FragColor=vec4(pow(c,vec3(2.2)),1.);}`}));
 scene.add(sky);
 const hemi=new T.HemisphereLight(col('#a9cfff'),col('#8a6a48'),.62);scene.add(hemi);
 const sun=new T.DirectionalLight(col('#ffd39a'),1.75);sun.castShadow=true;sun.shadow.mapSize.setScalar(phone?1024:2048);sun.shadow.bias=-.0004;sun.shadow.normalBias=.03;sun.shadow.radius=3;
@@ -56,10 +56,10 @@ const clear=(x,z)=>Math.hypot(x-POND.x,(z-POND.z)*1.35)>2&&!onPath(x,z)&&!HOUSES
 function spot(a,b){let x,z,i=0;do{const r=R(a,b),t=R(0,6.283);x=Math.cos(t)*r;z=Math.sin(t)*r}while(!clear(x,z)&&i++<30);return[x,z]}
 const blade=new T.PlaneGeometry(.09,.45,1,3);blade.translate(0,.22,0);{const p=blade.attributes.position;for(let i=0;i<p.count;i++)p.setX(i,p.getX(i)*(1-p.getY(i)*2))}
 {const p=blade.attributes.position,c=[];for(let i=0;i<p.count;i++){const k=p.getY(i)/.45;c.push(.38+k*.95,.42+k*.9,.34+k*.6)}blade.setAttribute('color',new T.Float32BufferAttribute(c,3))}
-scatter(blade,sway(mat('#ffffff',.72,{side:T.DoubleSide,vertexColors:true}),.55),innerWidth<700?7000:16000,d=>{const[x,z]=spot(0,22);if(Math.hypot(x,z)<3)d.scale.y=.5;d.position.set(x,ground(x,z),z);d.rotation.y=R(0,6);d.scale.multiplyScalar(R(.55,1.25));return pick(['#7fb24a','#8fbe52','#699c3f','#a6c55c'])});
-const clumps=Array.from({length:34},()=>spot(4.6,13));
-const stem=new T.ConeGeometry(.045,.55,6);stem.translate(0,.3,0);
-scatter(stem,sway(mat('#ffffff',.8),.3),900,(d,i)=>{const c=clumps[i%34],x=c[0]+R(-.45,.45),z=c[1]+R(-.45,.45);d.position.set(x,ground(x,z),z);d.rotation.set(R(-.25,.25),0,R(-.25,.25));return pick(['#8e6fd0','#a98be0','#7458b8'])});
+scatter(blade,sway(mat('#ffffff',.78,{side:T.DoubleSide,vertexColors:true}),.55),innerWidth<700?1800:3600,d=>{const[x,z]=spot(0,22);if(Math.hypot(x,z)<3)d.scale.y=.5;d.position.set(x,ground(x,z),z);d.rotation.y=R(0,6);d.scale.multiplyScalar(R(.65,1.35));return pick(['#78a94a','#88b852','#69983f','#9ec05c'])});
+const clumps=Array.from({length:28},()=>spot(4.6,13));
+const stem=new T.ConeGeometry(.05,.55,5);stem.translate(0,.3,0);
+scatter(stem,sway(mat('#ffffff',.8),.3),420,(d,i)=>{const c=clumps[i%28],x=c[0]+R(-.45,.45),z=c[1]+R(-.45,.45);d.position.set(x,ground(x,z),z);d.rotation.set(R(-.25,.25),0,R(-.25,.25));return pick(['#8e6fd0','#a98be0','#7458b8'])});
 const stone=new T.IcosahedronGeometry(.19,1);stone.scale(1,.35,1);
 {const pts=[];for(let x=-7;x<=7;x+=.34)for(let z=-5;z<=5;z+=.34){const a=x+R(-.07,.07),b=z+R(-.07,.07);if(onPath(a,b))pts.push([a,b])}
 const wet=noiseTex('#999',['#333','#ddd'],120,22,1);
@@ -67,7 +67,7 @@ scatter(stone,mat('#ffffff',.85,{roughnessMap:wet,bumpMap:grain,bumpScale:.035})
 function willow(x,z,s){const g=new T.Group();g.position.set(x,ground(x,z),z);g.scale.setScalar(s);village.add(g);
  M(cyl(.18,.38,2.4,10),mat('#7a5438',.9),[0,1.2,0],g);
  const lf=new T.CircleGeometry(.14,7);lf.scale(.75,1.9,1);lf.translate(0,-.25,0);
- scatter(lf,sway(mat('#ffffff',.8,{side:T.DoubleSide}),.35),1300,d=>{const a=R(0,6.283),q=Math.random(),r=Math.sqrt(q)*1.8;d.position.set(Math.cos(a)*r,3.5-q*1.1-R(0,1.1)*(q>.5?1:.3),Math.sin(a)*r);d.rotation.set(R(-.3,.3),R(0,6),R(-.3,.3));d.scale.set(1,R(.7,1.7),1);return pick(['#86b153','#9cc15e','#6f9a46','#b3c968'])},true,g)}
+ scatter(lf,sway(mat('#ffffff',.8,{side:T.DoubleSide}),.35),420,d=>{const a=R(0,6.283),q=Math.random(),r=Math.sqrt(q)*1.8;d.position.set(Math.cos(a)*r,3.5-q*1.1-R(0,1.1)*(q>.5?1:.3),Math.sin(a)*r);d.rotation.set(R(-.3,.3),R(0,6),R(-.3,.3));d.scale.set(1.2,R(.8,1.8),1.2);return pick(['#86b153','#9cc15e','#6f9a46','#b3c968'])},false,g)}
 [[-10,-5,1.25],[10.2,-4,1.1],[-3.4,-9,1.4],[4.2,-9.5,1.2],[-10,4,.9],[9.8,4.5,1]].forEach(a=>willow(...a));
 const doors=[],windowsM={},smoke=[];
 const timberTex=c=>canvasTex(256,256,g=>{g.fillStyle=c;g.fillRect(0,0,256,256);for(let i=0;i<1400;i++){g.fillStyle=pick(['#ffffff22','#00000010']);g.fillRect(R(0,256),R(0,256),R(2,8),2)}

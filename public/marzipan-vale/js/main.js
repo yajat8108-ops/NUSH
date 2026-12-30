@@ -39,13 +39,25 @@ function frame(now){const raw=(now-last)/1000,dt=Math.min(.05,raw);last=now;adap
  requestAnimationFrame(frame)}
 sun.position.set(-10,11,5);resize();renderer.compile(scene,camera);show('village');renderer.shadowMap.needsUpdate=true;cam.p.copy(cam.gp);cam.t.copy(cam.gt);GAMES.village.start();
 const stats={calls:0};
+function syncRendererTone(){
+  if(window.__mvFast){
+    renderer.outputEncoding=T.sRGBEncoding;
+    renderer.toneMapping=T.ACESFilmicToneMapping;
+    renderer.toneMappingExposure=0.92;
+  } else {
+    renderer.outputEncoding=T.LinearEncoding;
+    renderer.toneMapping=T.NoToneMapping;
+    renderer.toneMappingExposure=1.0;
+  }
+}
 window.__mvFast=true;
 try{const savedFx=localStorage.getItem('vale-fast');if(savedFx==='0')window.__mvFast=false;else if(savedFx==='1')window.__mvFast=true}catch(e){}
+syncRendererTone();
 const gfxBtn=$('gfx');
 if(gfxBtn){
   const syncGfx=()=>{gfxBtn.textContent=window.__mvFast?'FX: Fast':'FX: Rich';gfxBtn.setAttribute('aria-pressed',window.__mvFast);gfxBtn.classList.toggle('on',window.__mvFast)};
   syncGfx();
-  gfxBtn.onclick=()=>{window.__mvFast=!window.__mvFast;try{localStorage.setItem('vale-fast',window.__mvFast?'1':'0')}catch(e){}resize();renderer.shadowMap.needsUpdate=true;syncGfx();gfxBtn.blur()};
+  gfxBtn.onclick=()=>{window.__mvFast=!window.__mvFast;try{localStorage.setItem('vale-fast',window.__mvFast?'1':'0')}catch(e){}syncRendererTone();resize();renderer.shadowMap.needsUpdate=true;syncGfx();gfxBtn.blur()};
 }
 window.__vale={stats,enter,GAMES,view:()=>view};
 requestAnimationFrame(frame);
