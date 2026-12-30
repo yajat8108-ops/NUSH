@@ -46,9 +46,20 @@
     g.save();g.translate(px,py);g.rotate(i*1.7);if(t===1){g.fillStyle=colors[i%5];g.fillRect(-3.5,-1.2,7,2.4)}else{g.fillStyle='#4a2614';g.beginPath();g.moveTo(0,-5);g.lineTo(4.5,3.5);g.lineTo(-4.5,3.5);g.fill()}g.restore()}}}
  function showOrder(){orderCard('cake','Make this cake',KEYS.map((k,i)=>{const n=O[k][1][order[k]][0]+(i?'':' pan');
    return step>i&&!anim||step>i?[(made[k]===order[k]?'\u2713 ':'\u2717 ')+n,'']:[n,step===i?'now':'']}),150,130,drawCake)}
- function render(){showOrder();const head=el('div','msg',`Cakes matched: ${score} of ${served}`+(save.best.cake?`  ·  Best ${save.best.cake}`:''));
-  if(step<4){const k=KEYS[step];ui(el('div','msg big',`Step ${step+1} of 4: pick the ${O[k][0].toLowerCase()}`),row(...O[k][1].map(([n,c],i)=>{const b=btn(n,()=>choose(i),null,c);b.disabled=!!anim;return b})),head)}
-  else if(!msg){ui(el('div','msg big','Your cake is ready'),row(btn('Send it out',serve,'go')),head)}else ui(el('div','msg big',msg),row(btn('Next order',()=>{msg='';newCake()},'go')),head)}
+ function render(){
+   showOrder();
+   const diff=save.settings?.difficulty||'cozy';
+   const lvl=Math.floor(score/2)+1;
+   const hearts='❤'.repeat(Math.max(0,3-mistakes))+'♡'.repeat(Math.min(3,mistakes));
+   const head=el('div','msg',`Lv.${lvl} · ${diff[0].toUpperCase()+diff.slice(1)} · ${hearts} · Score ${score}/${served}`+(save.best.cake?` · Best ${save.best.cake}`:''));
+   if(mistakes>=3){
+     ui(el('div','msg big',`Shift complete! Served ${score} perfect cake${score===1?'':'s'}.`),row(btn('Start New Shift',()=>{served=score=mistakes=0;msg='';newCake()},'go')),head);
+     return;
+   }
+   if(step<4){const k=KEYS[step];ui(el('div','msg big',`Step ${step+1} of 4: pick the ${O[k][0].toLowerCase()}`),row(...O[k][1].map(([n,c],i)=>{const b=btn(n,()=>choose(i),null,c);b.disabled=!!anim;return b})),head)}
+   else if(!msg){ui(el('div','msg big','Your cake is ready!'),row(btn('Send to Courier',serve,'go')),head)}
+   else ui(el('div','msg big',msg),row(btn('Next Order',()=>{msg='';newCake()},'go')),head);
+ }
  function choose(i){if(anim||step>3)return;const k=KEYS[step];made[k]=i;const c=O[k][1][i][1];sClack();anim={k,t:0,i,c};render()}
  function begin(a){const s=made.shape;
   if(a.k==='shape'){const pan=M(slab(s,.3,true),steel,[0,.52,0],stage);M(slab(s,.03),steel,[0,.52,0],stage);a.pan=pan}
@@ -62,7 +73,15 @@
    const geo=a.i===1?cyl(.012,.012,.07,6):a.i===0?ball(.1,18):new T.ConeGeometry(.05,.07,10);const cm=a.i===0?sss(a.c,.1,.4,{clearcoat:1}):null;
    for(let j=0;j<n;j++){const ang=R(0,6.28),[ex,ez]=outline(made.shape,ang);let r=a.i===0?(j?.62:0):Math.sqrt(Math.random())*.86;let[x,z]=[ex*r,ez*r];if(a.i===0&&j){const q=outline(made.shape,j/6*Math.PI*2);x=q[0]*.66;z=q[1]*.66}
     const m=M(geo,cm||mat(a.i===1?pick(colors):a.c,.3),[x,2.3+R(0,a.i===0?.5:1.2),z],stage);m.rotation.set(R(0,3),R(0,3),R(0,3));
-    const rr=Math.hypot(x,z)/.6;topping.push({m,v:0,floor:1.29+Math.max(0,1-rr)*.22+(a.i===0?.1:0)+(j===0&&a.i===0?.08:0),b:0,done:false})}}}
+    const rr=Math.hypot(x,z)/.6;topping.push({m,v:0,floor:1.29+Math.max(0,1-rr)*.22+(a.i===0?.1:0)+(j===0&&a.i===0?.08:0),b:0,done:false})}
+   // Add celebration candles on Level 2+ cakes!
+   if(score>=2){
+     const cmCandle=mat('#fff5e6',.6),flM=mat('#ffd25a',.2,{emissive:col('#ff9a22'),emissiveIntensity:3});
+     [[-.22,0],[0,-.2],[.22,0]].forEach(([cxp,czp])=>{
+       M(cyl(.026,.028,.34,8),cmCandle,[cxp,1.62,czp],stage);
+       M(ball(.045,8),flM,[cxp,1.84,czp],stage,false).scale.y=1.45;
+     });
+   }}}
  function run(a,dt){a.t+=dt;const t=a.t;
   if(a.k==='shape'){a.pan.position.y=.52+Math.max(0,1-t*2.6)*1.8;if(!a.hit&&t>.39){a.hit=true;sClack();sqv=-1.8;nudge(.6);burst(g,V(cx,.55,0),10,'#fff7ea',.8,.03,.5,.4)}return t>.8}
   if(a.k==='batter'){const fill=Math.min(1,t/1.8);if(t<1.8){a.acc=(a.acc||0)+dt*150;for(;a.acc>=1;a.acc--){const b=getBit(liquid.material,g,true);b.position.set(Math.sin(t*5)*.12+cx+R(-.015,.015),2.02-R(0,.2),R(-.015,.015));b.scale.setScalar(R(.06,.085));a.blobs.push({m:b,v:-1})}nozzle.position.x=cx+Math.sin(t*5)*.12}else nozzle.visible=false;
@@ -106,16 +125,25 @@
   point(){return false},debug:()=>({choose,serve,state:()=>({step,busy:!!anim,order,made,served,score,mistakes})})}}
 
 {const g=ROOMS.cake,copper=mat('#d98a5c',.25,{metalness:1});
- // Baker egg character with chef toque beside the oven
+ // Baker egg character with pleated chef toque, neckerchief & apron beside the oven
  window.bakerEgg=creature('#ffe6cc');bakerEgg.position.set(-4.35,0,-.75);bakerEgg.scale.setScalar(.55);
  M(cyl(.36,.32,.26,14),mat('#ffffff',.8),[0,1.92,0],bakerEgg.userData.body,false);
  M(ball(.38,14),mat('#ffffff',.85),[0,2.14,0],bakerEgg.userData.body,false).scale.y=.72;
+ M(new T.TorusGeometry(.55,.07,8,16),mat('#c4385a',.7),[0,.78,0],bakerEgg.userData.body,false).rotation.x=Math.PI/2;
+ M(box(.75,.55,.12,.03),mat('#fffaf0',.85),[0,.42,.62],bakerEgg.userData.body,false);
  g.add(bakerEgg);
- // Courier egg character with wheeled wagon
+ // Courier egg character with peaked delivery cap & brass-rimmed wooden wagon
  window.courierG=new T.Group();courierG.position.set(7.6,0,1.1);g.add(courierG);
- const cEgg=creature('#a9d4f5');cEgg.scale.setScalar(.48);courierG.add(cEgg);
- M(box(.95,.36,.7,.04),mat('#a86f45',.7),[-.85,.32,0],courierG);
- [-.48,-1.22].forEach(wx=>[-.38,.38].forEach(wz=>M(cyl(.15,.15,.08,10).rotateX(Math.PI/2),mat('#4a3225',.8),[wx,.15,wz],courierG)));
+ const cEgg=creature('#a9d4f5');cEgg.scale.setScalar(.48);
+ M(cyl(.4,.38,.16,12),mat('#2f5d8a',.6),[0,1.82,0],cEgg.userData.body,false);
+ M(box(.48,.05,.32,.02),mat('#224568',.6),[0,1.76,.26],cEgg.userData.body,false);
+ courierG.add(cEgg);
+ M(box(.98,.38,.72,.04),mat('#a86f45',.7),[-.85,.32,0],courierG);
+ M(box(.92,.06,.66,.02),mat('#7a4b2a',.8),[-.85,.52,0],courierG);
+ [-.48,-1.22].forEach(wx=>[-.38,.38].forEach(wz=>{
+   M(cyl(.15,.15,.08,12).rotateX(Math.PI/2),mat('#4a3225',.8),[wx,.15,wz],courierG);
+   M(cyl(.05,.05,.1,8).rotateX(Math.PI/2),mat('#e8b54a',.25,{metalness:1}),[wx,.15,wz],courierG);
+ }));
  [-3.1,-1,1,3.1].forEach(x=>{M(cyl(.008,.008,1.2,6),mat('#4c3a34'),[x,3.75,-.9],g,false);M(new T.ConeGeometry(.34,.3,28,1,true),mat('#d98a5c',.25,{metalness:1,side:T.DoubleSide}),[x,3.05,-.9],g);M(ball(.11,14),mat('#fff0c8',.3,{emissive:col('#ffc46a'),emissiveIntensity:4}),[x,2.95,-.9],g,false)});
  /* work counter in front of the belt */
  M(cyl(.62,.4,.45,32),porcelain,[-3.2,.23,2.3],g);M(ball(.5,24),sss('#f6dc9a',.3,.3),[-3.2,.38,2.3],g).scale.y=.25;const w=M(cyl(.035,.035,1.1,10),mat('#b98255',.5),[-2.75,.75,2.2],g);w.rotation.z=-.75;

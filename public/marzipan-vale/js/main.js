@@ -63,12 +63,29 @@ window.__vale={stats,enter,GAMES,view:()=>view};
 
 /* ---------- Phase 6: Trophies, Stats, Difficulty, Chatter & First-Time Tutorial ---------- */
 const TROPHY_DEFS = [
-  ['master_baker', '🧁 Master Baker', 'Serve 5 perfect cakes'],
-  ['memory_keeper', '🃏 Memory Keeper', 'Clear a Keepsake Tiles board'],
-  ['style_icon', '🎩 Style Icon', 'Solve an outfit in The Hat Drawer'],
-  ['haareya_virtuoso', '🎹 Haareya Virtuoso', 'Complete Our Song in the cottage'],
-  ['all_lights_lit', '🏡 All Lights Lit', 'Light up every corner of Memory Cottage'],
+  ['master_baker', '🧁 Master Baker', 'Serve 5 perfect cakes', () => [Math.min(5, save.stats.cakesServed || 0), 5]],
+  ['memory_keeper', '🃏 Memory Keeper', 'Win 3 Keepsake Tiles boards', () => [Math.min(3, save.stats.pairsWon || 0), 3]],
+  ['style_icon', '🎩 Style Icon', 'Solve 3 Hat Drawer outfits', () => [Math.min(3, save.stats.hatsSolved || 0), 3]],
+  ['haareya_virtuoso', '🎹 Haareya Virtuoso', 'Play all 4 Haareya phrases', () => [Math.min(4, save.stats.songBestStreak || 0), 4]],
+  ['all_lights_lit', '🏡 All Lights Lit', 'Unlock all 8 Our Path stones', () => [Math.min(8, save.cottage?.stonesUnlocked?.length || 0), 8]],
 ];
+const CHATTER_LINES = [
+  'The bakery smells so good today!',
+  'Have you pulled your daily Memory Jar note yet?',
+  'Try playing Haareya inside the Memory Cottage!',
+  'I think the pond ripples sound peaceful.',
+  'Shh… the Hat Drawer stylist gives great clues!',
+  'Every stone on Our Path hides a real memory.',
+];
+let chatterToast = null;
+function showChatter() {
+  if (!chatterToast) { chatterToast = el('div', 'card'); chatterToast.style.cssText = 'position:absolute;top:68px;left:50%;transform:translateX(-50%);padding:6px 14px;font-size:13px;font-weight:700;z-index:25;pointer-events:none;transition:opacity .3s'; $('wrap').appendChild(chatterToast); }
+  chatterToast.textContent = '🥚 ' + CHATTER_LINES[Math.floor(Math.random() * CHATTER_LINES.length)];
+  chatterToast.style.opacity = '1';
+  if (typeof sSqueak === 'function') sSqueak('happy');
+  clearTimeout(showChatter._t);
+  showChatter._t = setTimeout(() => { if (chatterToast) chatterToast.style.opacity = '0'; }, 2800);
+}
 function openMetaModal(mode = 'meta') {
   let m = $('metaModal');
   if (!m) { m = el('div', 'cottage-modal'); m.id = 'metaModal'; $('wrap').appendChild(m); }
@@ -104,11 +121,21 @@ function openMetaModal(mode = 'meta') {
       `🎹 Song streak: ${st.songBestStreak || 0}`,
     ].forEach(txt => statsGrid.append(el('div', 'cottage-note-chip', txt)));
     const tList = el('div', 'cottage-notes');
-    TROPHY_DEFS.forEach(([id, title, desc]) => {
+    TROPHY_DEFS.forEach(([id, title, desc, progFn]) => {
       const has = save.trophies.includes(id);
-      tList.append(el('div', 'cottage-note-chip', `${has ? '🏆' : '🔒'} ${title} — ${desc}`));
+      const [curV, maxV] = progFn();
+      const pct = Math.round((curV / Math.max(1, maxV)) * 100);
+      const chip = el('div', 'cottage-note-chip');
+      chip.append(el('div', null, `${has ? '🏆' : '🔒'} ${title} (${curV}/${maxV}) — ${desc}`));
+      const bar = el('div', 'trophy-bar');
+      const fill = document.createElement('i');
+      fill.style.width = `${pct}%`;
+      bar.append(fill);
+      chip.append(bar);
+      tList.append(chip);
     });
-    card.append(diffRow, statsGrid, tList, row(btn('Replay Tutorial', () => openMetaModal('tutorial'))));
+    const decoRow = el('div', 'cottage-note-chip', `✨ Village lanterns unlock automatically when all 4 houses are completed (${HOUSES.filter(h => save.done[h.id]).length}/4 done).`);
+    card.append(diffRow, statsGrid, tList, decoRow, row(btn('💬 Villager Chatter', showChatter), btn('Replay Tutorial', () => openMetaModal('tutorial'))));
   }
   m.appendChild(card);
   m.hidden = false;

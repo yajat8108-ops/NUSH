@@ -53,4 +53,6 @@ button:disabled{opacity:.45;cursor:default}
 .jigsaw-tile{padding:0;border-radius:8px;border:2px solid #e7cfa8;background-size:300% 300%;background-repeat:no-repeat;box-shadow:none;aspect-ratio:1/1}
 .jigsaw-tile.selected{border-color:var(--berry);transform:scale(.95)}
 .song-keys{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.trophy-bar{height:6px;background:#efe0c6;border-radius:999px;overflow:hidden;margin-top:4px}
+.trophy-bar>i{display:block;height:100%;background:var(--berry);border-radius:999px}
 details summary{cursor:pointer}details p{margin:6px 0 0}
