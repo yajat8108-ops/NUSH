@@ -5,6 +5,14 @@ import { motion, AnimatePresence } from 'framer-motion';
 
 type ChapterId = 'library' | 'escape' | 'kiss' | 'hackathon' | 'finale';
 type Phase = 'title' | 'playing' | 'chapter_clear' | 'gameover' | 'victory';
+type OutfitSet = 'auto' | 'samvitya' | 'traditional' | 'squid';
+
+const OUTFIT_LABELS: Record<OutfitSet, string> = {
+  auto: '✨ Auto Fit',
+  samvitya: '🧥 Samvitya Puffers',
+  traditional: '🪔 Traditional Fits',
+  squid: '🟥 Squid Game Set',
+};
 
 interface ChapterMeta {
   id: ChapterId;
@@ -269,6 +277,7 @@ export default function StolenMinutesGame() {
   const [lastQuote, setLastQuote] = useState<string>(LOVE_QUOTES[0]);
   const [singleChapterMode, setSingleChapterMode] = useState<boolean>(false);
   const [kissCount, setKissCount] = useState<number>(0);
+  const [outfit, setOutfit] = useState<OutfitSet>('auto');
 
   useEffect(() => {
     setSave(loadSave());
@@ -290,6 +299,7 @@ export default function StolenMinutesGame() {
     flashColor: '#fff',
     invulnUntil: 0,
     singleChapterMode: false,
+    outfit: 'auto' as OutfitSet,
 
     particles: [] as Particle[],
     floats: [] as FloatingText[],
@@ -679,64 +689,184 @@ export default function StolenMinutesGame() {
       ctx.restore();
     };
 
+    const resolveOutfit = (): Exclude<OutfitSet, 'auto'> => {
+      const s = simRef.current;
+      if (s.outfit !== 'auto') return s.outfit;
+      if (s.phase === 'title') return 'samvitya';
+      if (s.chapterIdx === 3) return 'squid'; // Indore Hackathon photo
+      if (s.chapterIdx === 2 || s.chapterIdx === 0) return 'traditional'; // Food Fest traditional fits
+      return 'samvitya'; // Samvitya fairy lights & 8 PM escape matching puffers
+    };
+
     const drawAvatar = (x: number, y: number, bodyColor: string, hairColor: string, label: string, blush = true) => {
       ctx.save();
       ctx.translate(x, y);
       const isYajat = label === 'Yajat' || bodyColor === '#3b5998';
       const isNush = label === 'Nush' || bodyColor === '#f06292';
+      const fit = resolveOutfit();
+
       // Soft ground shadow
-      ctx.fillStyle = 'rgba(0,0,0,0.32)';
+      ctx.fillStyle = 'rgba(0,0,0,0.34)';
       ctx.beginPath();
-      ctx.ellipse(0, 23, 17, 6.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 24, 18, 6.5, 0, 0, Math.PI * 2);
       ctx.fill();
+
       // Subtle rim glow behind character
-      const rim = ctx.createRadialGradient(0, -4, 4, 0, -4, 28);
-      rim.addColorStop(0, isNush ? 'rgba(255,150,190,0.22)' : 'rgba(130,190,255,0.2)');
+      const rim = ctx.createRadialGradient(0, -4, 4, 0, -4, 30);
+      rim.addColorStop(0, isNush ? 'rgba(255,155,195,0.22)' : 'rgba(255,210,130,0.2)');
       rim.addColorStop(1, 'rgba(255,255,255,0)');
       ctx.fillStyle = rim;
       ctx.beginPath();
-      ctx.arc(0, -4, 28, 0, Math.PI * 2);
+      ctx.arc(0, -4, 30, 0, Math.PI * 2);
       ctx.fill();
-      // Body with soft gradient highlight
-      const bg = ctx.createLinearGradient(-13, -4, 13, 22);
-      bg.addColorStop(0, bodyColor);
-      bg.addColorStop(1, '#1d1428');
-      ctx.fillStyle = bg;
-      ctx.beginPath();
-      ctx.roundRect(-13.5, -4, 27, 26, 10);
-      ctx.fill();
-      // Collar / scarf detail
-      if (isYajat) {
-        ctx.fillStyle = '#f2d08a';
+
+      // Long flowing dark hair behind Nush (matches real photos)
+      if (isNush && fit !== 'squid') {
+        ctx.fillStyle = '#1d161b';
         ctx.beginPath();
-        ctx.roundRect(-11, -5, 22, 6, 3);
+        ctx.roundRect(-14, -14, 28, 30, 10);
         ctx.fill();
       }
+
+      // ---- OUTFITS FROM REAL PHOTOS ----
+      if (fit === 'squid') {
+        // Indore Hackathon Squid Game cutout jumpsuit (#e02b20 with black zip & belt)
+        ctx.fillStyle = '#e02b20';
+        ctx.beginPath();
+        ctx.roundRect(-14.5, -5, 29, 28, 10);
+        ctx.fill();
+        // Red hood rim behind head
+        ctx.strokeStyle = '#e02b20';
+        ctx.lineWidth = 4.5;
+        ctx.beginPath();
+        ctx.arc(0, -11, 15.5, 0, Math.PI * 2);
+        ctx.stroke();
+        // Black center zipper & belt
+        ctx.fillStyle = '#1a1518';
+        ctx.fillRect(-1.5, -5, 3, 27);
+        ctx.fillRect(-14.5, 9, 29, 3.2);
+      } else if (fit === 'traditional') {
+        if (isYajat) {
+          // Cream kurta with colorful coral/mint/mustard vertical dashes (foodfest-traditional-golden.jpg)
+          ctx.fillStyle = '#f4ead8';
+          ctx.beginPath();
+          ctx.roundRect(-14, -4, 28, 28, 9);
+          ctx.fill();
+          const dashCols = ['#d96b6b', '#6ab09b', '#d9a441', '#c77f99'];
+          for (let r = 0; r < 4; r++) {
+            for (let c = 0; c < 4; c++) {
+              ctx.fillStyle = dashCols[(r + c) % dashCols.length];
+              ctx.fillRect(-10 + c * 6, -1 + r * 6, 2.2, 4);
+            }
+          }
+          // Mandarin collar placket
+          ctx.strokeStyle = '#d4c3a3';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(0, -4); ctx.lineTo(0, 7);
+          ctx.stroke();
+        } else {
+          // Yellow-gold & magenta embroidered kurti + blush-pink dupatta (foodfest-traditional-golden.jpg)
+          ctx.fillStyle = '#e5b23a';
+          ctx.beginPath();
+          ctx.roundRect(-14, -4, 28, 28, 9);
+          ctx.fill();
+          // Embroidered pink center panel
+          ctx.fillStyle = '#df5c82';
+          ctx.fillRect(-5, -3, 10, 26);
+          ctx.fillStyle = '#ffe599';
+          for (let i = 0; i < 4; i++) {
+            ctx.fillRect(-2, i * 6, 4, 2);
+          }
+          // Flowing blush-pink dupatta draped over shoulders
+          ctx.fillStyle = 'rgba(242, 158, 176, 0.85)';
+          ctx.beginPath();
+          ctx.roundRect(-16, -2, 6.5, 24, 3);
+          ctx.roundRect(9.5, -2, 6.5, 24, 3);
+          ctx.fill();
+        }
+      } else {
+        // Default: Samvitya Fairy Lights matching puffer jackets (samvitya-fairylights-1.jpg)
+        if (isYajat) {
+          // Cream hoodie base (#ebe5d8)
+          ctx.fillStyle = '#ebe5d8';
+          ctx.beginPath();
+          ctx.roundRect(-14, -4, 28, 26, 9);
+          ctx.fill();
+          // Open mustard-gold puffer jacket sides (#c9973b) with horizontal seams
+          ctx.fillStyle = '#c9973b';
+          ctx.beginPath();
+          ctx.roundRect(-15.5, -4, 10, 26, 5);
+          ctx.roundRect(5.5, -4, 10, 26, 5);
+          ctx.fill();
+          ctx.strokeStyle = '#9c6e1f';
+          ctx.lineWidth = 1;
+          for (let s = 3; s <= 18; s += 5) {
+            ctx.beginPath(); ctx.moveTo(-15, s); ctx.lineTo(-6, s); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(6, s); ctx.lineTo(15, s); ctx.stroke();
+          }
+          // Dark charcoal cuffs
+          ctx.fillStyle = '#43454a';
+          ctx.fillRect(-15.5, 19, 6, 3.5);
+          ctx.fillRect(9.5, 19, 6, 3.5);
+          // Cream hoodie collar buttons
+          ctx.fillStyle = '#c9c1b2';
+          ctx.beginPath(); ctx.arc(0, 0, 1.3, 0, Math.PI * 2); ctx.arc(0, 4, 1.3, 0, Math.PI * 2); ctx.fill();
+        } else {
+          // Charcoal-graphite puffer jacket (#4f4b4d) over black top + grey jeans hem
+          ctx.fillStyle = '#242124';
+          ctx.beginPath();
+          ctx.roundRect(-13.5, -4, 27, 25, 9);
+          ctx.fill();
+          ctx.fillStyle = '#524d50';
+          ctx.beginPath();
+          ctx.roundRect(-15, -4, 11.5, 22, 6);
+          ctx.roundRect(3.5, -4, 11.5, 22, 6);
+          ctx.fill();
+          ctx.strokeStyle = '#363235';
+          ctx.lineWidth = 1;
+          for (let s = 2; s <= 14; s += 4.5) {
+            ctx.beginPath(); ctx.moveTo(-14.5, s); ctx.lineTo(-4, s); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(4, s); ctx.lineTo(14.5, s); ctx.stroke();
+          }
+          // Grey jeans rim at bottom
+          ctx.fillStyle = '#7e838c';
+          ctx.beginPath();
+          ctx.roundRect(-12, 18, 24, 6, 3);
+          ctx.fill();
+        }
+      }
+
       // Head
-      ctx.fillStyle = '#ffe5cf';
+      ctx.fillStyle = '#f2cbb0';
       ctx.beginPath();
       ctx.arc(0, -11, 13.5, 0, Math.PI * 2);
       ctx.fill();
-      // Hair
-      ctx.fillStyle = hairColor;
-      ctx.beginPath();
-      ctx.arc(0, -14, 14, Math.PI, 0);
-      ctx.fill();
-      if (isNush) {
-        // Cute side bow
-        ctx.fillStyle = '#ff5c8a';
+
+      // Subtle light beard/stubble for Yajat
+      if (isYajat) {
+        ctx.fillStyle = 'rgba(42, 30, 28, 0.24)';
         ctx.beginPath();
-        ctx.ellipse(-9, -22, 5, 3, -0.35, 0, Math.PI * 2);
-        ctx.ellipse(-3, -24, 5, 3, 0.35, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#ffe17d';
-        ctx.beginPath();
-        ctx.arc(-6, -23, 2.2, 0, Math.PI * 2);
+        ctx.arc(0, -8.5, 11.5, 0.25, Math.PI - 0.25);
         ctx.fill();
       }
+
+      // Hair
+      ctx.fillStyle = '#1b141a';
+      ctx.beginPath();
+      ctx.arc(0, -14.5, 14, Math.PI, 0);
+      ctx.fill();
+      if (isYajat) {
+        // Wavy parted tuft
+        ctx.beginPath();
+        ctx.ellipse(-6, -21, 8, 4.5, -0.25, 0, Math.PI * 2);
+        ctx.ellipse(6, -21, 8, 4.5, 0.25, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       // Blinking eyes
       const blink = Math.sin(simRef.current.time * 0.9 + (isNush ? 2 : 0)) > 0.97;
-      ctx.fillStyle = '#2b1e2e';
+      ctx.fillStyle = '#241822';
       if (blink) {
         ctx.fillRect(-6.5, -10.5, 4, 1.4);
         ctx.fillRect(2.5, -10.5, 4, 1.4);
@@ -745,24 +875,25 @@ export default function StolenMinutesGame() {
         ctx.arc(-4.5, -10.5, 2, 0, Math.PI * 2);
         ctx.arc(4.5, -10.5, 2, 0, Math.PI * 2);
         ctx.fill();
-        // Eye sparkles
         ctx.fillStyle = '#fff';
         ctx.beginPath();
         ctx.arc(-3.8, -11.3, 0.8, 0, Math.PI * 2);
         ctx.arc(5.2, -11.3, 0.8, 0, Math.PI * 2);
         ctx.fill();
       }
+
       if (isYajat) {
-        // Tiny glasses frames
-        ctx.strokeStyle = 'rgba(40,28,38,0.85)';
-        ctx.lineWidth = 1.2;
-        ctx.strokeRect(-8, -13.5, 6.5, 5.2);
-        ctx.strokeRect(1.5, -13.5, 6.5, 5.2);
+        // Rectangular dark glasses (matches real photos)
+        ctx.strokeStyle = 'rgba(28,22,30,0.9)';
+        ctx.lineWidth = 1.3;
+        ctx.strokeRect(-8, -13.6, 6.6, 5.2);
+        ctx.strokeRect(1.4, -13.6, 6.6, 5.2);
         ctx.beginPath();
-        ctx.moveTo(-1.5, -11);
-        ctx.lineTo(1.5, -11);
+        ctx.moveTo(-1.4, -11);
+        ctx.lineTo(1.4, -11);
         ctx.stroke();
       }
+
       // Warm smile
       ctx.strokeStyle = '#7a4548';
       ctx.lineWidth = 1.3;
@@ -770,18 +901,17 @@ export default function StolenMinutesGame() {
       ctx.arc(0, -7.8, 3.2, 0.2, Math.PI - 0.2);
       ctx.stroke();
       if (blush) {
-        ctx.fillStyle = 'rgba(255,110,145,0.48)';
+        ctx.fillStyle = 'rgba(255,110,145,0.38)';
         ctx.beginPath();
-        ctx.ellipse(-7.5, -7, 3.2, 1.7, 0, 0, Math.PI * 2);
-        ctx.ellipse(7.5, -7, 3.2, 1.7, 0, 0, Math.PI * 2);
+        ctx.ellipse(-7.5, -7, 3, 1.6, 0, 0, Math.PI * 2);
+        ctx.ellipse(7.5, -7, 3, 1.6, 0, 0, Math.PI * 2);
         ctx.fill();
       }
-      // Small name tag
       if (label) {
         ctx.font = 'bold 10px ui-sans-serif, system-ui, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillStyle = 'rgba(255,255,255,0.9)';
-        ctx.fillText(label, 0, -31);
+        ctx.fillStyle = 'rgba(255,255,255,0.92)';
+        ctx.fillText(label, 0, -32);
       }
       ctx.restore();
     };
@@ -1684,6 +1814,14 @@ export default function StolenMinutesGame() {
     if (audioRef.current) audioRef.current.muted = next;
   };
 
+  const cycleOutfit = () => {
+    const order: OutfitSet[] = ['auto', 'samvitya', 'traditional', 'squid'];
+    const next = order[(order.indexOf(outfit) + 1) % order.length];
+    setOutfit(next);
+    simRef.current.outfit = next;
+    audioRef.current?.noteTick();
+  };
+
   const chapter = CHAPTERS[chapterIdx];
   const grade = score >= 1900 ? 'S+' : score >= 1450 ? 'S' : score >= 1000 ? 'A' : 'B';
 
@@ -1719,6 +1857,13 @@ export default function StolenMinutesGame() {
               )}
             </>
           )}
+          <button
+            onClick={cycleOutfit}
+            className="px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 active:scale-[0.97] transition-[transform,background-color] duration-150"
+            title="Switch matching outfit set"
+          >
+            {OUTFIT_LABELS[outfit]}
+          </button>
           <button
             onClick={toggleMute}
             className="px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 active:scale-[0.97] transition-[transform,background-color] duration-150"

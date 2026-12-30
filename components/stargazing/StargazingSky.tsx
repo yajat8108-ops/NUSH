@@ -70,8 +70,9 @@ export default function StargazingSky() {
   const { unlockAchievement } = useUniverseStore();
   const [selectedConstellation, setSelectedConstellation] = useState<ConstellationInfo | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const triggerShowerRef = useRef<(() => void) | null>(null);
 
-  // Background Starfield & Shooting Stars Animation
+  // Background Starfield, Drifting Nebula, Crescent Moon & Rich Meteor Shower Animation
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -79,37 +80,201 @@ export default function StargazingSky() {
     if (!ctx) return;
 
     let animId: number;
-    let width = (canvas.width = canvas.offsetWidth);
-    let height = (canvas.height = canvas.offsetHeight);
+    let width = canvas.offsetWidth || 800;
+    let height = canvas.offsetHeight || 580;
 
-    const stars = Array.from({ length: 140 }, () => ({
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = canvas.offsetWidth || 800;
+      height = canvas.offsetHeight || 580;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resize();
+
+    const starColors = ['#ffffff', '#ffe8cc', '#d6e6ff', '#ffd6e7', '#fff5b8'];
+    const stars = Array.from({ length: 220 }, (_, i) => ({
       x: Math.random() * width,
       y: Math.random() * height,
-      radius: Math.random() * 1.6 + 0.6,
-      alpha: Math.random(),
-      speed: Math.random() * 0.02 + 0.005,
+      radius: Math.random() < 0.12 ? Math.random() * 1.4 + 1.5 : Math.random() * 1.2 + 0.45,
+      phase: Math.random() * Math.PI * 2,
+      twinkleSpeed: Math.random() * 0.03 + 0.008,
+      driftX: (Math.random() - 0.5) * 0.04,
+      color: starColors[i % starColors.length],
+      flare: Math.random() < 0.09,
     }));
 
-    // Shooting stars system
-    let shootingStar: { x: number; y: number; length: number; speed: number; opacity: number } | null = null;
-    let nextShootingStarTime = Date.now() + 3000;
+    // Floating cosmic dust motes
+    const motes = Array.from({ length: 34 }, () => ({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      vx: (Math.random() - 0.5) * 0.18,
+      vy: -0.08 - Math.random() * 0.14,
+      r: Math.random() * 2 + 0.9,
+      a: Math.random() * 0.35 + 0.1,
+    }));
+
+    interface Meteor {
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+      len: number;
+      life: number;
+      maxLife: number;
+      width: number;
+      hue: string;
+      headColor: string;
+    }
+
+    interface Spark {
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+      life: number;
+      maxLife: number;
+      color: string;
+    }
+
+    const meteors: Meteor[] = [];
+    const sparks: Spark[] = [];
+
+    const spawnMeteor = (isFireball = false, fromTop = false) => {
+      const palette = [
+        { hue: 'rgba(255, 225, 150,', head: '#fff9e6' },
+        { hue: 'rgba(255, 130, 185,', head: '#fff0f7' },
+        { hue: 'rgba(150, 220, 255,', head: '#eefaff' },
+        { hue: 'rgba(205, 175, 255,', head: '#f6f0ff' },
+      ];
+      const pick = palette[Math.floor(Math.random() * palette.length)];
+      const angle = (26 + Math.random() * 14) * (Math.PI / 180);
+      const speed = isFireball ? 9.5 + Math.random() * 3.5 : 6.2 + Math.random() * 4.2;
+      meteors.push({
+        x: fromTop ? Math.random() * width * 0.9 : Math.random() * width * 0.72 - 60,
+        y: fromTop ? -20 : Math.random() * height * 0.38 - 30,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        len: isFireball ? 190 + Math.random() * 70 : 95 + Math.random() * 85,
+        life: 0,
+        maxLife: isFireball ? 110 : 65 + Math.random() * 40,
+        width: isFireball ? 3.8 : 1.7 + Math.random() * 1.1,
+        hue: pick.hue,
+        headColor: pick.head,
+      });
+    };
+
+    // Launch a celebratory shower immediately & expose to Wish button
+    const launchShower = () => {
+      for (let i = 0; i < 6; i++) {
+        setTimeout(() => spawnMeteor(i === 0, true), i * 190);
+      }
+    };
+    triggerShowerRef.current = launchShower;
+    spawnMeteor(true, true);
+    setTimeout(() => spawnMeteor(false, false), 900);
+
+    let nextMeteorAt = performance.now() + 1800;
+    let t = 0;
 
     const render = () => {
+      t += 0.01;
       ctx.clearRect(0, 0, width, height);
 
-      // Deep celestial nebula gradient
-      const grad = ctx.createRadialGradient(width * 0.5, height * 0.45, 60, width * 0.5, height * 0.45, width * 0.75);
-      grad.addColorStop(0, 'rgba(185, 174, 245, 0.12)');
-      grad.addColorStop(0.4, 'rgba(255, 92, 142, 0.08)');
-      grad.addColorStop(0.8, 'rgba(124, 58, 237, 0.04)');
-      grad.addColorStop(1, 'transparent');
-      ctx.fillStyle = grad;
+      // Slowly drifting layered nebula clouds
+      const neb1 = ctx.createRadialGradient(
+        width * (0.48 + Math.sin(t * 0.35) * 0.08),
+        height * (0.42 + Math.cos(t * 0.25) * 0.06),
+        40,
+        width * 0.5,
+        height * 0.45,
+        width * 0.72
+      );
+      neb1.addColorStop(0, 'rgba(185, 174, 245, 0.16)');
+      neb1.addColorStop(0.38, 'rgba(255, 92, 142, 0.10)');
+      neb1.addColorStop(0.75, 'rgba(88, 42, 185, 0.06)');
+      neb1.addColorStop(1, 'transparent');
+      ctx.fillStyle = neb1;
       ctx.fillRect(0, 0, width, height);
 
-      // Draw glowing constellation lines
+      const neb2 = ctx.createRadialGradient(
+        width * (0.24 + Math.cos(t * 0.28) * 0.06),
+        height * (0.68 + Math.sin(t * 0.3) * 0.05),
+        20,
+        width * 0.24,
+        height * 0.68,
+        width * 0.45
+      );
+      neb2.addColorStop(0, 'rgba(72, 185, 255, 0.10)');
+      neb2.addColorStop(0.6, 'rgba(130, 80, 220, 0.04)');
+      neb2.addColorStop(1, 'transparent');
+      ctx.fillStyle = neb2;
+      ctx.fillRect(0, 0, width, height);
+
+      // Soft crescent moon with ambient halo
+      const mx = width * 0.87;
+      const my = height * 0.18;
+      const moonHalo = ctx.createRadialGradient(mx, my, 12, mx, my, 92);
+      moonHalo.addColorStop(0, 'rgba(255, 240, 200, 0.32)');
+      moonHalo.addColorStop(0.45, 'rgba(255, 210, 175, 0.08)');
+      moonHalo.addColorStop(1, 'transparent');
+      ctx.fillStyle = moonHalo;
+      ctx.beginPath();
+      ctx.arc(mx, my, 92, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#fff3d1';
+      ctx.beginPath();
+      ctx.arc(mx, my, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#090512';
+      ctx.beginPath();
+      ctx.arc(mx + 10, my - 6, 21, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Background twinkling starfield with cross-flares
+      stars.forEach((s) => {
+        s.phase += s.twinkleSpeed;
+        s.x += s.driftX;
+        if (s.x < 0) s.x = width;
+        if (s.x > width) s.x = 0;
+        const alpha = 0.25 + 0.75 * (Math.sin(s.phase) * 0.5 + 0.5);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = s.color;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+        ctx.fill();
+        if (s.flare && alpha > 0.7) {
+          ctx.strokeStyle = s.color;
+          ctx.lineWidth = 0.8;
+          ctx.beginPath();
+          ctx.moveTo(s.x - s.radius * 3.2, s.y);
+          ctx.lineTo(s.x + s.radius * 3.2, s.y);
+          ctx.moveTo(s.x, s.y - s.radius * 3.2);
+          ctx.lineTo(s.x, s.y + s.radius * 3.2);
+          ctx.stroke();
+        }
+      });
+      ctx.globalAlpha = 1;
+
+      // Floating stardust motes
+      motes.forEach((m) => {
+        m.x += m.vx;
+        m.y += m.vy;
+        if (m.y < -10) { m.y = height + 10; m.x = Math.random() * width; }
+        if (m.x < -10) m.x = width + 10;
+        if (m.x > width + 10) m.x = -10;
+        ctx.fillStyle = `rgba(255, 220, 235, ${m.a})`;
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Glowing constellation lines & star nodes
       CONSTELLATIONS.forEach((c) => {
-        ctx.strokeStyle = 'rgba(255, 158, 201, 0.35)';
-        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = 'rgba(255, 158, 201, 0.36)';
+        ctx.lineWidth = 1.25;
         ctx.setLineDash([4, 4]);
         ctx.beginPath();
         c.stars.forEach(([sx, sy], idx) => {
@@ -121,75 +286,103 @@ export default function StargazingSky() {
         ctx.stroke();
         ctx.setLineDash([]);
 
-        // Draw star nodes
         c.stars.forEach(([sx, sy]) => {
           const px = (sx / 100) * width;
           const py = (sy / 100) * height;
           ctx.beginPath();
           ctx.arc(px, py, 2.8, 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(255, 221, 140, 0.9)';
+          ctx.fillStyle = 'rgba(255, 221, 140, 0.92)';
           ctx.shadowColor = '#FF5C8E';
-          ctx.shadowBlur = 8;
+          ctx.shadowBlur = 10;
           ctx.fill();
           ctx.shadowBlur = 0;
         });
       });
 
-      // Draw background twinkling stars
-      stars.forEach((s) => {
-        s.alpha += s.speed;
-        if (s.alpha > 1 || s.alpha < 0.2) s.speed = -s.speed;
-
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(255, 255, 255, ${Math.abs(s.alpha)})`;
-        ctx.fill();
-      });
-
-      // Manage shooting stars
-      const now = Date.now();
-      if (!shootingStar && now > nextShootingStarTime) {
-        shootingStar = {
-          x: Math.random() * width * 0.8,
-          y: Math.random() * (height * 0.4),
-          length: Math.random() * 80 + 60,
-          speed: Math.random() * 8 + 6,
-          opacity: 1,
-        };
-        nextShootingStarTime = now + Math.random() * 6000 + 4000;
+      // Regular ambient meteor spawning
+      const now = performance.now();
+      if (now >= nextMeteorAt) {
+        spawnMeteor(Math.random() < 0.22, Math.random() < 0.4);
+        nextMeteorAt = now + 1100 + Math.random() * 1900;
       }
 
-      if (shootingStar) {
+      // Update & draw meteors with tapered glowing gradient tails
+      for (let i = meteors.length - 1; i >= 0; i--) {
+        const m = meteors[i];
+        m.x += m.vx;
+        m.y += m.vy;
+        m.life += 1;
+        const fade = m.life < 12 ? m.life / 12 : Math.max(0, 1 - (m.life - 12) / (m.maxLife - 12));
+        const mag = Math.hypot(m.vx, m.vy) || 1;
+        const tx = m.x - (m.vx / mag) * m.len;
+        const ty = m.y - (m.vy / mag) * m.len;
+
+        const tail = ctx.createLinearGradient(tx, ty, m.x, m.y);
+        tail.addColorStop(0, `${m.hue}0)`);
+        tail.addColorStop(0.7, `${m.hue}${(fade * 0.45).toFixed(3)})`);
+        tail.addColorStop(1, `${m.hue}${fade.toFixed(3)})`);
+        ctx.strokeStyle = tail;
+        ctx.lineWidth = m.width;
+        ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.moveTo(shootingStar.x, shootingStar.y);
-        ctx.lineTo(shootingStar.x + shootingStar.length, shootingStar.y + shootingStar.length * 0.6);
-        ctx.strokeStyle = `rgba(255, 255, 255, ${shootingStar.opacity})`;
-        ctx.lineWidth = 2;
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(m.x, m.y);
         ctx.stroke();
 
-        shootingStar.x += shootingStar.speed;
-        shootingStar.y += shootingStar.speed * 0.6;
-        shootingStar.opacity -= 0.025;
+        // Bright glowing meteor head
+        const headGlow = ctx.createRadialGradient(m.x, m.y, 0.5, m.x, m.y, m.width * 5);
+        headGlow.addColorStop(0, `rgba(255,255,255,${fade})`);
+        headGlow.addColorStop(0.4, `${m.hue}${(fade * 0.7).toFixed(3)})`);
+        headGlow.addColorStop(1, `${m.hue}0)`);
+        ctx.fillStyle = headGlow;
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, m.width * 5, 0, Math.PI * 2);
+        ctx.fill();
 
-        if (shootingStar.opacity <= 0 || shootingStar.x > width) {
-          shootingStar = null;
+        // Shed trailing sparks
+        if (Math.random() < 0.6) {
+          sparks.push({
+            x: m.x,
+            y: m.y,
+            vx: -m.vx * 0.12 + (Math.random() - 0.5) * 1.1,
+            vy: -m.vy * 0.12 + (Math.random() - 0.5) * 1.1,
+            life: 0,
+            maxLife: 18 + Math.random() * 14,
+            color: m.headColor,
+          });
+        }
+
+        if (m.life >= m.maxLife || m.x > width + 220 || m.y > height + 220) {
+          meteors.splice(i, 1);
         }
       }
+
+      // Meteor spark particles
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const sp = sparks[i];
+        sp.x += sp.vx;
+        sp.y += sp.vy;
+        sp.life += 1;
+        const a = Math.max(0, 1 - sp.life / sp.maxLife);
+        ctx.globalAlpha = a;
+        ctx.fillStyle = sp.color;
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, 1.5 * a + 0.4, 0, Math.PI * 2);
+        ctx.fill();
+        if (sp.life >= sp.maxLife) sparks.splice(i, 1);
+      }
+      ctx.globalAlpha = 1;
 
       animId = requestAnimationFrame(render);
     };
 
     render();
 
-    const handleResize = () => {
-      width = canvas.width = canvas.offsetWidth;
-      height = canvas.height = canvas.offsetHeight;
-    };
-    window.addEventListener('resize', handleResize);
-
+    window.addEventListener('resize', resize);
     return () => {
       cancelAnimationFrame(animId);
-      window.removeEventListener('resize', handleResize);
+      window.removeEventListener('resize', resize);
+      triggerShowerRef.current = null;
     };
   }, []);
 
@@ -201,6 +394,7 @@ export default function StargazingSky() {
 
   const handleWishOnStar = () => {
     SoundEngine.confettiPop();
+    triggerShowerRef.current?.();
     confetti({
       particleCount: 50,
       spread: 70,
