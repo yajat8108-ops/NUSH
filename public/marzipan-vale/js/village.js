@@ -97,8 +97,16 @@ const shadeM={};
 function blob(parent,x,y,z,w,d,op=.34){const m=shadeM[op]||(shadeM[op]=new T.MeshBasicMaterial({map:glowTex,color:0x1a0d08,transparent:true,opacity:op,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));const o=new T.Mesh(new T.PlaneGeometry(w,d),m);o.rotation.x=-Math.PI/2;o.position.set(x,y,z);parent.add(o);return o}
 doors.forEach(d=>blob(d.g,0,.025,0,5,4.2,.5));
 village.children.filter(o=>o.userData.body).forEach(c=>blob(village,c.position.x,.04,c.position.z,1.3,1.3,.45));
-/* far woodland */
-scatter(new T.IcosahedronGeometry(.8,1),mat('#ffffff',.95),420,o=>{let x,z;do{x=R(-34,34);z=R(-34,4)}while(Math.hypot(x,z)<13.5);const k=R(.45,1.15);o.position.set(x,ground(x,z)+k*.6,z);o.scale.set(k,k*R(.9,1.5),k);return pick(['#5f8f45','#79a44c','#8cb055','#4f7f48','#a3b65a'])});
+/* far woodland: instanced storybook pine trees with trunks & tiered crowns (3 draw calls total!) */
+{const tc=150,tp=[];
+ for(let i=0;i<tc;i++){let x,z;do{x=R(-34,34);z=R(-34,3.5)}while(Math.hypot(x,z)<13.5);
+  tp.push({x,z,y:ground(x,z),k:R(.65,1.45),ry:R(0,6.283),c:pick(['#467346','#518049','#5d8c4d','#3f6942','#6c9452'])})}
+ const trunkG=cyl(.09,.15,1.0,6);trunkG.translate(0,.5,0);
+ scatter(trunkG,mat('#704e36',.9),tc,(o,i)=>{const t=tp[i];o.position.set(t.x,t.y,t.z);o.scale.set(t.k,t.k,t.k);o.rotation.y=t.ry});
+ const lowG=new T.ConeGeometry(.95,1.9,7);lowG.translate(0,1.55,0);
+ scatter(lowG,mat('#ffffff',.9),tc,(o,i)=>{const t=tp[i];o.position.set(t.x,t.y,t.z);o.scale.set(t.k,t.k,t.k);o.rotation.y=t.ry;return t.c});
+ const topG=new T.ConeGeometry(.68,1.55,7);topG.translate(0,2.5,0);
+ scatter(topG,mat('#ffffff',.88),tc,(o,i)=>{const t=tp[i];o.position.set(t.x,t.y,t.z);o.scale.set(t.k,t.k,t.k);o.rotation.y=t.ry;return '#'+new T.Color(t.c).offsetHSL(0,0,.05).getHexString()})}
 /* daisies */
 {const n=420,at=Array.from({length:n},()=>spot(3,13));
  scatter(new T.SphereGeometry(.07,7,4),mat('#ffffff',.6),n,(o,i)=>{const[x,z]=at[i];o.position.set(x,ground(x,z)+.2,z);o.scale.y=.3;return pick(['#fff8ee','#fff8ee','#ffc2d4','#ffe27a'])});
