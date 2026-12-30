@@ -32,15 +32,26 @@ const ARCHIVES: ArchiveItem[] = [
     url: '/calculator'
   },
   {
-    id: 'card',
-    title: 'Day 16 Handwritten Love Card',
-    subtitle: 'The original illustrated card',
-    date: 'Day 16 · July 8, 2026',
-    tag: 'Handmade Letter',
-    badgeColor: 'bg-rose-500',
-    icon: '💌',
-    description: 'The physical, handmade card created on Day 16 with heartfelt notes that Nush kept safe all this time.',
-    url: '#card'
+    id: 'apology_standalone',
+    title: 'Original Apology Calc (Standalone)',
+    subtitle: 'The first standalone HTML calculator gift',
+    date: 'July 2026',
+    tag: 'Standalone Gift',
+    badgeColor: 'bg-cyan-500',
+    icon: '✨',
+    description: 'The original standalone apology calculator HTML experience preserved intact in the archive.',
+    url: '/apology-calc-standalone/index.html'
+  },
+  {
+    id: 'month1',
+    title: 'Month 1 Anniversary Site',
+    subtitle: '3D hearts, letter & our first 30 days',
+    date: 'July 22, 2026',
+    tag: 'Three.js & Letter',
+    badgeColor: 'bg-indigo-500',
+    icon: '🌙',
+    description: 'The original 1-Month Anniversary website with floating 3D Three.js hearts, heartfelt letter, and our first reasons.',
+    url: '/onemonth/index.html'
   },
   {
     id: 'gfday',
@@ -62,23 +73,23 @@ const ARCHIVES: ArchiveItem[] = [
     badgeColor: 'bg-purple-500',
     icon: '🐻',
     description: 'The iconic 2-month milestone: The 8:00 PM VIT Bhopal guard escape route map, 60 reasons scratch grid, teddy Yajat, and 35mm photo reel.',
-    url: '#route-map'
+    url: '#timeline-escape'
   },
   {
-    id: 'month3',
-    title: 'Month 3 Live Edition (Quarter Year!)',
-    subtitle: '90 Days of Us, Library Dates & All-Night Call',
-    date: 'September 22, 2026 · Current',
-    tag: 'Active Live Milestone',
-    badgeColor: 'bg-amber-500',
-    icon: '👑',
-    description: 'The newest chapter: Library study dates, the 2nd month all-night video call, deleting music apps for her voice, and endless arcade survival mode!',
-    url: '#'
+    id: 'dollhouse',
+    title: 'Our Little Dollhouse (3D)',
+    subtitle: 'Walkable 2-floor sculpted 3D dream house',
+    date: 'December 2026',
+    tag: 'Interactive 3D World',
+    badgeColor: 'bg-rose-500',
+    icon: '🏡',
+    description: 'Explore 8 furnished rooms, Daylight / Golden Hour / Cozy Night lighting, fireflies, room memories, and dress presets.',
+    url: '/dollhouse/index.html'
   }
 ];
 
 export default function TimeMachineVault() {
-  const { isTimeMachineOpen, setTimeMachineOpen } = useUniverseStore();
+  const { isTimeMachineOpen, setTimeMachineOpen, setActiveTab } = useUniverseStore();
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewTitle, setPreviewTitle] = useState<string>('');
 
@@ -95,13 +106,21 @@ export default function TimeMachineVault() {
 
   const handleOpenSite = (item: ArchiveItem) => {
     SoundEngine.chime();
-    if (item.url.startsWith('#')) {
+    if (item.url === '#timeline-escape') {
+      closeModal();
+      setActiveTab('timeline');
+      setTimeout(() => {
+        const el = document.querySelector('#tab-timeline');
+        if (el) el.scrollIntoView({ behavior: 'smooth' });
+      }, 120);
+    } else if (item.url.startsWith('#')) {
       closeModal();
       const el = document.querySelector(item.url);
       if (el) el.scrollIntoView({ behavior: 'smooth' });
     } else {
       setPreviewUrl(item.url);
       setPreviewTitle(item.title);
+      setTimeMachineOpen(true);
     }
   };
 

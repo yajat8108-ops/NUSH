@@ -15,14 +15,18 @@ export function isGithubStoreConfigured(): boolean {
 
 /**
  * Shared server-side login/authorization check for sync, presence, and push routes.
- * When `SYNC_SECRET` is configured in the environment, requests must supply a matching
- * secret via `Authorization: Bearer <secret>` or `x-sync-secret: <secret>`.
- * Returns a 401 NextResponse if rejected, or `null` if the request is allowed.
+ * Fails CLOSED: if `SYNC_SECRET` is unset, requests are rejected with 503.
+ * Callers must supply a matching secret via `Authorization: Bearer <secret>`,
+ * `x-sync-secret: <secret>`, or the `nush_sync_session` cookie.
+ * Returns a NextResponse error if rejected, or `null` if the request is allowed.
  */
 export function requireSyncAuth(req: NextRequest): NextResponse | null {
   const expected = process.env.SYNC_SECRET;
   if (!expected) {
-    return null;
+    return NextResponse.json(
+      { error: 'SYNC_SECRET is not configured on the server' },
+      { status: 503 }
+    );
   }
 
   const authHeader = req.headers.get('authorization') || '';
@@ -30,7 +34,8 @@ export function requireSyncAuth(req: NextRequest): NextResponse | null {
     ? authHeader.slice(7).trim()
     : '';
   const headerSecret = req.headers.get('x-sync-secret')?.trim() || '';
-  const provided = bearer || headerSecret;
+  const cookieSecret = req.cookies.get('nush_sync_session')?.value?.trim() || '';
+  const provided = bearer || headerSecret || cookieSecret;
 
   if (!provided) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });

@@ -65,6 +65,17 @@ const TIMELINE_NODES: TimelineNode[] = [
     previewType: 'iframe',
   },
   {
+    id: 'apology_standalone',
+    date: 'July 22, 2026',
+    title: '✨ Original Standalone Apology Calc',
+    desc: 'The first standalone HTML version of the apology calculator gift.',
+    emoji: '✨',
+    type: 'project',
+    targetUrl: '/apology-calc-standalone/index.html',
+    previewType: 'iframe',
+    isExternal: true,
+  },
+  {
     id: 'gfday',
     date: 'August 1, 2026',
     title: '📼 GF Day Rewind VHS Tape',
@@ -168,6 +179,17 @@ const TIMELINE_NODES: TimelineNode[] = [
     type: 'kiss',
     targetUrl: '#letter',
     previewType: 'scroll',
+  },
+  {
+    id: 'dollhouse_site',
+    date: 'December 2026',
+    title: '🏡 Our Little Dollhouse (3D)',
+    desc: 'Interactive two-floor walkable 3D dollhouse with sculpted furniture, Golden Hour & Cozy Night lighting, fireflies, and room memories.',
+    emoji: '🏡',
+    type: 'project',
+    targetUrl: '/dollhouse/index.html',
+    previewType: 'iframe',
+    isExternal: true,
   },
 ];
 
