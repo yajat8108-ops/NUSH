@@ -34,18 +34,18 @@ function frame(now){const raw=(now-last)/1000,dt=Math.min(.05,raw);last=now;adap
  GAMES[view].update&&GAMES[view].update(dt);
  for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.l-=dt;p.v.y-=p.g*dt;p.m.position.addScaledVector(p.v,dt);p.m.scale.setScalar(Math.max(.001,p.s*Math.min(1,p.l/p.max*1.6)));if(p.l<=0){freeBit(p.m);parts.splice(i,1)}}
  sky.position.copy(camera.position);
- odd=!odd;if(view!=='village'||odd)renderer.shadowMap.needsUpdate=true;
- renderer.setRenderTarget(rt);renderer.render(scene,camera);stats.calls=renderer.info.render.calls;composite();
+ if(window.__mvFast){renderer.setRenderTarget(null);renderer.render(scene,camera);stats.calls=renderer.info.render.calls}
+ else{odd=!odd;if(view==='cake'&&odd)renderer.shadowMap.needsUpdate=true;renderer.setRenderTarget(rt);renderer.render(scene,camera);stats.calls=renderer.info.render.calls;composite()}
  requestAnimationFrame(frame)}
 sun.position.set(-10,11,5);resize();renderer.compile(scene,camera);show('village');renderer.shadowMap.needsUpdate=true;cam.p.copy(cam.gp);cam.t.copy(cam.gt);GAMES.village.start();
 const stats={calls:0};
-window.__mvFast=false;
-try{window.__mvFast=localStorage.getItem('vale-fast')==='1'}catch(e){}
+window.__mvFast=true;
+try{const savedFx=localStorage.getItem('vale-fast');if(savedFx==='0')window.__mvFast=false;else if(savedFx==='1')window.__mvFast=true}catch(e){}
 const gfxBtn=$('gfx');
 if(gfxBtn){
   const syncGfx=()=>{gfxBtn.textContent=window.__mvFast?'FX: Fast':'FX: Rich';gfxBtn.setAttribute('aria-pressed',window.__mvFast);gfxBtn.classList.toggle('on',window.__mvFast)};
   syncGfx();
-  gfxBtn.onclick=()=>{window.__mvFast=!window.__mvFast;try{localStorage.setItem('vale-fast',window.__mvFast?'1':'0')}catch(e){}syncGfx();gfxBtn.blur()};
+  gfxBtn.onclick=()=>{window.__mvFast=!window.__mvFast;try{localStorage.setItem('vale-fast',window.__mvFast?'1':'0')}catch(e){}resize();renderer.shadowMap.needsUpdate=true;syncGfx();gfxBtn.blur()};
 }
 window.__vale={stats,enter,GAMES,view:()=>view};
 requestAnimationFrame(frame);

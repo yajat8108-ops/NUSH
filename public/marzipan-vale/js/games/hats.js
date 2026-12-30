@@ -16,7 +16,7 @@
   if(i===3){const tm=mat(c,.8,{map:temp(noiseTex('#f0d48c',['#d9b35e','#ffe7a8'],900,3,2))});M(cyl(.78,.8,.05),tm,null,h);M(ball(.4),tm,[0,.04,0],h).scale.set(1,.8,1);M(cyl(.4,.41,.1),mat('#4f9a54',.6),[0,.08,0],h)}
   h.position.set(0,1.66,.02);hatG.userData={y:1.4,v:0}}
  function glasses(i){free(glassG);glassG.clear();if(i<0)return;const fm=mat(GLASS[i][1],.3,{metalness:.5});
-  const lens=new T.MeshPhysicalMaterial({color:0xffffff,roughness:.02,transmission:.95,transparent:true,opacity:.3,clearcoat:1,depthWrite:false});
+  const lens=new T.MeshStandardMaterial({color:0xffffff,roughness:.08,metalness:.1,transparent:true,opacity:.28,depthWrite:false});
   const sides=i===3?[1]:[-1,1];sides.forEach(s=>{const e=new T.Group();e.position.set(s*.25,1.17,.82);e.rotation.y=s*.16;glassG.add(e);
    let pts=[];const n=i===1?4:i===2?10:32;for(let k=0;k<n;k++){const a=k/n*Math.PI*2+(i===1?Math.PI/4:Math.PI/2),r=i===2?(k%2?.14:.27):i===1?.26:.2;pts.push(V(Math.cos(a)*r,Math.sin(a)*r,0))}
    const curve=new T.CatmullRomCurve3(pts,true,i===0||i===3?'centripetal':'catmullrom',.02);M(new T.TubeGeometry(curve,96,.022,8,true),fm,null,e);

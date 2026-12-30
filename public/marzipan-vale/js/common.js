@@ -17,7 +17,7 @@ function goals(){const a=innerWidth/Math.max(1,$('wrap').clientHeight);
  if(view==='village'){const k=Math.max(1,1.35/a);cam.gp.set(0,7.4*k,18*k);cam.gt.set(0,2.3,-2)}
  else{const r=ROOM[view],t=V(...r.t).add(r.o),k=Math.max(1,(r.w/7)*1.15/a);cam.gt.copy(t);cam.gp.set(...r.p).add(r.o).sub(t).multiplyScalar(k).add(t)}}
 let quality=1;
-function resize(){const w=$('wrap').clientWidth,h=$('wrap').clientHeight,d=Math.min(devicePixelRatio||1,1.75)*quality;renderer.setPixelRatio(d);renderer.setSize(w,h,false);const W=Math.max(4,w*d|0),H=Math.max(4,h*d|0);rt.setSize(W,H);[half,soft].forEach(t=>t.setSize(W>>1,H>>1));[q1,q2].forEach(t=>t.setSize(Math.max(2,W>>2),Math.max(2,H>>2)));[e1,e2].forEach(t=>t.setSize(Math.max(2,W>>3),Math.max(2,H>>3)));wide=w/h;camera.aspect=wide;
+function resize(){const w=$('wrap').clientWidth,h=$('wrap').clientHeight,d=Math.min(devicePixelRatio||1,phone?1.0:1.25)*quality;renderer.setPixelRatio(d);renderer.setSize(w,h,false);const W=Math.max(4,w*d|0),H=Math.max(4,h*d|0);if(!window.__mvFast){rt.setSize(W,H);[half,soft].forEach(t=>t.setSize(W>>1,H>>1));[q1,q2].forEach(t=>t.setSize(Math.max(2,W>>2),Math.max(2,H>>2)));[e1,e2].forEach(t=>t.setSize(Math.max(2,W>>3),Math.max(2,H>>3)));}wide=w/h;camera.aspect=wide;
  /* lift the scene above the control tray */
  camera.setViewOffset(w,h,0,view==='village'?h*.02:h*.11,w,h);camera.updateProjectionMatrix();goals()}
 addEventListener('resize',resize);
@@ -31,7 +31,7 @@ function enter(v){if(busy||v===view)return;busy=true;sPop();
   post.uniforms.tilt.value=v==='village'?1:.14;$('back').hidden=v==='village';
   $('h').textContent=v==='village'?'Marzipan Vale':HOUSES.find(h=>h.id===v).name;
   $('sub').textContent={village:'Tap a house to step inside',pairs:'Find every matching pair',cake:'Bake the cake on the order card',shop:'Dress up your friend'}[v];
-  $('order').hidden=true;GAMES[v].start();if(keys)tray.querySelector('button:not(:disabled)')?.focus();$('fade').style.opacity=0;busy=false},calm?380:1050)}
+  $('order').hidden=true;GAMES[v].start();renderer.shadowMap.needsUpdate=true;if(keys)tray.querySelector('button:not(:disabled)')?.focus();$('fade').style.opacity=0;busy=false},calm?380:1050)}
 $('back').onclick=()=>enter('village');
 function ui(...rows){const a=document.activeElement,was=tray.contains(a)?a.textContent:null;tray.textContent='';rows.forEach(r=>r&&tray.append(r));
  if(HELP[view]){const d=el('details','msg');d.open=helpOpen;d.append(el('summary',null,'How to play'),el('p',null,HELP[view]));d.ontoggle=()=>helpOpen=d.open;tray.append(d)}

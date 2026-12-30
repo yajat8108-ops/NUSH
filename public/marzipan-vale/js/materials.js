@@ -5,7 +5,7 @@ const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let renderer;
 try{renderer=new T.WebGLRenderer({canvas:$('c'),antialias:false,powerPreference:'high-performance'})}
 catch(e){tray.textContent='This browser could not start 3D graphics (WebGL). Try another browser or device.';throw e}
-renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
 /* scene renders in linear HDR; tone mapping happens in the final composite */
 
 const ease=(a,dt)=>1-Math.pow(1-a,dt*60);
@@ -13,7 +13,7 @@ const phone=matchMedia('(pointer: coarse)').matches&&Math.min(screen.width,scree
 /* ---------- materials ---------- */
 const col=h=>new T.Color(h).convertSRGBToLinear();
 const mat=(c,r=.75,o={})=>new T.MeshStandardMaterial(Object.assign({color:col(c),roughness:r},o));
-const phys=(c,o={})=>new T.MeshPhysicalMaterial(Object.assign({color:col(c)},o));
+const phys=(c,o={})=>new T.MeshStandardMaterial(Object.assign({color:col(c),roughness:o.roughness??.45},o));
 /* cheap subsurface look: warm wrap light and a glowing rim */
 function sss(c,r=.6,glow=.35,o={}){const m=phys(c,Object.assign({roughness:r},o));m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <output_fragment>',`float rim=pow(1.0-saturate(dot(normal,normalize(vViewPosition))),2.2);
 outgoingLight+=diffuseColor.rgb*vec3(1.0,.62,.45)*(rim*${glow.toFixed(2)}+${(glow*.18).toFixed(2)});
