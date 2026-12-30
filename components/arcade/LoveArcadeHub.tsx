@@ -20,6 +20,7 @@ const AffectionCounterGame = dynamic(() => import('./AffectionCounterGame'), { s
 const WouldYouRatherGame = dynamic(() => import('./WouldYouRatherGame'), { ssr: false });
 const TwoPlayerLoveGame = dynamic(() => import('./TwoPlayerLoveGame'), { ssr: false });
 const StickmanArcherGame = dynamic(() => import('./StickmanArcherGame'), { ssr: false });
+const MarzipanValeGame = dynamic(() => import('./MarzipanValeGame'), { ssr: false });
 
 type Category = 'play' | 'think' | 'create' | 'unnecessary';
 
@@ -34,6 +35,7 @@ interface ArcadeGameMeta {
 
 const ARCADE_GAMES: ArcadeGameMeta[] = [
   // 🕹️ PLAY
+  { id: 'marzipan', name: 'Marzipan Vale (3D)', category: 'play', emoji: '🏘️🧁', tagline: 'Cozy 3D diorama village with 3 mini-games: Bakery, Hats & Tiles!', component: MarzipanValeGame },
   { id: 'archer', name: 'Stickman Archer Duel', category: 'play', emoji: '🏹🔥', tagline: 'Gravity + wind archery! Buy Fire, Poison, Frost & Thunder arrows, shoot 🍎/🍜 & upgrade gear', component: StickmanArcherGame },
   { id: 'twoplayer', name: '2-Player Co-Op & Duel', category: 'play', emoji: '👥💖', tagline: 'Play together! Heart Pong Duel vs each other or AI Yajat, plus 8 PM Campus Escape', component: TwoPlayerLoveGame },
   { id: 'slice', name: 'Love Slice (Ninja)', category: 'play', emoji: '🥷💗', tagline: 'Slice romantic hearts & roses, avoid red flags', component: LoveNinjaGame },
@@ -81,7 +83,7 @@ export default function LoveArcadeHub() {
       <SectionHead
         eyebrow="exhibit d · love arcade"
         title="The Relationship Playground"
-        subtitle="14 fully interactive mini-games crafted for our universe"
+        subtitle="15 fully interactive mini-games crafted for our universe"
       />
 
       <div className="max-w-5xl mx-auto px-4">

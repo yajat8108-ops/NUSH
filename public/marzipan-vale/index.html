@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Marzipan Vale</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@600;800&display=swap">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<div id="wrap">
+<canvas id="c" aria-label="3D game view"></canvas>
+<div id="fade"></div>
+<div id="head"><div id="title" class="card"><h1 id="h">Marzipan Vale</h1><div id="sub">Tap a house to step inside</div></div>
+<div id="tools"><button id="gfx" aria-pressed="false" title="Toggle ultra-smooth mode">FX: Rich</button><button id="mute" aria-pressed="false">Sound on</button><button id="back" hidden>Village</button></div></div>
+<div id="order" class="card" hidden><canvas></canvas><div><b></b><ul></ul></div></div>
+<div id="tray" class="card" role="region" aria-label="Game controls"></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/materials.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/village.js"></script>
+<script src="js/post.js"></script>
+<script src="js/common.js"></script>
+<script src="js/games/tiles.js"></script>
+<script src="js/games/bakery.js"></script>
+<script src="js/games/hats.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
