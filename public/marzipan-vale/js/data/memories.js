@@ -1,13 +1,13 @@
 /* ---------- Memory Cottage Data: Our Path, Daily Jar, Quiz, Letters & Jigsaw Frames ---------- */
 const COTTAGE_STONES = [
-  { id: 'first_chat', label: 'First Chat', date: 'June 2026', emoji: '💬', text: 'The moment a simple message turned into hours of non-stop talking, smiling at our screens, and feeling like we had known each other forever.' },
-  { id: 'day16', label: 'Day 16 Card', date: 'July 8, 2026', emoji: '💌', text: 'The handmade Day 16 love card — honest words on paper that you kept tucked away safely.' },
-  { id: 'month1', label: 'Month 1 Site', date: 'July 22, 2026', emoji: '🌙', text: 'Our very first anniversary website with floating 3D hearts, letters, and a promise to keep building little worlds for you.' },
-  { id: 'gfday', label: 'GF Day Tape', date: 'Aug 1, 2026', emoji: '📼', text: 'A retro VHS scrapbook tape capturing every candid smile, laugh, and inside joke.' },
-  { id: 'escape', label: '8 PM Escape', date: 'Aug 22, 2026', emoji: '🚨', text: 'Getting chased by Open Audi guards, laughing too loud on campus, and our unforgettable first real kiss the very same night.' },
-  { id: 'library', label: 'Library Dates', date: 'Sept 2026', emoji: '📚', text: '0% studying, 100% staring across the table, passing notes, and deleting music apps just to hear your voice.' },
-  { id: 'hackathon', label: 'Hackathon Win', date: 'Nov 2026', emoji: '🏆', text: 'Winning our very first hackathon together at Acropolis Institute in Indore — plus the iconic Squid Game cutout.' },
-  { id: 'doomsday', label: 'First Outing', date: 'Dec 25, 2026', emoji: '🎬', text: 'Just the two of us stepping out together for Avengers: Doomsday — closing out 2026 with my favorite person.' },
+  { id: 'first_chat', label: 'First Chat', date: 'June 2026', emoji: '💬', mood: 'Origin', bg: 'linear-gradient(135deg,#ffd6e7,#fff1c9)', text: 'A simple message turned into hours of non-stop talking, smiling at our screens, and feeling like we had known each other forever.' },
+  { id: 'day16', label: 'Day 16 Card', date: 'July 8, 2026', emoji: '💌', mood: 'Keepsake', img: '/photos/card.jpg', bg: 'linear-gradient(135deg,#ffe5ec,#f3d5ff)', text: 'The handmade Day 16 love card — honest words on paper that you kept tucked away safely.' },
+  { id: 'month1', label: 'Month 1 Site', date: 'July 22, 2026', emoji: '🌙', mood: 'Milestone', bg: 'linear-gradient(135deg,#d8e2ff,#f7d9ff)', text: 'Our very first anniversary website with floating 3D hearts, letters, and a promise to keep building little worlds for you.' },
+  { id: 'gfday', label: 'GF Day Tape', date: 'Aug 1, 2026', emoji: '📼', mood: 'Scrapbook', bg: 'linear-gradient(135deg,#ffe0b5,#ffd6e0)', text: 'A retro VHS scrapbook tape capturing every candid smile, laugh, and inside joke.' },
+  { id: 'escape', label: '8 PM Escape', date: 'Aug 22, 2026', emoji: '🚨', mood: 'Core Chaos', bg: 'linear-gradient(135deg,#d0c4ff,#ffb8c9)', text: 'Getting chased by Open Audi guards, laughing too loud on campus, and our unforgettable first real kiss the very same night.' },
+  { id: 'library', label: 'Library Dates', date: 'Sept 2026', emoji: '📚', mood: '0% Studying', bg: 'linear-gradient(135deg,#e2f0cb,#fff1c9)', text: '0% studying, 100% staring across the table, passing notes, and deleting music apps just to hear your voice.' },
+  { id: 'hackathon', label: 'Hackathon Win', date: 'Nov 2026', emoji: '🏆', mood: 'Victory', img: '/photos/recap2026/hackathon-squidgame.jpg', bg: 'linear-gradient(135deg,#c9f2c7,#d8e2ff)', text: 'Winning our very first hackathon together at Acropolis Institute in Indore — plus the iconic Squid Game cutout.' },
+  { id: 'doomsday', label: 'First Outing', date: 'Dec 25, 2026', emoji: '🎬', mood: 'Solo Date', img: '/photos/recap2026/samvitya-fairylights-2.jpg', bg: 'linear-gradient(135deg,#ffdfba,#ffb3c6)', text: 'Just the two of us stepping out together for Avengers: Doomsday — closing out 2026 with my favorite person.' },
 ];
 
 const COTTAGE_JAR_NOTES = [

@@ -5,7 +5,7 @@ GAMES.village={start(){const all=HOUSES.every(h=>save.done[h.id]);festival.visib
 const tmp=V(0,0,0),ray=new T.Raycaster(),ptr=new T.Vector2(),look=V(0,2,6),plane=new T.Plane();let hoverHouse=null,down=null;
 function point(e,click){const b=$('c').getBoundingClientRect();ptr.set((e.clientX-b.left)/b.width*2-1,-((e.clientY-b.top)/b.height)*2+1);ray.setFromCamera(ptr,camera);
  const d=camera.getWorldDirection(V(0,0,0));plane.setFromNormalAndCoplanarPoint(d,camera.position.clone().addScaledVector(d,camera.position.distanceTo(cam.t)*.6));ray.ray.intersectPlane(plane,look);
- if(busy)return;const set=view==='village'?village.children.filter(o=>o.userData.house):view==='pairs'?scene.children.filter(o=>o.position.x===60):[];
+ if(busy)return;const set=view==='village'?village.children.filter(o=>o.userData.house):view==='pairs'?scene.children.filter(o=>o.position.x===60):view==='cottage'?ROOMS.cottage.children:[];
  const hit=set.length?ray.intersectObjects(set,true)[0]:null;let can=false;
  if(view==='village'){hoverHouse=hit&&hit.object.userData.house||null;can=!!hoverHouse;if(click&&hoverHouse)enter(hoverHouse.id)}else can=GAMES[view].point(hit&&hit.object,click);
  $('c').style.cursor=can?'pointer':'default'}

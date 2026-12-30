@@ -21,6 +21,7 @@ const WouldYouRatherGame = dynamic(() => import('./WouldYouRatherGame'), { ssr: 
 const TwoPlayerLoveGame = dynamic(() => import('./TwoPlayerLoveGame'), { ssr: false });
 const StickmanArcherGame = dynamic(() => import('./StickmanArcherGame'), { ssr: false });
 const MarzipanValeGame = dynamic(() => import('./MarzipanValeGame'), { ssr: false });
+const StolenMinutesGame = dynamic(() => import('./StolenMinutesGame'), { ssr: false });
 
 type Category = 'play' | 'think' | 'create' | 'unnecessary';
 
@@ -35,6 +36,7 @@ interface ArcadeGameMeta {
 
 const ARCADE_GAMES: ArcadeGameMeta[] = [
   // 🕹️ PLAY
+  { id: 'stolen', name: 'Stolen Minutes (Our 2026)', category: 'play', emoji: '✨💌', tagline: '5 playable chapters from our real story: Library, 8 PM Escape, AB-2, Indore Hackathon & Samvitya!', component: StolenMinutesGame },
   { id: 'marzipan', name: 'Marzipan Vale (3D)', category: 'play', emoji: '🏘️🧁', tagline: 'Cozy 3D diorama village with 3 mini-games: Bakery, Hats & Tiles!', component: MarzipanValeGame },
   { id: 'archer', name: 'Stickman Archer Duel', category: 'play', emoji: '🏹🔥', tagline: 'Gravity + wind archery! Buy Fire, Poison, Frost & Thunder arrows, shoot 🍎/🍜 & upgrade gear', component: StickmanArcherGame },
   { id: 'twoplayer', name: '2-Player Co-Op & Duel', category: 'play', emoji: '👥💖', tagline: 'Play together! Heart Pong Duel vs each other or AI Yajat, plus 8 PM Campus Escape', component: TwoPlayerLoveGame },
@@ -60,7 +62,7 @@ const ARCADE_GAMES: ArcadeGameMeta[] = [
 
 export default function LoveArcadeHub() {
   const [activeCategory, setActiveCategory] = useState<Category>('play');
-  const [activeGameId, setActiveGameId] = useState<string>('archer');
+  const [activeGameId, setActiveGameId] = useState<string>('stolen');
 
   const filteredGames = ARCADE_GAMES.filter((g) => g.category === activeCategory);
   const activeGame = ARCADE_GAMES.find((g) => g.id === activeGameId) || ARCADE_GAMES[0];
@@ -83,7 +85,7 @@ export default function LoveArcadeHub() {
       <SectionHead
         eyebrow="exhibit d · love arcade"
         title="The Relationship Playground"
-        subtitle="15 fully interactive mini-games crafted for our universe"
+        subtitle="16 fully interactive mini-games crafted for our universe"
       />
 
       <div className="max-w-5xl mx-auto px-4">
