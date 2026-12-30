@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Human, Pose } from './sm3d/characters';
 import { box, disposeTree, glow, lights, lit, mesh, sky, std, tree, V } from './sm3d/kit';
-import { clock, motes } from './sm3d/fx';
+import { clock, motes, blob } from './sm3d/fx';
 import { surface, textTex } from './sm3d/textures';
 import { ResolvedFit } from './sm3d/types';
 
@@ -219,55 +219,78 @@ function buildLocation(id: LocationId, scene: THREE.Scene) {
 // 3D Props spawned dynamically around Yajat & Nush
 function buildProps(propsList: string[]) {
   const g = new THREE.Group();
+  const steam: THREE.Mesh[] = [];
   const slotPos: [number, number][] = [
-    [-1.45, 0.45],
-    [1.45, 0.45],
-    [-1.1, 1.1],
-    [1.1, 1.1],
-    [0, 1.05],
-    [-1.85, -0.2],
-    [1.85, -0.2],
+    [-1.45, 0.48],
+    [1.45, 0.48],
+    [-1.12, 1.12],
+    [1.12, 1.12],
+    [0, 1.08],
+    [-1.88, -0.18],
+    [1.88, -0.18],
   ];
+
+  const steamGeo = new THREE.SphereGeometry(0.055, 8, 8);
+  const steamMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.34, depthWrite: false });
+  const addSteam = (parent: THREE.Object3D, baseY: number) => {
+    for (let s = 0; s < 3; s++) {
+      const puff = new THREE.Mesh(steamGeo, steamMat);
+      puff.position.set((s - 1) * 0.06, baseY + s * 0.14, 0);
+      puff.userData = { baseY, phase: s * 2.1, baseX: (s - 1) * 0.06 };
+      parent.add(puff);
+      steam.push(puff);
+    }
+  };
 
   propsList.forEach((id, i) => {
     const [px, pz] = slotPos[i % slotPos.length];
     const p = new THREE.Group();
     p.position.set(px, 0, pz);
+    // Soft grounded contact shadow under each prop
+    const sh = blob();
+    sh.scale.setScalar(0.58);
+    sh.position.y = 0.015;
+    p.add(sh);
 
     if (id === 'maggi') {
-      mesh(new THREE.CylinderGeometry(0.24, 0.16, 0.19, 14), std(0xd93838, 0.45), 0, 0.1, 0, p);
-      mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.04, 14), std(0xffcf56, 0.72), 0, 0.19, 0, p, false);
-      const chop = mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.36, 6), std(0x7c4e2f, 0.7), 0.08, 0.25, 0, p, false);
+      mesh(new THREE.CylinderGeometry(0.24, 0.16, 0.19, 16), std(0xd93838, 0.38, 0.08), 0, 0.1, 0, p);
+      mesh(new THREE.CylinderGeometry(0.215, 0.215, 0.04, 16), std(0xffcf56, 0.68), 0, 0.19, 0, p, false);
+      const chop = mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.38, 8), std(0x7c4e2f, 0.65), 0.09, 0.26, 0, p, false);
       chop.rotation.z = 0.68;
+      addSteam(p, 0.24);
     } else if (id === 'teddy') {
-      const fur = std(0xb37c52, 0.9);
-      mesh(new THREE.SphereGeometry(0.22, 12, 10), fur, 0, 0.22, 0, p);
-      mesh(new THREE.SphereGeometry(0.16, 12, 10), std(0xc28b60, 0.9), 0, 0.48, 0, p);
-      [-0.12, 0.12].forEach((ex) => mesh(new THREE.SphereGeometry(0.055, 8, 8), fur, ex, 0.61, 0, p));
-      [-0.055, 0.055].forEach((ex) => mesh(new THREE.SphereGeometry(0.022, 6, 6), std(0x1f1612, 0.3), ex, 0.5, 0.14, p, false));
+      const fur = std(0xb37c52, 0.92);
+      const belly = std(0xd9b38c, 0.9);
+      mesh(new THREE.SphereGeometry(0.22, 16, 14), fur, 0, 0.22, 0, p);
+      mesh(new THREE.SphereGeometry(0.12, 12, 10), belly, 0, 0.21, 0.14, p, false);
+      mesh(new THREE.SphereGeometry(0.16, 16, 14), std(0xc28b60, 0.92), 0, 0.48, 0, p);
+      [-0.12, 0.12].forEach((ex) => mesh(new THREE.SphereGeometry(0.055, 10, 8), fur, ex, 0.61, 0, p));
+      [-0.055, 0.055].forEach((ex) => mesh(new THREE.SphereGeometry(0.022, 8, 8), std(0x1f1612, 0.25), ex, 0.5, 0.14, p, false));
+      mesh(new THREE.SphereGeometry(0.028, 8, 8), std(0x3a241c, 0.35), 0, 0.45, 0.155, p, false);
     } else if (id === 'books') {
       const cols = [0x9e3a52, 0x3b6e8c, 0xd4a442];
       cols.forEach((c, bi) => {
-        const bk = mesh(box(0.42, 0.09, 0.3, 0.015), std(c, 0.75), 0, 0.045 + bi * 0.09, 0, p);
+        const bk = mesh(box(0.42, 0.09, 0.3, 0.015), std(c, 0.72), 0, 0.045 + bi * 0.09, 0, p);
         bk.rotation.y = bi * 0.22;
       });
     } else if (id === 'chai') {
-      mesh(new THREE.CylinderGeometry(0.12, 0.085, 0.2, 12), std(0xc47b52, 0.85), 0, 0.1, 0, p);
-      mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.03, 12), std(0x8c5230, 0.5), 0, 0.19, 0, p, false);
+      mesh(new THREE.CylinderGeometry(0.12, 0.085, 0.2, 14), std(0xc47b52, 0.85), 0, 0.1, 0, p);
+      mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.03, 14), std(0x8c5230, 0.42), 0, 0.19, 0, p, false);
+      addSteam(p, 0.24);
     } else if (id === 'airpods') {
-      mesh(box(0.22, 0.18, 0.11, 0.045), std(0xf5f5f7, 0.2, 0.1), 0, 0.09, 0, p);
-      mesh(new THREE.SphereGeometry(0.015, 6, 6), lit(0x4cd964, 2), 0, 0.1, 0.06, p, false);
+      mesh(box(0.22, 0.18, 0.11, 0.045), std(0xf5f5f7, 0.18, 0.12), 0, 0.09, 0, p);
+      mesh(new THREE.SphereGeometry(0.015, 8, 8), lit(0x4cd964, 2.2), 0, 0.1, 0.06, p, false);
     } else if (id === 'rose') {
-      const stem = mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.48, 8), std(0x3a7d44, 0.7), 0, 0.24, 0, p);
+      const stem = mesh(new THREE.CylinderGeometry(0.016, 0.02, 0.48, 8), std(0x3a7d44, 0.7), 0, 0.24, 0, p);
       stem.rotation.z = 0.25;
-      mesh(new THREE.SphereGeometry(0.11, 10, 10), std(0xd92650, 0.55), -0.06, 0.48, 0, p);
+      mesh(new THREE.SphereGeometry(0.105, 14, 12), std(0xd92650, 0.5), -0.06, 0.48, 0, p);
     } else if (id === 'letter') {
-      mesh(box(0.36, 0.04, 0.24, 0.01), std(0xfff5e4, 0.75), 0, 0.025, 0, p);
-      mesh(new THREE.SphereGeometry(0.045, 8, 8), std(0xd9385a, 0.4), 0, 0.05, 0.02, p, false);
+      mesh(box(0.36, 0.04, 0.24, 0.01), std(0xfff5e4, 0.72), 0, 0.025, 0, p);
+      mesh(new THREE.SphereGeometry(0.045, 10, 10), std(0xd9385a, 0.35), 0, 0.05, 0.02, p, false);
     }
     g.add(p);
   });
-  return g;
+  return { group: g, steam };
 }
 
 export default function SceneBuilder3D({ location, outfit, pose, propsList, onCanvasReady }: SceneBuilder3DProps) {
@@ -282,12 +305,12 @@ export default function SceneBuilder3D({ location, outfit, pose, propsList, onCa
     if (!el) return;
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
     renderer.setSize(el.clientWidth || 560, el.clientHeight || 290);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.1;
+    renderer.toneMappingExposure = 1.12;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     el.innerHTML = '';
     el.appendChild(renderer.domElement);
@@ -299,7 +322,7 @@ export default function SceneBuilder3D({ location, outfit, pose, propsList, onCa
 
     const scene = new THREE.Scene();
     scene.environment = env;
-    scene.environmentIntensity = 0.32;
+    scene.environmentIntensity = 0.36;
 
     const camera = new THREE.PerspectiveCamera(42, (el.clientWidth || 560) / (el.clientHeight || 290), 0.1, 120);
 
@@ -313,12 +336,19 @@ export default function SceneBuilder3D({ location, outfit, pose, propsList, onCa
     scene.add(yajat.root, nush.root);
 
     let locGroup = buildLocation(stateRef.current.location, scene);
-    let propsGroup = buildProps(stateRef.current.propsList);
+    let builtProps = buildProps(stateRef.current.propsList);
+    let propsGroup = builtProps.group;
+    let steamPuffs = builtProps.steam;
     scene.add(propsGroup);
+
+    // Soft rose back rim accent for cinematic figure-ground separation
+    const rimPt = new THREE.PointLight(0xff8fab, 0.85, 10);
+    rimPt.position.set(0, 2.2, -1.8);
+    scene.add(rimPt);
 
     const clearLightsAndSky = () => {
       for (const ch of [...scene.children]) {
-        if (ch !== yajat.root && ch !== nush.root && ch !== propsGroup && ch !== locGroup) {
+        if (ch !== yajat.root && ch !== nush.root && ch !== propsGroup && ch !== locGroup && ch !== rimPt) {
           scene.remove(ch);
           disposeTree(ch);
         }
@@ -336,26 +366,46 @@ export default function SceneBuilder3D({ location, outfit, pose, propsList, onCa
     rebuildRef.current.props = (list: string[]) => {
       scene.remove(propsGroup);
       disposeTree(propsGroup);
-      propsGroup = buildProps(list);
+      builtProps = buildProps(list);
+      propsGroup = builtProps.group;
+      steamPuffs = builtProps.steam;
       scene.add(propsGroup);
     };
 
-    // Smooth drag-to-orbit camera
+    // Smooth damped drag-to-orbit + scroll zoom + tap-to-wave
+    let targetYaw = 0;
+    let targetPitch = 0.16;
     let yaw = 0;
     let pitch = 0.16;
+    let targetDist = 5.2;
+    let dist = 5.2;
     let dragging = false;
+    let moved = false;
     let lastX = 0;
     let lastY = 0;
-    const onDown = (e: PointerEvent) => { dragging = true; lastX = e.clientX; lastY = e.clientY; };
+    let waveUntil = 0;
+
+    const onDown = (e: PointerEvent) => { dragging = true; moved = false; lastX = e.clientX; lastY = e.clientY; };
     const onMove = (e: PointerEvent) => {
       if (!dragging) return;
-      yaw = THREE.MathUtils.clamp(yaw - (e.clientX - lastX) * 0.008, -1.1, 1.1);
-      pitch = THREE.MathUtils.clamp(pitch + (e.clientY - lastY) * 0.005, -0.02, 0.55);
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      if (Math.abs(dx) + Math.abs(dy) > 2) moved = true;
+      targetYaw = THREE.MathUtils.clamp(targetYaw - dx * 0.0085, -1.15, 1.15);
+      targetPitch = THREE.MathUtils.clamp(targetPitch + dy * 0.0055, -0.02, 0.56);
       lastX = e.clientX;
       lastY = e.clientY;
     };
-    const onUp = () => { dragging = false; };
+    const onUp = () => {
+      if (dragging && !moved) waveUntil = t + 2.0;
+      dragging = false;
+    };
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      targetDist = THREE.MathUtils.clamp(targetDist + e.deltaY * 0.003, 3.6, 7.6);
+    };
     renderer.domElement.addEventListener('pointerdown', onDown);
+    renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
 
@@ -377,6 +427,7 @@ export default function SceneBuilder3D({ location, outfit, pose, propsList, onCa
 
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
+      if (document.hidden) { prev = now; return; }
       const dt = Math.min(0.05, Math.max(0.001, (now - prev) / 1000));
       prev = now;
       t += dt;
@@ -388,9 +439,10 @@ export default function SceneBuilder3D({ location, outfit, pose, propsList, onCa
         yajat.wear(st.outfit);
         nush.wear(st.outfit);
       }
-      yajat.pose = st.pose;
-      nush.pose = st.pose;
-      yajat.love = st.pose === 'lean' || st.pose === 'cheer' ? 0.9 : 0.35;
+      const activePose: Pose = t < waveUntil ? 'wave' : st.pose;
+      yajat.pose = activePose;
+      nush.pose = activePose;
+      yajat.love = activePose === 'lean' || activePose === 'cheer' || t < waveUntil ? 0.92 : 0.35;
       nush.love = yajat.love;
       yajat.lookAt = lookVec;
       nush.lookAt = lookVec;
@@ -398,12 +450,26 @@ export default function SceneBuilder3D({ location, outfit, pose, propsList, onCa
       yajat.update(dt, t);
       nush.update(dt, t);
 
-      const orbitYaw = yaw + (dragging ? 0 : Math.sin(t * 0.25) * 0.14);
-      const dist = 5.4;
+      // Animate rising steam on Maggi & Chai props
+      for (let i = 0; i < steamPuffs.length; i++) {
+        const sp = steamPuffs[i];
+        const cycle = ((t * 0.65 + sp.userData.phase) % 1);
+        sp.position.y = sp.userData.baseY + cycle * 0.42;
+        sp.position.x = sp.userData.baseX + Math.sin(t * 2.4 + sp.userData.phase) * 0.04;
+        sp.scale.setScalar(0.65 + cycle * 0.85);
+      }
+
+      // Exponentially smoothed camera orbit & zoom
+      const drift = dragging ? 0 : Math.sin(t * 0.24) * 0.14;
+      const dampK = 1 - Math.exp(-7.5 * dt);
+      yaw += (targetYaw + drift - yaw) * dampK;
+      pitch += (targetPitch - pitch) * dampK;
+      dist += (targetDist - dist) * dampK;
+
       camera.position.set(
-        Math.sin(orbitYaw) * Math.cos(pitch) * dist,
-        1.15 + Math.sin(pitch) * dist,
-        Math.cos(orbitYaw) * Math.cos(pitch) * dist
+        Math.sin(yaw) * Math.cos(pitch) * dist,
+        1.12 + Math.sin(pitch) * dist,
+        Math.cos(yaw) * Math.cos(pitch) * dist
       );
       camera.lookAt(lookTarget);
 
@@ -415,6 +481,7 @@ export default function SceneBuilder3D({ location, outfit, pose, propsList, onCa
       cancelAnimationFrame(raf);
       ro.disconnect();
       renderer.domElement.removeEventListener('pointerdown', onDown);
+      renderer.domElement.removeEventListener('wheel', onWheel);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       disposeTree(scene);
