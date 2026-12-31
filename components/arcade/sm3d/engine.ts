@@ -117,7 +117,7 @@ export class Game {
   constructor(private el: HTMLDivElement, private cb: Callbacks) {
     const r = (this.renderer = new THREE.WebGLRenderer({ powerPreference: 'high-performance' }));
     r.shadowMap.enabled = true;
-    r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.shadowMap.type = THREE.PCFShadowMap;
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.1;
     r.domElement.style.cssText = 'display:block;width:100%;height:100%;touch-action:none';
@@ -150,7 +150,7 @@ export class Game {
 
   private resize() {
     const w = this.el.clientWidth || 800, h = this.el.clientHeight || 450;
-    const pr = this.quality === 'high' ? Math.min(window.devicePixelRatio || 1, 1.6) * this.scale : 1;
+    const pr = this.quality === 'high' ? Math.min(window.devicePixelRatio || 1, 1.4) * this.scale : 1;
     this.renderer.setPixelRatio(pr);
     this.renderer.setSize(w, h, false);
     this.composer.setPixelRatio(pr);
@@ -385,6 +385,7 @@ export class Game {
 
   private loop = (now: number) => {
     this.raf = requestAnimationFrame(this.loop);
+    if (document.hidden) { this.prev = now; return; }
     const raw = (now - this.prev) / 1000;
     this.prev = now;
     let dt = clamp(raw, 0.001, 0.05);

@@ -57,7 +57,7 @@ export function lights(scene: THREE.Scene, o: { sky: number; ground: number; hem
   const k = new THREE.DirectionalLight(o.key, o.keyI);
   k.position.set(...o.from);
   k.castShadow = true;
-  k.shadow.mapSize.set(2048, 2048);
+  k.shadow.mapSize.set(1024, 1024);
   const a = o.area ?? 12;
   Object.assign(k.shadow.camera, { left: -a, right: a, top: a, bottom: -a, near: 1, far: 45 });
   k.shadow.bias = -0.0004; k.shadow.normalBias = 0.025; k.shadow.radius = 4;

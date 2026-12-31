@@ -196,8 +196,8 @@ export default function HeartGate3D({ onEntered }: HeartGate3DProps) {
     const camera = new THREE.PerspectiveCamera(46, W / H, 0.1, 80);
     camera.position.set(0, 0.1, 1.35);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setSize(W, H);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.25;
