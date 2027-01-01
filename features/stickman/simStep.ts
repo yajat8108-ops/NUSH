@@ -412,7 +412,6 @@ export function stepSimulationFrame(deps: StepSimulationDeps): void {
               }
               if (e.hp <= 0) {
                 killEnemy(e, false);
-                if (sim.isCoop) netRef.current?.send({ type: 'coopKill', enemyId: e.id });
               }
             }
           }
@@ -633,9 +632,13 @@ export function stepSimulationFrame(deps: StepSimulationDeps): void {
               hatColor: sn.hatColor, capeColor: sn.capeColor, stuckArrows: [],
             });
           }
-          netRef.current?.send({ type: 'coopSync', wave: w, enemies: waveEnemies });
-          // Prune old RTDB /events entries so Firebase doesn't grow unbounded between waves
-          netRef.current?.clearEvents();
+          // Clear stale RTDB /events BEFORE broadcasting coopSync so DELETE never races with PUT!
+          const net = netRef.current;
+          if (net) {
+            void net.clearEvents().then(() => {
+              net.send({ type: 'coopSync', wave: w, enemies: waveEnemies });
+            });
+          }
         }
         if (!sim.isPvp && sim.enemyQueue.length > 0 && !sim.playerFalling) {
           // Waves 1ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“2: strictly one-by-one. Wave 3+: next spawns when an enemy dies OR drops below HP threshold.
@@ -772,7 +775,9 @@ export function stepSimulationFrame(deps: StepSimulationDeps): void {
           const e = sim.enemies.find((en) => en.id === th.targetId);
           if (!e || e.hp <= 0) { sim.tethers.splice(i, 1); continue; }
           const pullAccel = e.kind === 'boss' ? 420 : 980;
-          e.vx -= pullAccel * dt;
+          const shooterX = th.from === 'player' ? sim.playerX : sim.remotePlayer.x;
+          const pullDir = Math.sign(shooterX - e.x) || -1;
+          e.vx += pullDir * pullAccel * dt;
         } else if (th.targetKind === 'player' && !sim.playerFalling) {
           sim.playerVx += 340 * dt;
         }

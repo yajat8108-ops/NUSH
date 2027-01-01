@@ -73,11 +73,11 @@ export function createSimCombatHelpers(deps: SimCombatDeps) {
     };
 
     const killEnemy = (e: Enemy, wasHeadshot: boolean, wasFallKo = false) => {
-      if (e.hp <= 0 && !wasFallKo) {
-        // already counted
-      }
       e.hp = 0;
       const sim = simRef.current;
+      if (sim.isCoop) {
+        netRef.current?.send({ type: 'coopKill', enemyId: e.id });
+      }
       ArcherAudio.upgrade();
       spawnRagdoll(e);
       sim.kills += 1;
@@ -253,14 +253,19 @@ export function createSimCombatHelpers(deps: SimCombatDeps) {
       const speed = (CONFIG.minSpeed + power * (CONFIG.maxSpeed - CONFIG.minSpeed)) * st.speedMult * speedFatigue;
 
       let dmg = st.dmg * dmgFatigue * (sim.berserkTimer > 0 ? 2 : 1);
-      if (sp === 'ember') { dmg *= CONFIG.spells.ember.dmgMult; sim.cdEmber = CONFIG.spells.ember.cooldown * st.cdMult; }
-      else if (sp === 'frost') { dmg *= CONFIG.spells.frost.dmgMult; sim.cdFrost = CONFIG.spells.frost.cooldown * st.cdMult; }
-      else if (sp === 'storm') { dmg *= CONFIG.spells.storm.dmgMult; sim.cdStorm = CONFIG.spells.storm.cooldown * st.cdMult; }
-      else if (sp === 'chainsaw') { dmg *= CONFIG.spells.chainsaw.dmgMult; sim.cdChainsaw = CONFIG.spells.chainsaw.cooldown * st.cdMult; }
-      else if (sp === 'hook') { dmg *= CONFIG.spells.hook.dmgMult; sim.cdHook = CONFIG.spells.hook.cooldown * st.cdMult; }
-      else if (sp === 'vortex') { dmg *= CONFIG.spells.vortex.dmgMult; sim.cdVortex = CONFIG.spells.vortex.cooldown * st.cdMult; }
-      else if (sp === 'rail') { dmg *= CONFIG.spells.rail.dmgMult; sim.cdRail = CONFIG.spells.rail.cooldown * st.cdMult; }
-      else if (sp === 'cluster') { dmg *= CONFIG.spells.cluster.dmgMult; sim.cdCluster = CONFIG.spells.cluster.cooldown * st.cdMult; }
+      if (sp !== 'none') {
+        const spEff = getSpellEffectiveStats(sp, getSpellLvl(sp));
+        dmg *= spEff.dmgMult * st.spellMult;
+        const cd = spEff.cooldown * st.cdMult;
+        if (sp === 'ember') sim.cdEmber = cd;
+        else if (sp === 'frost') sim.cdFrost = cd;
+        else if (sp === 'storm') sim.cdStorm = cd;
+        else if (sp === 'chainsaw') sim.cdChainsaw = cd;
+        else if (sp === 'hook') sim.cdHook = cd;
+        else if (sp === 'vortex') sim.cdVortex = cd;
+        else if (sp === 'rail') sim.cdRail = cd;
+        else if (sp === 'cluster') sim.cdCluster = cd;
+      }
 
       if (spellOverride === undefined && sp !== 'none') {
         sim.activeSpell = 'none';
@@ -268,7 +273,7 @@ export function createSimCombatHelpers(deps: SimCombatDeps) {
 
       // Slight bow recoil slide on player
       if (!sim.playerFalling && sim.playerGrounded) {
-        sim.playerVx -= Math.cos(angle) * (28 + power * 26);
+        sim.playerVx -= Math.cos(angle) * (28 + power * 26) * st.recoilMult;
       }
 
       sim.runShots += 1;
@@ -278,17 +283,47 @@ export function createSimCombatHelpers(deps: SimCombatDeps) {
       ArcherAudio.bowRelease(power, sp);
       for (const off of spreadAngles) {
         const a = angle + off;
-        sim.arrows.push({
+        const arrowPkt = {
           x: sim.playerX,
           y: sim.playerY - 46,
           vx: Math.cos(a) * speed * railMult,
           vy: Math.sin(a) * speed * railMult,
-          owner: 'player',
           spell: sp,
           dmg: shotCount === 3 ? dmg * 0.78 : dmg,
+        };
+        sim.arrows.push({
+          ...arrowPkt,
+          owner: 'player',
           life: 0,
           trail: [],
         });
+        if (sim.isPvp) {
+          netRef.current?.send({ type: 'fire', ...arrowPkt, side: sim.isCoop ? 'coop' : 'left' });
+        }
+      }
+
+      // Volley (Multi-Shot) perk: chance to loose a bonus twin arrow at a slight spread!
+      if (!freeStamina && st.volleyChance > 0 && Math.random() < st.volleyChance) {
+        const spread = (Math.random() < 0.5 ? -1 : 1) * 0.045;
+        const vAng = angle + spread;
+        const volleyPkt = {
+          x: sim.playerX,
+          y: sim.playerY - 48,
+          vx: Math.cos(vAng) * speed * 0.96,
+          vy: Math.sin(vAng) * speed * 0.96,
+          spell: 'none' as SpellId,
+          dmg: dmg * 0.72,
+        };
+        sim.arrows.push({
+          ...volleyPkt,
+          owner: 'player',
+          life: 0,
+          trail: [],
+        });
+        if (sim.isPvp) {
+          netRef.current?.send({ type: 'fire', ...volleyPkt, side: sim.isCoop ? 'coop' : 'left' });
+        }
+        sim.texts.push({ x: sim.playerX + 18, y: sim.playerY - 82, text: 'VOLLEY!', color: '#34D399', life: 0, maxLife: 0.75 });
       }
     };
 
@@ -323,7 +358,6 @@ export function createSimCombatHelpers(deps: SimCombatDeps) {
       e.hp = Math.max(0, e.hp - d);
       if (sim.isCoop && d > 0) {
         netRef.current?.send({ type: 'coopDmg', enemyId: e.id, dmg: d, hp: e.hp, shieldHp: e.shieldHp });
-        if (e.hp <= 0) netRef.current?.send({ type: 'coopKill', enemyId: e.id });
       }
       sim.runHits += 1;
       sim.runDamage += d;
@@ -345,9 +379,10 @@ export function createSimCombatHelpers(deps: SimCombatDeps) {
       // Knockback sliding impulse! (Smaller on bosses, boosted by Knockback + Spell upgrades)
       const stNow = getStats(saveRef.current);
       const spEff = spell === 'none' ? null : getSpellEffectiveStats(spell, getSpellLvl(spell));
+      const hookPullDir = Math.sign(sim.playerX - e.x) || -1;
       const kbBase =
-        spell === 'none' ? (isHead ? 260 : 175) : spell === 'hook' ? spEff!.pullVx : spEff!.knockback;
-      const dir = spell === 'hook' ? 1 : arrowVx >= 0 ? 1 : -1;
+        spell === 'none' ? (isHead ? 260 : 175) : spell === 'hook' ? Math.abs(spEff!.pullVx) : spEff!.knockback;
+      const dir = spell === 'hook' ? hookPullDir : arrowVx >= 0 ? 1 : -1;
       const bossFactor = e.kind === 'boss' ? 0.35 : 1;
       e.vx += dir * kbBase * CONFIG.enemyKnockbackScale * bossFactor * stNow.knockMult;
 
@@ -395,23 +430,26 @@ export function createSimCombatHelpers(deps: SimCombatDeps) {
             other.hitFlash = 0.16;
             other.vx += (other.x >= e.x ? 1 : -1) * 180;
             sim.bolts.push({ x1: e.x, y1: e.y - 40, x2: other.x, y2: other.y - 40, life: 0.28 });
-            spawnText(other.x, other.y - 76, `ÃƒÂ¢Ã…Â¡Ã‚Â¡ -${chainDmg}`, '#FACC15');
+            spawnText(other.x, other.y - 76, `⚡ -${chainDmg}`, '#FACC15');
+            if (sim.isCoop && chainDmg > 0) {
+              netRef.current?.send({ type: 'coopDmg', enemyId: other.id, dmg: chainDmg, hp: other.hp, shieldHp: other.shieldHp });
+            }
             if (other.hp <= 0) killEnemy(other, false);
           }
         });
       } else if (spell === 'hook') {
         const eff = getSpellEffectiveStats('hook', getSpellLvl('hook'));
-        // Massive grapple yank + upward pop + long stagger so enemies fly right off their ledge!
         e.atkCooldown += 1.8;
         if (!e.falling && e.kind !== 'bat') {
-          e.vx = Math.min(e.vx, e.kind === 'boss' ? -240 : eff.pullVx);
+          const pullSign = Math.sign(sim.playerX - e.x) || -1;
+          const pullMag = e.kind === 'boss' ? 240 : Math.abs(eff.pullVx);
+          e.vx = pullSign * Math.max(Math.abs(e.vx), pullMag);
           e.vy = -140;
           e.y -= 6;
         }
         spawnBurst(e.x, e.y - 40, '#38BDF8', 22, 220, 0.15);
         sim.waves.push({ x: e.x, y: e.y - 40, r: 10, maxR: 72, color: '#38BDF8', life: 0.36 });
-        spawnText(e.x, e.y - 98, 'YANKED! ÃƒÂ°Ã…Â¸Ã‚ÂªÃ‚Â', '#7DD3FC', true);
-        // Latch the exact same chain tether from our bow to the enemy and actively reel them in!
+        spawnText(e.x, e.y - 98, 'YANKED! 🪝', '#7DD3FC', true);
         sim.tethers.push({ from: 'player', targetKind: 'enemy', targetId: e.id, life: 0.65, maxLife: 0.65 });
       } else if (spell === 'chainsaw') {
         const eff = getSpellEffectiveStats('chainsaw', getSpellLvl('chainsaw'));

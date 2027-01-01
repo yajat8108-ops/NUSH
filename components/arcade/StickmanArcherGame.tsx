@@ -109,6 +109,7 @@ export default function StickmanArcherGame() {
   const [netDetail, setNetDetail] = useState('');
   const [netRole, setNetRole] = useState<NetRole>('host');
   const netRef = useRef<ArcherNetSession | null>(null);
+  const firePlayerArrowRef = useRef<((angle: number, power: number, spellOverride?: SpellId, freeStamina?: boolean) => void) | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [lastDeathSummary, setLastDeathSummary] = useState<{
     wave: number;
@@ -495,7 +496,7 @@ export default function StickmanArcherGame() {
     sim.playerVy = CONFIG.playerJumpVy;
     sim.playerGrounded = false;
     // Slight nudge back toward center of tower when jumping for recovery
-    sim.playerVx += (CONFIG.playerX - sim.playerX) * 1.1;
+    sim.playerVx += ((sim.isCoop ? CONFIG.worldW / 2 : CONFIG.playerX) - sim.playerX) * 1.1;
     ArcherAudio.jump();
   }, []);
 
@@ -635,6 +636,7 @@ export default function StickmanArcherGame() {
       getStats,
       getSpellLvl,
     });
+    firePlayerArrowRef.current = firePlayerArrow;
     const loop = (now: number) => {
       rafId = requestAnimationFrame(loop);
       const rawDt = Math.min((now - last) / 1000, 0.033);
@@ -733,88 +735,10 @@ export default function StickmanArcherGame() {
     const sim = simRef.current;
     if (!sim.dragging) return;
     sim.dragging = false;
-    const st = getStats(saveRef.current);
     const len = Math.min(Math.hypot(sim.dragVec.dx, sim.dragVec.dy), CONFIG.maxPullPx);
     const power = Math.max(0.22, len / CONFIG.maxPullPx);
     const ang = Math.atan2(-sim.dragVec.dy, -sim.dragVec.dx);
-    if (sim.playerStamina < CONFIG.playerShotStaminaCost * 0.5) {
-      ArcherAudio.error();
-      return;
-    }
-    sim.playerStamina = Math.max(0, sim.playerStamina - CONFIG.playerShotStaminaCost * (0.65 + power * 0.35));
-
-    // Smooth fatigue penalty on BOTH arrow speed & damage when stamina drops below 40%!
-    const stamRatio = sim.playerStamina / Math.max(1, sim.playerMaxStamina);
-    const fatigueT = Math.max(0, Math.min(1, stamRatio / 0.4));
-    const speedFatigue = 0.48 + 0.52 * fatigueT;
-    const dmgFatigue = 0.45 + 0.55 * fatigueT;
-
-    const sp = sim.activeSpell;
-    const speed = (CONFIG.minSpeed + power * (CONFIG.maxSpeed - CONFIG.minSpeed)) * st.speedMult * speedFatigue;
-
-    let dmg = st.dmg * dmgFatigue * (sim.berserkTimer > 0 ? 2 : 1);
-    if (sp !== 'none') {
-      const spEff = getSpellEffectiveStats(sp, getSpellLvl(sp));
-      dmg *= spEff.dmgMult * st.spellMult;
-      const cd = spEff.cooldown * st.cdMult;
-      if (sp === 'ember') sim.cdEmber = cd;
-      else if (sp === 'frost') sim.cdFrost = cd;
-      else if (sp === 'storm') sim.cdStorm = cd;
-      else if (sp === 'chainsaw') sim.cdChainsaw = cd;
-      else if (sp === 'hook') sim.cdHook = cd;
-      else if (sp === 'vortex') sim.cdVortex = cd;
-      else if (sp === 'rail') sim.cdRail = cd;
-      else if (sp === 'cluster') sim.cdCluster = cd;
-    }
-    sim.activeSpell = 'none';
-    sim.runShots += 1;
-
-    if (!sim.playerFalling && sim.playerGrounded) {
-      sim.playerVx -= Math.cos(ang) * (28 + power * 26) * st.recoilMult;
-    }
-
-    ArcherAudio.bowRelease(power, sp);
-    const arrowPkt = {
-      x: sim.playerX,
-      y: sim.playerY - 46,
-      vx: Math.cos(ang) * speed,
-      vy: Math.sin(ang) * speed,
-      spell: sp,
-      dmg,
-    };
-    sim.arrows.push({
-      ...arrowPkt,
-      owner: 'player',
-      life: 0,
-      trail: [],
-    });
-    if (sim.isPvp) {
-      netRef.current?.send({ type: 'fire', ...arrowPkt, side: sim.isCoop ? 'coop' : 'left' });
-    }
-
-    // Volley (Multi-Shot) perk: chance to loose a bonus twin arrow at a slight spread!
-    if (st.volleyChance > 0 && Math.random() < st.volleyChance) {
-      const spread = (Math.random() < 0.5 ? -1 : 1) * 0.045;
-      const vAng = ang + spread;
-      const volleyPkt = {
-        x: sim.playerX,
-        y: sim.playerY - 48,
-        vx: Math.cos(vAng) * speed * 0.96,
-        vy: Math.sin(vAng) * speed * 0.96,
-        spell: 'none' as SpellId,
-        dmg: dmg * 0.72,
-      };
-      sim.arrows.push({
-        ...volleyPkt,
-        owner: 'player',
-        life: 0,
-        trail: [],
-      });
-      if (sim.isPvp) {
-        netRef.current?.send({ type: 'fire', ...volleyPkt, side: sim.isCoop ? 'coop' : 'left' });
-      }
-      sim.texts.push({ x: sim.playerX + 18, y: sim.playerY - 82, text: 'VOLLEY!', color: '#34D399', life: 0, maxLife: 0.75 });
-    }
+    firePlayerArrowRef.current?.(ang, power);
   };
 
   const stats = getStats(save);

@@ -439,9 +439,11 @@ export class ArcherNetSession {
     this.connect('guest', roomCode, mode);
   }
 
-  clearEvents() {
-    if (this.closed || !this.connected) return;
-    fetch(this.roomUrl('/events'), { method: 'DELETE' }).catch(() => {});
+  clearEvents(): Promise<void> {
+    if (this.closed || !this.connected) return Promise.resolve();
+    return fetch(this.roomUrl('/events'), { method: 'DELETE' })
+      .then(() => {})
+      .catch(() => {});
   }
 
   close(clearNode = true) {
