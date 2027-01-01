@@ -561,19 +561,20 @@ export function stepSimulationFrame(deps: StepSimulationDeps): void {
           advanceChallenge,
           unlockAchievement,
         });
-        // In 2P Online PvP mode: smooth remote interpolation + steady 15Hz sync
+        // In 2P Online PvP / Co-op mode: tight remote prediction + ~28Hz sync
         if (sim.isPvp) {
           const rp = sim.remotePlayer;
           if (rp.hasState) {
-            const kPos = 1 - Math.exp(-16 * rawDt);
-            const kAng = 1 - Math.exp(-18 * rawDt);
+            rp.targetX += rp.vx * rawDt * 0.45;
+            const kPos = 1 - Math.exp(-26 * rawDt);
+            const kAng = 1 - Math.exp(-28 * rawDt);
             rp.x += (rp.targetX - rp.x) * kPos;
             rp.y += (rp.targetY - rp.y) * kPos;
             rp.angle += (rp.targetAngle - rp.angle) * kAng;
             rp.pullRatio += (rp.targetPullRatio - rp.pullRatio) * kAng;
           }
           sim.netSyncTimer += rawDt;
-          if (sim.netSyncTimer >= 0.065) {
+          if (sim.netSyncTimer >= 0.036) {
             sim.netSyncTimer = 0;
             netRef.current?.send({
               type: 'state',
@@ -609,7 +610,7 @@ export function stepSimulationFrame(deps: StepSimulationDeps): void {
           sim.wave += 1;
           const w = sim.wave;
           const countPerSide = Math.min(2, 1 + Math.floor(w / 3));
-          sim.waveBannerText = `CO-OP WAVE ${w}! +40ÃƒÂ°Ã…Â¸Ã‚ÂªÃ¢â€žÂ¢`;
+          sim.waveBannerText = `CO-OP WAVE ${w}! +40🪙`;
           sim.waveBannerTimer = 2.2;
           sim.playerHp = Math.min(sim.playerMaxHp, sim.playerHp + 30);
           sim.playerStamina = sim.playerMaxStamina;

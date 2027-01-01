@@ -151,6 +151,7 @@ export class ArcherNetSession {
   private sid = '';
   private seenEvents = new Set<string>();
   private lastStateSentAt = 0;
+  private stateInFlight = false;
   private startedAt = 0;
   private roomData: RtdbRoomSnapshot = {};
 
@@ -285,18 +286,24 @@ export class ArcherNetSession {
     const now = Date.now();
 
     if (pkt.type === 'state') {
-      // Smooth ~12 Hz live position/bow/HP sync on Firebase RTDB
-      if (now - this.lastStateSentAt < 80) return;
+      // Smooth ~28 Hz live position/bow/HP sync on Firebase RTDB; drop stale overlapping PATCHes
+      if (this.stateInFlight || now - this.lastStateSentAt < 35) return;
       this.lastStateSentAt = now;
+      this.stateInFlight = true;
       fetch(this.roomUrl(`/${this.role}`), {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ready: true, state: pkt, updatedAt: now }),
-      }).catch(() => {});
+        keepalive: true,
+      })
+        .catch(() => {})
+        .finally(() => {
+          this.stateInFlight = false;
+        });
       return;
     }
 
-    // Discrete instant events: fire, hit, pickup, ko, rematch
+    // Discrete instant events: fire, hit, pickup, ko, rematch, coopDmg, coopKill, coopEnemyFire
     const id = `${this.role}-${now}-${Math.random().toString(36).slice(2, 6)}`;
     const payload: RtdbEventPayload = { id, from: this.role, ts: now, pkt };
     this.seenEvents.add(id);
@@ -304,6 +311,7 @@ export class ArcherNetSession {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
+      keepalive: true,
     }).catch(() => {});
   }
 
