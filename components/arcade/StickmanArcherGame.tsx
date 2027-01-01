@@ -1205,14 +1205,15 @@ export default function StickmanArcherGame() {
             setScreen('home');
           }
         } else if (pkt.type === 'pickup' && role === 'guest') {
-          // Mirror shared pickup x & horizontal drift to match Guest's left-side perspective
+          // Only mirror pickups in 1v1 Duel; in Co-op both players share center world coords!
+          const mirrorP = !sim.isCoop;
           sim.pickups.push({
             id: pkt.id,
             kind: pkt.kind,
-            x: CONFIG.worldW - pkt.x,
+            x: mirrorP ? CONFIG.worldW - pkt.x : pkt.x,
             y: CONFIG.worldH + 45,
             baseY: pkt.targetY,
-            vx: -pkt.vx,
+            vx: mirrorP ? -pkt.vx : pkt.vx,
             phase: 0,
             life: 0,
             maxLife: 0.75 + pkt.holdDuration + 0.9,
@@ -1246,12 +1247,15 @@ export default function StickmanArcherGame() {
           setScreen('home');
         } else if (pkt.type === 'coopSpawn' && role === 'guest') {
           if (!sim.enemies.some((en) => en.id === pkt.id)) {
+            sim.isCoop = true;
             sim.wave = pkt.wave;
             sim.platforms.push({ x: pkt.platX, y: pkt.y, w: pkt.platW, ownerId: pkt.id });
             sim.enemies.push({
               id: pkt.id, kind: pkt.kind, x: pkt.x, y: pkt.y, vx: 0, vy: 0, baseY: pkt.y,
               platX: pkt.platX, platW: pkt.platW, falling: false, fallRot: 0,
-              hp: pkt.hp, maxHp: pkt.maxHp, atkCooldown: 2.0, atkInterval: pkt.atkInterval,
+              hp: pkt.hp, maxHp: pkt.maxHp,
+              shieldHp: pkt.kind === 'shield' ? 40 + pkt.wave * 10 : undefined,
+              atkCooldown: 2.0, atkInterval: pkt.atkInterval,
               patternFlip: 0, drawAngle: pkt.x < CONFIG.worldW / 2 ? -0.35 : Math.PI + 0.35,
               burnTicks: 0, burnTimer: 0, slowTimer: 0, hitFlash: 0, bobPhase: 0,
               hatColor: pkt.hatColor, capeColor: pkt.capeColor, stuckArrows: [],
@@ -2955,7 +2959,8 @@ export default function StickmanArcherGame() {
                 const inBody = Math.abs(a.x - e.x) < 18 * scale && a.y >= e.y - 50 * scale && a.y <= e.y - 22 * scale;
                 const inLegs = Math.abs(a.x - e.x) < 19 * scale && a.y > e.y - 22 * scale && a.y <= e.y + 4;
 
-                if (e.kind === 'shield' && (e.shieldHp ?? 0) > 0 && inBody && a.vx > 0 && a.spell !== 'rail') {
+                const shieldBlocks = e.x < CONFIG.worldW / 2 ? a.vx < 0 : a.vx > 0;
+                if (e.kind === 'shield' && (e.shieldHp ?? 0) > 0 && inBody && shieldBlocks && a.spell !== 'rail') {
                   const shieldDmg = Math.round(a.dmg * (a.spell === 'chainsaw' ? 2.0 : 1.0));
                   e.shieldHp = Math.max(0, (e.shieldHp ?? 0) - shieldDmg);
                   e.vx += 145; // Blocked arrows slide the shield bearer back!
@@ -3066,29 +3071,58 @@ export default function StickmanArcherGame() {
           const aliveEnemyIds = new Set(sim.enemies.map((e) => e.id));
           sim.platforms = sim.platforms.filter((p) => p.isPlayerTower || (p.ownerId !== undefined && aliveEnemyIds.has(p.ownerId)));
         }
-        // In Co-op Center Defense, Host spawns the next pincer wave when all enemies fall
+        // In Co-op Center Defense, Host spawns the next varied pincer wave when all enemies fall
         if (sim.isCoop && sim.netRole === 'host' && sim.enemies.length === 0 && !sim.playerFalling) {
           sim.wave += 1;
-          const countPerSide = Math.min(2, 1 + Math.floor(sim.wave / 3));
-          sim.waveBannerText = `CO-OP WAVE ${sim.wave}!`;
-          sim.waveBannerTimer = 2.0;
-          sim.playerHp = Math.min(sim.playerMaxHp, sim.playerHp + 25);
+          const w = sim.wave;
+          const countPerSide = Math.min(2, 1 + Math.floor(w / 3));
+          sim.waveBannerText = `CO-OP WAVE ${w}! +40🪙`;
+          sim.waveBannerTimer = 2.2;
+          sim.playerHp = Math.min(sim.playerMaxHp, sim.playerHp + 30);
+          sim.playerStamina = sim.playerMaxStamina;
+          updateSave((prev) => ({ ...prev, coins: prev.coins + 40 }));
+          ArcherAudio.victory();
+          // Spawn a helpful bonus pickup every wave right above the center tower
+          const coopKinds: ('apple' | 'maggi' | 'shield' | 'berserk' | 'triple')[] = ['apple', 'maggi', 'shield', 'berserk', 'triple'];
+          spawnPickupInternal(coopKinds[w % coopKinds.length]);
+
+          const enemyPool: ('archer' | 'shield' | 'bomber' | 'sniper' | 'healer')[] =
+            w === 2
+              ? ['archer', 'shield']
+              : w === 3
+                ? ['bomber', 'sniper', 'archer']
+                : ['archer', 'shield', 'bomber', 'sniper', 'healer'];
+
           for (const side of ['L', 'R'] as const) {
             for (let k = 0; k < countPerSide; k++) {
+              const kind = enemyPool[(w + k + (side === 'R' ? 1 : 0)) % enemyPool.length];
               const x = side === 'L'
-                ? 100 + Math.random() * 110
-                : CONFIG.worldW - (100 + Math.random() * 110);
-              const y = CONFIG.playerPlatY - 10 - Math.random() * 95;
+                ? 95 + Math.random() * 125
+                : CONFIG.worldW - (95 + Math.random() * 125);
+              const y = CONFIG.playerPlatY - 12 - k * 74 - Math.random() * 38;
               const pw = 96;
-              const hp = 60 + sim.wave * 18;
+              const hpMult = kind === 'shield' ? 1.25 : kind === 'sniper' ? 0.9 : 1;
+              const hp = Math.round((62 + w * 20) * hpMult);
               const id = sim.enemyId++;
-              const hatColor = side === 'L' ? '#38BDF8' : '#FB7185';
-              const capeColor = side === 'L' ? '#0EA5E9' : '#E11D48';
-              const atkInterval = Math.max(1.5, 2.65 - sim.wave * 0.1);
+              const hatColor =
+                kind === 'shield' ? '#94A3B8'
+                : kind === 'bomber' ? '#F97316'
+                : kind === 'sniper' ? '#A78BFA'
+                : kind === 'healer' ? '#34D399'
+                : side === 'L' ? '#38BDF8' : '#FB7185';
+              const capeColor =
+                kind === 'shield' ? '#475569'
+                : kind === 'bomber' ? '#EA580C'
+                : kind === 'sniper' ? '#7C3AED'
+                : kind === 'healer' ? '#059669'
+                : side === 'L' ? '#0EA5E9' : '#E11D48';
+              const atkInterval = Math.max(1.45, 2.65 - w * 0.1);
               const en = {
-                id, kind: 'archer' as const, x, y, vx: 0, vy: 0, baseY: y,
+                id, kind, x, y, vx: 0, vy: 0, baseY: y,
                 platX: x - pw / 2, platW: pw, falling: false, fallRot: 0,
-                hp, maxHp: hp, atkCooldown: 1.7 + Math.random() * 0.8, atkInterval,
+                hp, maxHp: hp,
+                shieldHp: kind === 'shield' ? 40 + w * 10 : undefined,
+                atkCooldown: 1.7 + Math.random() * 0.8, atkInterval,
                 patternFlip: 0, drawAngle: side === 'L' ? -0.35 : Math.PI + 0.35,
                 burnTicks: 0, burnTimer: 0, slowTimer: 0, hitFlash: 0, bobPhase: Math.random() * 6,
                 hatColor, capeColor, stuckArrows: [],
