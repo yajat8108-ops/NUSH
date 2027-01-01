@@ -12,6 +12,7 @@ const CELL = 1.35;
 
 interface LoveMaze3DProps {
   grid: number[][];
+  mazeKey: string;
   playerPos: { r: number; c: number };
   goalPos: { r: number; c: number };
   won: boolean;
@@ -22,6 +23,7 @@ interface LoveMaze3DProps {
 
 export default function LoveMaze3D({
   grid,
+  mazeKey,
   playerPos,
   goalPos,
   won,
@@ -232,7 +234,8 @@ export default function LoveMaze3D({
         camGoal.set(gp.x + Math.sin(t * 0.55) * 3.2, 2.7, gp.z + Math.cos(t * 0.55) * 3.2);
         lookGoal.set(gp.x, 0.9, gp.z);
       } else if (st.topView) {
-        camGoal.set(0, 14.5, 5.2);
+        const span = Math.max(rows, cols);
+        camGoal.set(0, span * 1.55, span * 0.56);
         lookGoal.set(0, 0, 0.2);
       } else {
         camGoal.set(yajat.root.position.x, 5.2, yajat.root.position.z + 5.6);
@@ -256,7 +259,7 @@ export default function LoveMaze3D({
       renderer.dispose();
       el.innerHTML = '';
     };
-  }, [grid, goalPos.r, goalPos.c, roastKeys]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [mazeKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return <div ref={mountRef} className="w-full h-full" />;
 }
