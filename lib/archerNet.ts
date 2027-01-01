@@ -21,7 +21,7 @@ export type DuelPacket =
       activeSpell?: string;
       burning?: boolean;
       slowed?: boolean;
-      side?: 'left';
+      side?: 'left' | 'coop';
     }
   | {
       type: 'fire';
@@ -31,7 +31,7 @@ export type DuelPacket =
       vy: number;
       spell: string;
       dmg: number;
-      side?: 'left';
+      side?: 'left' | 'coop';
     }
   | {
       type: 'hit';
@@ -55,7 +55,23 @@ export type DuelPacket =
     }
   | { type: 'emote'; emoji: string }
   | { type: 'ko'; winner: NetRole; reason: string }
-  | { type: 'rematch'; equalStats?: boolean };
+  | { type: 'rematch'; equalStats?: boolean; coop?: boolean }
+  | {
+      type: 'coopSpawn';
+      id: number;
+      kind: 'archer' | 'shield' | 'bomber' | 'sniper' | 'healer' | 'bat' | 'boss';
+      x: number;
+      y: number;
+      platX: number;
+      platW: number;
+      hp: number;
+      maxHp: number;
+      hatColor: string;
+      capeColor: string;
+      atkInterval: number;
+      wave: number;
+    }
+  | { type: 'coopDmg'; enemyId: number; dmg: number };
 
 // Firebase Realtime Database REST + Server-Sent Events (SSE) streaming transport.
 // Zero extra npm packages, zero NAT/UDP blocks, zero 429 limits on Spark free tier.
