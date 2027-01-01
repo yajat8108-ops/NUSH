@@ -1,7 +1,23 @@
 'use client';
 
 export type NetRole = 'host' | 'guest';
+export type NetMode = 'duel' | 'coop';
 export type NetStatus = 'idle' | 'creating' | 'waiting' | 'joining' | 'connected' | 'error';
+
+export interface CoopEnemySnapshot {
+  id: number;
+  kind: 'archer' | 'shield' | 'bomber' | 'sniper' | 'healer' | 'bat' | 'boss';
+  x: number;
+  y: number;
+  platX: number;
+  platW: number;
+  hp: number;
+  maxHp: number;
+  shieldHp?: number;
+  hatColor: string;
+  capeColor: string;
+  atkInterval: number;
+}
 
 export type DuelPacket =
   | {
@@ -71,7 +87,10 @@ export type DuelPacket =
       atkInterval: number;
       wave: number;
     }
-  | { type: 'coopDmg'; enemyId: number; dmg: number };
+  | { type: 'coopDmg'; enemyId: number; dmg: number; hp?: number; shieldHp?: number }
+  | { type: 'coopKill'; enemyId: number }
+  | { type: 'coopSync'; wave: number; enemies: CoopEnemySnapshot[] }
+  | { type: 'coopOver'; wave: number; kills: number; reason: string };
 
 // Firebase Realtime Database REST + Server-Sent Events (SSE) streaming transport.
 // Zero extra npm packages, zero NAT/UDP blocks, zero 429 limits on Spark free tier.
@@ -102,6 +121,7 @@ interface RtdbPlayerNode {
 }
 
 interface RtdbRoomSnapshot {
+  mode?: NetMode;
   host?: RtdbPlayerNode;
   guest?: RtdbPlayerNode;
   events?: Record<string, RtdbEventPayload>;
@@ -110,6 +130,7 @@ interface RtdbRoomSnapshot {
 export class ArcherNetSession {
   role: NetRole = 'host';
   room = 'NUSH';
+  roomMode: NetMode = 'duel';
   private es: EventSource | null = null;
   private closed = false;
   private connected = false;
@@ -155,6 +176,9 @@ export class ArcherNetSession {
   private applyRoomSnapshot(data: RtdbRoomSnapshot | null) {
     if (!data || typeof data !== 'object') return;
     this.roomData = data;
+    if (data.mode === 'coop' || data.mode === 'duel') {
+      this.roomMode = data.mode;
+    }
     const otherRole: NetRole = this.role === 'host' ? 'guest' : 'host';
     const other = data[otherRole];
 
@@ -269,11 +293,12 @@ export class ArcherNetSession {
     }).catch(() => {});
   }
 
-  private async connect(role: NetRole, roomCode: string) {
+  private async connect(role: NetRole, roomCode: string, mode: NetMode = 'duel') {
     this.close();
     this.closed = false;
     this.connected = false;
     this.role = role;
+    this.roomMode = mode;
     this.room = roomCode.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'NUSH';
     this.sid = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     this.startedAt = Date.now();
@@ -283,7 +308,7 @@ export class ArcherNetSession {
     this.onStatus(role === 'host' ? 'creating' : 'joining', `Opening room ${this.room}...`);
 
     try {
-      // Host clears old stale events and stale guest node on fresh room open
+      // Host clears old stale events, sets authoritative room mode, and clears stale guest
       if (role === 'host') {
         const delRes = await fetch(this.roomUrl('/events'), { method: 'DELETE' });
         if (delRes.status === 404) {
@@ -297,12 +322,27 @@ export class ArcherNetSession {
           this.onStatus('error', 'Firebase RTDB rules denied — publish archerRooms read/write rules!');
           return;
         }
+        // Write authoritative room mode so Guest always joins the exact same mode!
+        await fetch(this.roomUrl('/mode'), {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(mode),
+        }).catch(() => {});
         // Clear any stale previous guest if older than 30s
         const gRes = await fetch(this.roomUrl('/guest'));
         if (gRes.ok) {
           const gData = (await gRes.json()) as RtdbPlayerNode | null;
           if (gData && !this.isFresh(gData.updatedAt)) {
             await fetch(this.roomUrl('/guest'), { method: 'DELETE' }).catch(() => {});
+          }
+        }
+      } else {
+        // Guest reads Host's authoritative room mode before connecting!
+        const mRes = await fetch(this.roomUrl('/mode')).catch(() => null);
+        if (mRes && mRes.ok) {
+          const remoteMode = (await mRes.json()) as NetMode | null;
+          if (remoteMode === 'coop' || remoteMode === 'duel') {
+            this.roomMode = remoteMode;
           }
         }
       }
@@ -369,12 +409,12 @@ export class ArcherNetSession {
     }
   }
 
-  host(roomCode: string) {
-    this.connect('host', roomCode);
+  host(roomCode: string, mode: NetMode = 'duel') {
+    this.connect('host', roomCode, mode);
   }
 
-  join(roomCode: string) {
-    this.connect('guest', roomCode);
+  join(roomCode: string, mode: NetMode = 'duel') {
+    this.connect('guest', roomCode, mode);
   }
 
   close(clearNode = true) {

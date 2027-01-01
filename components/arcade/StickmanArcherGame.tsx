@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import { ArcherAudio } from '@/lib/archerAudio';
 import { ArcherNetSession, type DuelPacket, type NetRole, type NetStatus } from '@/features/stickman/network';
+import { buildCoopWave, nearestCoopTargetX } from '@/features/stickman/coop';
 import { createRig, stepRig, impulseRig } from '@/features/stickman/physics';
 import { getBossMeta, getEnemyHpBase, getEnemyColors } from '@/features/stickman/enemies';
 import { drawBullseyeTarget, drawPlayerBuffAuras, drawEmoteBubbles } from '@/features/stickman/render';
@@ -913,7 +914,13 @@ export default function StickmanArcherGame() {
 
   const launchPvpMatch = useCallback((role: NetRole, forceCoop?: boolean) => {
     ArcherAudio.upgrade();
-    const isCoop = typeof forceCoop === 'boolean' ? forceCoop : pvpStyleRef.current === 'coop';
+    const roomMode = netRef.current?.roomMode;
+    const isCoop = typeof forceCoop === 'boolean'
+      ? forceCoop
+      : roomMode === 'coop' || roomMode === 'duel'
+        ? roomMode === 'coop'
+        : pvpStyleRef.current === 'coop';
+    setPvpStyle(isCoop ? 'coop' : 'duel');
     const st = getStats(saveRef.current);
     const sim = simRef.current;
     sim.isPvp = true;
@@ -1017,35 +1024,22 @@ export default function StickmanArcherGame() {
         : 'ONLINE DUEL · NUSH vs YAJAT';
     sim.waveBannerTimer = 2.6;
     if (isCoop && role === 'host') {
-      // Queue opening pincer enemies from BOTH LEFT and RIGHT sides!
+      // Host builds opening pincer wave and broadcasts ONE atomic coopSync snapshot!
       sim.waveClearTimer = 0;
-      const makeEdgeEnemy = (side: 'L' | 'R', y: number) => {
-        const x = side === 'L' ? 115 + Math.random() * 85 : CONFIG.worldW - (115 + Math.random() * 85);
-        const pw = 96;
-        const hp = 68;
-        const id = sim.enemyId++;
-        const hatColor = side === 'L' ? '#38BDF8' : '#FB7185';
-        const capeColor = side === 'L' ? '#0EA5E9' : '#E11D48';
-        return {
-          id, kind: 'archer' as const, x, y, vx: 0, vy: 0, baseY: y,
-          platX: x - pw / 2, platW: pw, falling: false, fallRot: 0,
-          hp, maxHp: hp, atkCooldown: 2.0 + Math.random() * 0.8, atkInterval: 2.65,
-          patternFlip: 0, drawAngle: side === 'L' ? -0.35 : Math.PI + 0.35,
+      const waveEnemies = buildCoopWave(1, CONFIG.worldW, CONFIG.playerPlatY, () => sim.enemyId++);
+      for (const sn of waveEnemies) {
+        sim.platforms.push({ x: sn.platX, y: sn.y, w: sn.platW, ownerId: sn.id });
+        sim.enemies.push({
+          id: sn.id, kind: sn.kind, x: sn.x, y: sn.y, vx: 0, vy: 0, baseY: sn.y,
+          platX: sn.platX, platW: sn.platW, falling: false, fallRot: 0,
+          hp: sn.hp, maxHp: sn.maxHp, shieldHp: sn.shieldHp,
+          atkCooldown: 2.0 + Math.random() * 0.8, atkInterval: sn.atkInterval,
+          patternFlip: 0, drawAngle: sn.x < CONFIG.worldW / 2 ? -0.35 : Math.PI + 0.35,
           burnTicks: 0, burnTimer: 0, slowTimer: 0, hitFlash: 0, bobPhase: Math.random() * 6,
-          hatColor, capeColor, stuckArrows: [],
-        };
-      };
-      const eL = makeEdgeEnemy('L', CONFIG.playerPlatY - 12);
-      const eR = makeEdgeEnemy('R', CONFIG.playerPlatY - 26);
-      [eL, eR].forEach((en) => {
-        sim.platforms.push({ x: en.platX, y: en.y, w: en.platW, ownerId: en.id });
-        sim.enemies.push(en);
-        netRef.current?.send({
-          type: 'coopSpawn', id: en.id, kind: en.kind, x: en.x, y: en.y,
-          platX: en.platX, platW: en.platW, hp: en.hp, maxHp: en.maxHp,
-          hatColor: en.hatColor, capeColor: en.capeColor, atkInterval: en.atkInterval, wave: 1,
+          hatColor: sn.hatColor, capeColor: sn.capeColor, stuckArrows: [],
         });
-      });
+      }
+      netRef.current?.send({ type: 'coopSync', wave: 1, enemies: waveEnemies });
     }
     setLastDeathSummary(null);
     setScreen('playing');
@@ -1190,7 +1184,7 @@ export default function StickmanArcherGame() {
             activeSpell: sim.activeSpell,
             burning: sim.playerBurnTicks > 0,
             slowed: sim.playerSlowTimer > 0,
-            side: 'left',
+            side: sim.isCoop ? 'coop' : 'left',
           });
           if (sim.playerHp <= 0) {
             const winner: NetRole = role === 'host' ? 'guest' : 'host';
@@ -1245,6 +1239,25 @@ export default function StickmanArcherGame() {
     sim.isCoop = false;
           sim.screen = 'home';
           setScreen('home');
+        } else if (pkt.type === 'coopSync' && role === 'guest') {
+          sim.isCoop = true;
+          sim.wave = pkt.wave;
+          setPvpStyle('coop');
+          sim.platforms = [{ x: CONFIG.worldW / 2 - 125, y: CONFIG.playerPlatY, w: 250, isPlayerTower: true }];
+          sim.enemies = pkt.enemies.map((sn) => {
+            sim.platforms.push({ x: sn.platX, y: sn.y, w: sn.platW, ownerId: sn.id });
+            return {
+              id: sn.id, kind: sn.kind, x: sn.x, y: sn.y, vx: 0, vy: 0, baseY: sn.y,
+              platX: sn.platX, platW: sn.platW, falling: false, fallRot: 0,
+              hp: sn.hp, maxHp: sn.maxHp, shieldHp: sn.shieldHp,
+              atkCooldown: 2.0 + Math.random() * 0.6, atkInterval: sn.atkInterval,
+              patternFlip: 0, drawAngle: sn.x < CONFIG.worldW / 2 ? -0.35 : Math.PI + 0.35,
+              burnTicks: 0, burnTimer: 0, slowTimer: 0, hitFlash: 0, bobPhase: Math.random() * 6,
+              hatColor: sn.hatColor, capeColor: sn.capeColor, stuckArrows: [],
+            };
+          });
+          sim.waveBannerText = `CO-OP WAVE ${pkt.wave}!`;
+          sim.waveBannerTimer = 2.0;
         } else if (pkt.type === 'coopSpawn' && role === 'guest') {
           if (!sim.enemies.some((en) => en.id === pkt.id)) {
             sim.isCoop = true;
@@ -1264,9 +1277,30 @@ export default function StickmanArcherGame() {
         } else if (pkt.type === 'coopDmg') {
           const target = sim.enemies.find((en) => en.id === pkt.enemyId);
           if (target) {
-            target.hp = Math.max(0, target.hp - pkt.dmg);
+            target.hp = typeof pkt.hp === 'number' ? Math.max(0, Math.min(target.hp, pkt.hp)) : Math.max(0, target.hp - pkt.dmg);
+            if (typeof pkt.shieldHp === 'number') target.shieldHp = Math.max(0, pkt.shieldHp);
             target.hitFlash = 0.16;
           }
+        } else if (pkt.type === 'coopKill') {
+          const target = sim.enemies.find((en) => en.id === pkt.enemyId);
+          if (target) {
+            target.hp = 0;
+            sim.kills += 1;
+          }
+        } else if (pkt.type === 'coopOver') {
+          ArcherAudio.defeat();
+          setLastDeathSummary({
+            wave: pkt.wave,
+            kills: pkt.kills,
+            reason: pkt.reason,
+            isPvp: true,
+            won: false,
+          });
+          setRematchReady(true);
+          sim.isPvp = false;
+          sim.isCoop = false;
+          sim.screen = 'home';
+          setScreen('home');
         } else if (pkt.type === 'rematch') {
           if (typeof pkt.equalStats === 'boolean') setEqualStats(pkt.equalStats);
           if (typeof pkt.coop === 'boolean') setPvpStyle(pkt.coop ? 'coop' : 'duel');
@@ -1277,8 +1311,8 @@ export default function StickmanArcherGame() {
     );
     netRef.current = session;
     setRematchReady(false);
-    if (role === 'host') session.host(roomCode);
-    else session.join(roomCode);
+    if (role === 'host') session.host(roomCode, pvpStyleRef.current);
+    else session.join(roomCode, pvpStyleRef.current);
   }, [roomCode, launchPvpMatch, updateSave]);
 
   const requestRematch = useCallback(() => {
@@ -1896,6 +1930,23 @@ export default function StickmanArcherGame() {
       const sim = simRef.current;
       ArcherAudio.error();
       if (sim.isPvp) {
+        if (sim.isCoop) {
+          const msg = `Co-op ended on Wave ${sim.wave} (${sim.kills} kills) — ${reason}`;
+          netRef.current?.send({ type: 'coopOver', wave: sim.wave, kills: sim.kills, reason: msg });
+          setLastDeathSummary({
+            wave: sim.wave,
+            kills: sim.kills,
+            reason: msg,
+            isPvp: true,
+            won: false,
+          });
+          setRematchReady(true);
+          sim.isPvp = false;
+          sim.isCoop = false;
+          sim.screen = 'home';
+          setScreen('home');
+          return;
+        }
         const winner: NetRole = sim.netRole === 'host' ? 'guest' : 'host';
         netRef.current?.send({ type: 'ko', winner, reason: 'Opponent knocked you out!' });
         setLastDeathSummary({
@@ -2019,6 +2070,10 @@ export default function StickmanArcherGame() {
         }
       }
       e.hp = Math.max(0, e.hp - d);
+      if (sim.isCoop && d > 0) {
+        netRef.current?.send({ type: 'coopDmg', enemyId: e.id, dmg: d, hp: e.hp, shieldHp: e.shieldHp });
+        if (e.hp <= 0) netRef.current?.send({ type: 'coopKill', enemyId: e.id });
+      }
       sim.runHits += 1;
       sim.runDamage += d;
       if (isHead) {
@@ -2573,7 +2628,10 @@ export default function StickmanArcherGame() {
           e.atkCooldown -= dt * speedScale;
           if (e.atkCooldown <= 0 && e.hp > 0 && !sim.playerFalling) {
             e.atkCooldown = e.atkInterval + Math.random() * 0.9;
-            const dx = sim.playerX - e.x;
+            const targetX = sim.isCoop
+              ? nearestCoopTargetX(e.x, sim.playerX, sim.remotePlayer.x, sim.remotePlayer.hasState, sim.remotePlayer.hp)
+              : sim.playerX;
+            const dx = targetX - e.x;
             const dy = (sim.playerY - 42) - (e.y - 42);
             const flightT = Math.max(0.85, Math.min(1.6, Math.abs(dx) / 520));
             // Early waves have generous inaccuracy + occasional wild miss
@@ -3086,56 +3144,20 @@ export default function StickmanArcherGame() {
           const coopKinds: ('apple' | 'maggi' | 'shield' | 'berserk' | 'triple')[] = ['apple', 'maggi', 'shield', 'berserk', 'triple'];
           spawnPickupInternal(coopKinds[w % coopKinds.length]);
 
-          const enemyPool: ('archer' | 'shield' | 'bomber' | 'sniper' | 'healer')[] =
-            w === 2
-              ? ['archer', 'shield']
-              : w === 3
-                ? ['bomber', 'sniper', 'archer']
-                : ['archer', 'shield', 'bomber', 'sniper', 'healer'];
-
-          for (const side of ['L', 'R'] as const) {
-            for (let k = 0; k < countPerSide; k++) {
-              const kind = enemyPool[(w + k + (side === 'R' ? 1 : 0)) % enemyPool.length];
-              const x = side === 'L'
-                ? 95 + Math.random() * 125
-                : CONFIG.worldW - (95 + Math.random() * 125);
-              const y = CONFIG.playerPlatY - 12 - k * 74 - Math.random() * 38;
-              const pw = 96;
-              const hpMult = kind === 'shield' ? 1.25 : kind === 'sniper' ? 0.9 : 1;
-              const hp = Math.round((62 + w * 20) * hpMult);
-              const id = sim.enemyId++;
-              const hatColor =
-                kind === 'shield' ? '#94A3B8'
-                : kind === 'bomber' ? '#F97316'
-                : kind === 'sniper' ? '#A78BFA'
-                : kind === 'healer' ? '#34D399'
-                : side === 'L' ? '#38BDF8' : '#FB7185';
-              const capeColor =
-                kind === 'shield' ? '#475569'
-                : kind === 'bomber' ? '#EA580C'
-                : kind === 'sniper' ? '#7C3AED'
-                : kind === 'healer' ? '#059669'
-                : side === 'L' ? '#0EA5E9' : '#E11D48';
-              const atkInterval = Math.max(1.45, 2.65 - w * 0.1);
-              const en = {
-                id, kind, x, y, vx: 0, vy: 0, baseY: y,
-                platX: x - pw / 2, platW: pw, falling: false, fallRot: 0,
-                hp, maxHp: hp,
-                shieldHp: kind === 'shield' ? 40 + w * 10 : undefined,
-                atkCooldown: 1.7 + Math.random() * 0.8, atkInterval,
-                patternFlip: 0, drawAngle: side === 'L' ? -0.35 : Math.PI + 0.35,
-                burnTicks: 0, burnTimer: 0, slowTimer: 0, hitFlash: 0, bobPhase: Math.random() * 6,
-                hatColor, capeColor, stuckArrows: [],
-              };
-              sim.platforms.push({ x: en.platX, y: en.y, w: en.platW, ownerId: en.id });
-              sim.enemies.push(en);
-              netRef.current?.send({
-                type: 'coopSpawn', id: en.id, kind: en.kind, x: en.x, y: en.y,
-                platX: en.platX, platW: en.platW, hp: en.hp, maxHp: en.maxHp,
-                hatColor: en.hatColor, capeColor: en.capeColor, atkInterval: en.atkInterval, wave: sim.wave,
-              });
-            }
+          const waveEnemies = buildCoopWave(w, CONFIG.worldW, CONFIG.playerPlatY, () => sim.enemyId++);
+          for (const sn of waveEnemies) {
+            sim.platforms.push({ x: sn.platX, y: sn.y, w: sn.platW, ownerId: sn.id });
+            sim.enemies.push({
+              id: sn.id, kind: sn.kind, x: sn.x, y: sn.y, vx: 0, vy: 0, baseY: sn.y,
+              platX: sn.platX, platW: sn.platW, falling: false, fallRot: 0,
+              hp: sn.hp, maxHp: sn.maxHp, shieldHp: sn.shieldHp,
+              atkCooldown: 1.7 + Math.random() * 0.8, atkInterval: sn.atkInterval,
+              patternFlip: 0, drawAngle: sn.x < CONFIG.worldW / 2 ? -0.35 : Math.PI + 0.35,
+              burnTicks: 0, burnTimer: 0, slowTimer: 0, hitFlash: 0, bobPhase: Math.random() * 6,
+              hatColor: sn.hatColor, capeColor: sn.capeColor, stuckArrows: [],
+            });
           }
+          netRef.current?.send({ type: 'coopSync', wave: w, enemies: waveEnemies });
         }
         if (!sim.isPvp && sim.enemyQueue.length > 0 && !sim.playerFalling) {
           // Waves 1–2: strictly one-by-one. Wave 3+: next spawns when an enemy dies OR drops below HP threshold.
