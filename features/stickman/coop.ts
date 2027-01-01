@@ -22,26 +22,33 @@ export function buildCoopWave(
 ): CoopEnemySnapshot[] {
   const pool = ENEMY_POOLS[wave] || FULL_POOL;
   const countPerSide = wave <= 2 ? 1 : Math.min(2, 1 + Math.floor(wave / 3));
+  const hasBoss = wave >= 3 && wave % 3 === 0;
+  const bossSide: CoopSide = (wave / 3) % 2 === 1 ? 'R' : 'L';
   const out: CoopEnemySnapshot[] = [];
 
   for (const side of ['L', 'R'] as CoopSide[]) {
     for (let k = 0; k < countPerSide; k++) {
-      const kind = pool[(wave + k + (side === 'R' ? 1 : 0)) % pool.length];
-      const offset = 95 + Math.random() * 120;
+      const isBoss = hasBoss && side === bossSide && k === 0;
+      const kind: CoopEnemySnapshot['kind'] = isBoss
+        ? 'boss'
+        : pool[(wave + k + (side === 'R' ? 1 : 0)) % pool.length];
+      const offset = isBoss ? 125 : 95 + Math.random() * 120;
       const x = side === 'L' ? offset : worldW - offset;
-      const y = basePlatY - 12 - k * 74 - Math.random() * 32;
-      const platW = 96;
-      const hpMult = kind === 'shield' ? 1.25 : kind === 'sniper' ? 0.9 : 1;
+      const y = basePlatY - 12 - k * 74 - (isBoss ? 10 : Math.random() * 32);
+      const platW = isBoss ? 132 : 96;
+      const hpMult = kind === 'boss' ? 3.2 : kind === 'shield' ? 1.25 : kind === 'sniper' ? 0.9 : 1;
       const maxHp = Math.round((62 + wave * 20) * hpMult);
       const shieldHp = kind === 'shield' ? 40 + wave * 10 : undefined;
       const hatColor =
-        kind === 'shield' ? '#94A3B8'
+        kind === 'boss' ? '#F59E0B'
+        : kind === 'shield' ? '#94A3B8'
         : kind === 'bomber' ? '#F97316'
         : kind === 'sniper' ? '#A78BFA'
         : kind === 'healer' ? '#34D399'
         : side === 'L' ? '#38BDF8' : '#FB7185';
       const capeColor =
-        kind === 'shield' ? '#475569'
+        kind === 'boss' ? '#991B1B'
+        : kind === 'shield' ? '#475569'
         : kind === 'bomber' ? '#EA580C'
         : kind === 'sniper' ? '#7C3AED'
         : kind === 'healer' ? '#059669'
@@ -59,7 +66,7 @@ export function buildCoopWave(
         shieldHp,
         hatColor,
         capeColor,
-        atkInterval: Math.max(1.45, 2.65 - wave * 0.1),
+        atkInterval: isBoss ? Math.max(1.35, 2.2 - wave * 0.06) : Math.max(1.45, 2.65 - wave * 0.1),
       });
     }
   }

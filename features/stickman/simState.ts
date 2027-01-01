@@ -140,6 +140,9 @@ export function createInitialSimState() {
     slowMoTimer: 0,
     hudTimer: 0,
     time: 0,
+    coopBossesDefeated: 0,
+    coopReviveTokens: 0,
+    coopDowned: false,
   };
 }
 

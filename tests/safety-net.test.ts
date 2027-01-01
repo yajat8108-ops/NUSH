@@ -81,6 +81,9 @@ test('buildCoopWave spawns balanced pincer waves with unique IDs on both sides',
   const w4 = buildCoopWave(4, 1180, 470, () => nextId++);
   assert.ok(w4.length >= w1.length, 'higher waves should scale enemy count');
   assert.ok(w4.every((e) => e.hp > 0 && e.maxHp === e.hp), 'all spawned enemies start at full HP');
+
+  const w3 = buildCoopWave(3, 1180, 470, () => nextId++);
+  assert.ok(w3.some((e) => e.kind === 'boss'), 'wave 3 must spawn a Co-op boss toward revive tokens');
 });
 
 test('nearestCoopTargetX picks closest living teammate and ignores dead/absent partner', () => {

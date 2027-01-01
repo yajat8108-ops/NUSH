@@ -298,6 +298,9 @@ export function createMatchInitializers(deps: MatchInitDeps) {
         ? 'ONLINE DUEL Ãƒâ€šÃ‚Â· YAJAT vs NUSH'
         : 'ONLINE DUEL Ãƒâ€šÃ‚Â· NUSH vs YAJAT';
     sim.waveBannerTimer = 2.6;
+    sim.coopBossesDefeated = 0;
+    sim.coopReviveTokens = 0;
+    sim.coopDowned = false;
     if (isCoop && role === 'host') {
       // Host builds opening pincer wave and broadcasts ONE atomic coopSync snapshot!
       sim.waveClearTimer = 0;

@@ -101,20 +101,22 @@ export function renderGameFrame({ ctx, bgCanvas, vigCanvas, stars, sim, save, ge
         // Clear floating partner label above teammate in Co-op Center Defense
         if (sim.isCoop && rp.hasState) {
           ctx.save();
-          const partnerLabel = sim.netRole === 'host' ? 'NUSH' : 'YAJAT';
+          const partnerDown = rp.hp <= 0;
+          const baseName = sim.netRole === 'host' ? 'NUSH' : 'YAJAT';
+          const partnerLabel = partnerDown ? `${baseName} · DOWNED` : baseName;
           ctx.font = 'bold 10px ui-sans-serif, system-ui, sans-serif';
           ctx.textAlign = 'center';
           const tw = ctx.measureText(partnerLabel).width + 12;
           const bx = rp.x - tw / 2;
           const by = rp.y - 102;
-          ctx.fillStyle = 'rgba(136, 19, 55, 0.85)';
+          ctx.fillStyle = partnerDown ? 'rgba(190, 18, 60, 0.92)' : 'rgba(136, 19, 55, 0.85)';
           ctx.beginPath();
           ctx.roundRect(bx, by, tw, 15, 7.5);
           ctx.fill();
-          ctx.strokeStyle = 'rgba(251, 113, 133, 0.7)';
-          ctx.lineWidth = 1;
+          ctx.strokeStyle = partnerDown ? 'rgba(253, 224, 71, 0.85)' : 'rgba(251, 113, 133, 0.7)';
+          ctx.lineWidth = partnerDown ? 1.5 : 1;
           ctx.stroke();
-          ctx.fillStyle = '#FFE4E6';
+          ctx.fillStyle = partnerDown ? '#FEF08A' : '#FFE4E6';
           ctx.fillText(partnerLabel, rp.x, by + 11);
           ctx.restore();
         }

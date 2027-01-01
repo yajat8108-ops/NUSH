@@ -718,6 +718,10 @@ export function stepSimulationFrame(deps: StepSimulationDeps): void {
             isPractice: sim.isPractice,
             wind: Math.round(sim.wind),
             combo: sim.combo,
+            isCoop: sim.isCoop,
+            coopBosses: sim.coopBossesDefeated,
+            coopRevives: sim.coopReviveTokens,
+            coopDowned: sim.coopDowned,
           });
         }
 

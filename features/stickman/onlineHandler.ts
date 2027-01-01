@@ -347,11 +347,50 @@ export function handleDuelPacket(deps: HandleDuelPacketDeps): void {
               });
             }
           }
+        } else if (pkt.type === 'coopRevive') {
+          sim.coopReviveTokens = Math.max(0, pkt.tokens);
+          sim.coopBossesDefeated = Math.max(sim.coopBossesDefeated, pkt.bosses);
+          if (pkt.target === role) {
+            sim.coopDowned = false;
+            sim.playerHp = Math.max(1, Math.round(sim.playerMaxHp * 0.65));
+            sim.playerStamina = sim.playerMaxStamina;
+            sim.playerX = CONFIG.worldW / 2 + (role === 'host' ? -28 : 28);
+            sim.playerY = CONFIG.playerPlatY;
+            sim.playerVx = 0;
+            sim.playerVy = 0;
+            sim.playerFalling = false;
+            sim.playerBurnTicks = 0;
+            sim.playerSlowTimer = 0;
+            sim.waveBannerText = 'REVIVED BY BOSS TOKEN! (65% HP)';
+            sim.waveBannerTimer = 2.5;
+            sim.texts.push({ x: sim.playerX, y: sim.playerY - 102, text: 'REVIVED! +65% HP', color: '#4ADE80', life: 0, maxLife: 1.4, big: true });
+            ArcherAudio.upgrade();
+          } else {
+            sim.waveBannerText = 'PARTNER REVIVED!';
+            sim.waveBannerTimer = 2.2;
+          }
         } else if (pkt.type === 'coopKill') {
           const target = sim.enemies.find((en) => en.id === pkt.enemyId);
           if (target && target.hp > 0) {
             target.hp = 0;
             sim.kills += 1;
+            if (target.kind === 'boss') {
+              sim.coopBossesDefeated += 1;
+              if (sim.coopBossesDefeated % 2 === 0) {
+                sim.coopReviveTokens += 1;
+                if (sim.coopDowned) {
+                  sim.coopReviveTokens = Math.max(0, sim.coopReviveTokens - 1);
+                  sim.coopDowned = false;
+                  sim.playerHp = Math.max(1, Math.round(sim.playerMaxHp * 0.65));
+                  sim.playerStamina = sim.playerMaxStamina;
+                  sim.playerX = CONFIG.worldW / 2 + (role === 'host' ? -28 : 28);
+                  sim.playerY = CONFIG.playerPlatY;
+                  sim.playerFalling = false;
+                  sim.waveBannerText = '2 BOSSES DOWN · REVIVED!';
+                  sim.waveBannerTimer = 2.5;
+                }
+              }
+            }
             const dir = target.x < CONFIG.worldW / 2 ? -1 : 1;
             sim.ragdolls.push(
               { x: target.x, y: target.y - 56, vx: dir * (70 + Math.random() * 80), vy: -195, angle: 0, va: 7 * dir, len: 10, color: target.hatColor, isHead: true },

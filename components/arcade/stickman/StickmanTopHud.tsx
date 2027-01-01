@@ -103,7 +103,7 @@ export function StickmanTopHud(props: StickmanTopHudProps) {
             )}
             {hud.tripleTimer > 0 && (
               <span className="px-2 py-1 rounded-full bg-emerald-500/25 border border-emerald-400/60 text-emerald-200">
-                3ÃƒÆ’Ã¢â‚¬â€ {hud.tripleTimer.toFixed(0)}s
+                3× {hud.tripleTimer.toFixed(0)}s
               </span>
             )}
             {hud.waveModifier !== 'none' && !hud.isPractice && !simRef.current.isPvp && (
@@ -114,8 +114,22 @@ export function StickmanTopHud(props: StickmanTopHudProps) {
                 {WAVE_MODIFIERS[hud.waveModifier as WaveModifier].label}
               </span>
             )}
+            {hud.isCoop && (
+              <span
+                className="px-2.5 py-1 rounded-full border text-[10px] font-bold"
+                style={{
+                  borderColor: hud.coopDowned ? '#FB7185' : hud.coopRevives > 0 ? '#4ADE80' : '#F59E0B',
+                  color: hud.coopDowned ? '#FFE4E6' : hud.coopRevives > 0 ? '#DCFCE7' : '#FEF3C7',
+                  background: hud.coopDowned ? 'rgba(136,19,55,0.65)' : 'rgba(15,23,42,0.55)',
+                }}
+              >
+                {hud.coopDowned
+                  ? `DOWNED · Boss ${(hud.coopBosses ?? 0) % 2}/2`
+                  : `Revives ${hud.coopRevives ?? 0} · Boss ${(hud.coopBosses ?? 0) % 2}/2`}
+              </span>
+            )}
             <span className="px-2.5 py-1 rounded-full" style={{ background: 'var(--bg-main)', color: 'var(--accent-strong)' }}>
-              ÃƒÂ°Ã…Â¸Ã‚ÂªÃ¢â€žÂ¢ {save.coins}
+              🪙 {save.coins}
             </span>
             {Math.abs(hud.wind) > 6 && (
               <span
@@ -123,7 +137,7 @@ export function StickmanTopHud(props: StickmanTopHudProps) {
                 style={{ background: '#0C4A6E', color: '#E0F2FE' }}
               >
                 <Wind className="w-3 h-3" />
-                {hud.wind > 0 ? `ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ ${hud.wind}` : `ÃƒÂ¢Ã¢â‚¬Â Ã‚Â ${Math.abs(hud.wind)}`}
+                {hud.wind > 0 ? `→ ${hud.wind}` : `← ${Math.abs(hud.wind)}`}
               </span>
             )}
             {hud.combo >= 2 && (

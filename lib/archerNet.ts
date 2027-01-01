@@ -91,6 +91,7 @@ export type DuelPacket =
   | { type: 'coopKill'; enemyId: number }
   | { type: 'coopSync'; wave: number; enemies: CoopEnemySnapshot[] }
   | { type: 'coopReady' }
+  | { type: 'coopRevive'; target: NetRole; tokens: number; bosses: number }
   | {
       type: 'coopEnemyFire';
       x: number;

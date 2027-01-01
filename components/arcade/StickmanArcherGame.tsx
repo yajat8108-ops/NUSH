@@ -700,7 +700,7 @@ export default function StickmanArcherGame() {
 
   const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const sim = simRef.current;
-    if (sim.screen !== 'playing') return;
+    if (sim.screen !== 'playing' || sim.coopDowned) return;
     // Double-tap on phone / touch triggers mid-air arrow ability!
     const now = performance.now();
     const hasActiveArrow = sim.arrows.some((a) => a.owner === 'player' && a.spell !== 'none' && !a.abilityUsed);

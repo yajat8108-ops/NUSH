@@ -96,12 +96,39 @@ export function createSimCombatHelpers(deps: SimCombatDeps) {
       if (e.kind === 'boss') {
         unlockAchievement('boss_1');
         updateSave((prev) => ({ ...prev, totalBosses: (prev.totalBosses || 0) + 1 }));
+        if (sim.isCoop) {
+          sim.coopBossesDefeated += 1;
+          if (sim.coopBossesDefeated % 2 === 0) {
+            sim.coopReviveTokens += 1;
+            const partnerDown = sim.remotePlayer.hasState && sim.remotePlayer.hp <= 0;
+            if (partnerDown) {
+              sim.coopReviveTokens = Math.max(0, sim.coopReviveTokens - 1);
+              const partnerRole: NetRole = sim.netRole === 'host' ? 'guest' : 'host';
+              netRef.current?.send({
+                type: 'coopRevive',
+                target: partnerRole,
+                tokens: sim.coopReviveTokens,
+                bosses: sim.coopBossesDefeated,
+              });
+              sim.waveBannerText = '2 BOSSES DOWN · PARTNER REVIVED!';
+              sim.waveBannerTimer = 2.6;
+              spawnText(sim.remotePlayer.x, sim.remotePlayer.y - 102, 'REVIVED! (2 BOSSES)', '#4ADE80', true);
+            } else {
+              sim.waveBannerText = `2 BOSSES DOWN · +1 REVIVE TOKEN (${sim.coopReviveTokens})`;
+              sim.waveBannerTimer = 2.6;
+              spawnText(sim.playerX, sim.playerY - 108, '+1 REVIVE TOKEN!', '#4ADE80', true);
+            }
+          } else {
+            sim.waveBannerText = `BOSS ${sim.coopBossesDefeated % 2}/2 TOWARD REVIVE TOKEN`;
+            sim.waveBannerTimer = 2.2;
+          }
+        }
       }
 
       if (wasFallKo) {
-        spawnText(e.x, Math.min(CONFIG.worldH - 40, e.y - 30), `RING OUT! +${reward}ÃƒÂ°Ã…Â¸Ã‚ÂªÃ¢â€žÂ¢`, '#FACC15', true);
+        spawnText(e.x, Math.min(CONFIG.worldH - 40, e.y - 30), `RING OUT! +${reward}🪙`, '#FACC15', true);
       } else {
-        spawnText(e.x, e.y - 98, `+${reward}ÃƒÂ°Ã…Â¸Ã‚ÂªÃ¢â€žÂ¢`, '#FACC15');
+        spawnText(e.x, e.y - 98, `+${reward}🪙`, '#FACC15');
       }
 
       updateSave((prev) => ({
@@ -117,9 +144,11 @@ export function createSimCombatHelpers(deps: SimCombatDeps) {
       ArcherAudio.error();
       if (sim.isPvp) {
         if (sim.isCoop) {
-          // If partner is still alive, revive on the center tower instead of ending the run
-          if (sim.remotePlayer.hasState && sim.remotePlayer.hp > 0) {
-            sim.playerHp = Math.max(1, Math.round(sim.playerMaxHp * 0.4));
+          const partnerAlive = sim.remotePlayer.hasState && sim.remotePlayer.hp > 0;
+          if (partnerAlive && sim.coopReviveTokens > 0) {
+            sim.coopReviveTokens -= 1;
+            sim.coopDowned = false;
+            sim.playerHp = Math.max(1, Math.round(sim.playerMaxHp * 0.65));
             sim.playerStamina = sim.playerMaxStamina;
             sim.playerX = CONFIG.worldW / 2 + (sim.netRole === 'host' ? -28 : 28);
             sim.playerY = CONFIG.playerPlatY;
@@ -128,13 +157,32 @@ export function createSimCombatHelpers(deps: SimCombatDeps) {
             sim.playerFalling = false;
             sim.playerBurnTicks = 0;
             sim.playerSlowTimer = 0;
-            sim.waveBannerText = 'REVIVED BY PARTNER! (40% HP)';
-            sim.waveBannerTimer = 2.0;
-            spawnText(sim.playerX, sim.playerY - 98, 'REVIVED! +40% HP', '#4ADE80', true);
+            netRef.current?.send({
+              type: 'coopRevive',
+              target: sim.netRole as NetRole,
+              tokens: sim.coopReviveTokens,
+              bosses: sim.coopBossesDefeated,
+            });
+            sim.waveBannerText = `REVIVE TOKEN USED! (65% HP · ${sim.coopReviveTokens} left)`;
+            sim.waveBannerTimer = 2.4;
+            spawnText(sim.playerX, sim.playerY - 98, 'REVIVED! +65% HP', '#4ADE80', true);
             ArcherAudio.upgrade();
             return;
           }
-          const msg = `Co-op ended on Wave ${sim.wave} (${sim.kills} kills) ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â ${reason}`;
+          if (partnerAlive) {
+            sim.coopDowned = true;
+            sim.playerHp = 0;
+            sim.playerVx = 0;
+            sim.playerVy = 0;
+            sim.playerFalling = false;
+            sim.playerX = CONFIG.worldW / 2 + (sim.netRole === 'host' ? -28 : 28);
+            sim.playerY = CONFIG.playerPlatY;
+            sim.waveBannerText = `DOWNED · DEFEAT ${2 - (sim.coopBossesDefeated % 2)} BOSS(ES) TO REVIVE!`;
+            sim.waveBannerTimer = 3.0;
+            spawnText(sim.playerX, sim.playerY - 98, 'DOWNED!', '#FB7185', true);
+            return;
+          }
+          const msg = `Co-op ended on Wave ${sim.wave} (${sim.kills} kills) — ${reason}`;
           netRef.current?.send({ type: 'coopOver', wave: sim.wave, kills: sim.kills, reason: msg });
           setLastDeathSummary({
             wave: sim.wave,
