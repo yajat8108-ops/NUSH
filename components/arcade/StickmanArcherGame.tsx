@@ -318,8 +318,11 @@ export default function StickmanArcherGame() {
       hasState: false,
       x: 955,
       y: CONFIG.playerPlatY,
+      targetX: 955,
+      targetY: CONFIG.playerPlatY,
       vx: 0,
       angle: Math.PI - 0.38,
+      targetAngle: Math.PI - 0.38,
       hp: CONFIG.playerBaseHp,
       maxHp: CONFIG.playerBaseHp,
       stamina: CONFIG.playerBaseStamina,
@@ -329,6 +332,7 @@ export default function StickmanArcherGame() {
       hitFlash: 0,
       dragging: false,
       pullRatio: 0,
+      targetPullRatio: 0,
       activeSpell: 'none' as SpellId,
       burning: false,
       slowed: false,
@@ -943,8 +947,11 @@ export default function StickmanArcherGame() {
       hasState: false,
       x: CONFIG.worldW - CONFIG.playerX,
       y: CONFIG.playerPlatY,
+      targetX: CONFIG.worldW - CONFIG.playerX,
+      targetY: CONFIG.playerPlatY,
       vx: 0,
       angle: Math.PI + 0.38,
+      targetAngle: Math.PI + 0.38,
       hp: CONFIG.playerBaseHp,
       maxHp: CONFIG.playerBaseHp,
       stamina: CONFIG.playerBaseStamina,
@@ -954,6 +961,7 @@ export default function StickmanArcherGame() {
       hitFlash: 0,
       dragging: false,
       pullRatio: 0,
+      targetPullRatio: 0,
       activeSpell: 'none' as SpellId,
       burning: false,
       slowed: false,
@@ -1005,11 +1013,23 @@ export default function StickmanArcherGame() {
           // Mirror opponent's local left-side frame so they always stand on our RIGHT tower!
           // Backward-compatible guard: if an older cached client already sent raw right-side x > worldW/2 without `side: 'left'`, keep it as-is.
           const shouldMirror = pkt.side === 'left' || pkt.x < CONFIG.worldW / 2;
+          const nextX = shouldMirror ? CONFIG.worldW - pkt.x : pkt.x;
+          const nextY = pkt.y;
+          const nextAngle = shouldMirror ? Math.PI - pkt.angle : pkt.angle;
+          const wasFirst = !sim.remotePlayer.hasState;
           sim.remotePlayer.hasState = true;
-          sim.remotePlayer.x = shouldMirror ? CONFIG.worldW - pkt.x : pkt.x;
-          sim.remotePlayer.y = pkt.y;
+          sim.remotePlayer.targetX = nextX;
+          sim.remotePlayer.targetY = nextY;
+          sim.remotePlayer.targetAngle = nextAngle;
+          sim.remotePlayer.targetPullRatio = pkt.pullRatio;
+          if (wasFirst || Math.hypot(nextX - sim.remotePlayer.x, nextY - sim.remotePlayer.y) > 260) {
+            // Snap on initial sync or big respawn/teleport
+            sim.remotePlayer.x = nextX;
+            sim.remotePlayer.y = nextY;
+            sim.remotePlayer.angle = nextAngle;
+            sim.remotePlayer.pullRatio = pkt.pullRatio;
+          }
           sim.remotePlayer.vx = shouldMirror ? -pkt.vx : pkt.vx;
-          sim.remotePlayer.angle = shouldMirror ? Math.PI - pkt.angle : pkt.angle;
           sim.remotePlayer.hp = pkt.hp;
           sim.remotePlayer.maxHp = Math.max(1, pkt.maxHp);
           sim.remotePlayer.stamina = pkt.stamina;
@@ -1017,7 +1037,6 @@ export default function StickmanArcherGame() {
           sim.remotePlayer.armorLv = pkt.armorLv;
           sim.remotePlayer.walkPhase = pkt.walkPhase;
           sim.remotePlayer.dragging = pkt.dragging;
-          sim.remotePlayer.pullRatio = pkt.pullRatio;
           sim.remotePlayer.activeSpell = (pkt.activeSpell || 'none') as SpellId;
           sim.remotePlayer.burning = Boolean(pkt.burning);
           sim.remotePlayer.slowed = Boolean(pkt.slowed);
@@ -1044,7 +1063,9 @@ export default function StickmanArcherGame() {
           sim.shake = pkt.isHead ? CONFIG.headshotShake : 7;
           // Mirror: opponent shoots right (+1) which hits us going left (-1); hook pulls us right (+1) toward them!
           const kbDir = pkt.spell === 'hook' ? 1 : -pkt.knockDir;
-          sim.playerVx += kbDir * pkt.knockForce * CONFIG.playerKnockbackScale;
+          if (pkt.spell !== 'hook') {
+            sim.playerVx += kbDir * pkt.knockForce * CONFIG.playerKnockbackScale;
+          }
           impulseRig(sim.playerRig, pkt.isHead ? 'head' : (pkt.oy ?? -40) > -22 ? 'legs' : 'body', kbDir, pkt.isHead ? 1.3 : 1);
 
           // Apply full elemental/mechanical PvP status effects on defender!
@@ -1056,7 +1077,7 @@ export default function StickmanArcherGame() {
             sim.playerSlowTimer = CONFIG.spells.frost.slowSec;
             sim.texts.push({ x: sim.playerX, y: sim.playerY - 108, text: 'FROZEN! ❄️', color: '#38BDF8', life: 0, maxLife: 1.0 });
           } else if (pkt.spell === 'storm') {
-            sim.playerStunTimer = 0.65;
+            sim.playerStunTimer = 0.6;
             sim.dragging = false; // cancel active draw on shock!
             sim.bolts.push({ x1: sim.playerX - 22, y1: sim.playerY - 68, x2: sim.playerX + 22, y2: sim.playerY - 18, life: 0.3 });
             sim.texts.push({ x: sim.playerX, y: sim.playerY - 108, text: 'SHOCKED! ⚡', color: '#FACC15', life: 0, maxLife: 1.0 });
@@ -1065,16 +1086,15 @@ export default function StickmanArcherGame() {
             sim.playerBurnTimer = 0.5;
             sim.texts.push({ x: sim.playerX, y: sim.playerY - 108, text: 'SHRED! 🪚', color: '#F43F5E', life: 0, maxLife: 1.0 });
           } else if (pkt.spell === 'hook') {
-            sim.dragging = false;
-            // Big dramatic yank toward the attacker via the latched hook tether!
-            sim.playerVx = Math.max(sim.playerVx, 490);
+            // Balanced PvP Hook: firm pull toward attacker without guaranteed instant ring-out!
+            sim.playerVx = Math.max(sim.playerVx, 275);
             if (!sim.playerFalling) {
-              sim.playerVy = -195;
+              sim.playerVy = -110;
               sim.playerGrounded = false;
             }
-            sim.tethers.push({ from: 'remote', targetKind: 'player', life: 0.65, maxLife: 0.65 });
-            sim.waves.push({ x: sim.playerX, y: sim.playerY - 40, r: 10, maxR: 68, color: '#38BDF8', life: 0.36 });
-            sim.texts.push({ x: sim.playerX, y: sim.playerY - 108, text: 'YANKED! 🪝', color: '#7DD3FC', life: 0, maxLife: 1.0 });
+            sim.tethers.push({ from: 'remote', targetKind: 'player', life: 0.36, maxLife: 0.36 });
+            sim.waves.push({ x: sim.playerX, y: sim.playerY - 40, r: 10, maxR: 58, color: '#38BDF8', life: 0.32 });
+            sim.texts.push({ x: sim.playerX, y: sim.playerY - 108, text: 'HOOKED! 🪝', color: '#7DD3FC', life: 0, maxLife: 1.0 });
           }
           const spellCol =
             pkt.spell && pkt.spell !== 'none' && pkt.spell in CONFIG.spells
@@ -2793,9 +2813,9 @@ export default function StickmanArcherGame() {
                   spawnBurst(a.x, a.y, '#FEF08A', 10, 240, 0.3);
                   spawnText(rp.x, rp.y - 102, 'SHRED! 🪚', '#F43F5E');
                 } else if (a.spell === 'hook') {
-                  sim.tethers.push({ from: 'player', targetKind: 'remote', life: 0.65, maxLife: 0.65 });
-                  sim.waves.push({ x: rp.x, y: rp.y - 40, r: 10, maxR: 68, color: '#38BDF8', life: 0.34 });
-                  spawnBurst(a.x, a.y, '#38BDF8', 18, 190, 0.1);
+                  sim.tethers.push({ from: 'player', targetKind: 'remote', life: 0.36, maxLife: 0.36 });
+                  sim.waves.push({ x: rp.x, y: rp.y - 40, r: 10, maxR: 58, color: '#38BDF8', life: 0.32 });
+                  spawnBurst(a.x, a.y, '#38BDF8', 16, 175, 0.1);
                   spawnText(rp.x, rp.y - 102, 'HOOKED! 🪝', '#7DD3FC');
                 } else {
                   spawnBurst(a.x, a.y, '#D6B98C', 11);
@@ -2815,7 +2835,7 @@ export default function StickmanArcherGame() {
                   type: 'hit',
                   dmg: d,
                   knockDir: Math.sign(a.vx) || 1,
-                  knockForce: isHead ? 255 : 190,
+                  knockForce: a.spell === 'hook' ? 115 : isHead ? 245 : 180,
                   isHead,
                   spell: a.spell,
                   ox: hitOx,
@@ -2923,10 +2943,19 @@ export default function StickmanArcherGame() {
           }
         }
 
-        // In 2P Online PvP mode: sync our state to peer & skip AI wave clearing
+        // In 2P Online PvP mode: smooth remote interpolation + steady 15Hz sync
         if (sim.isPvp) {
+          const rp = sim.remotePlayer;
+          if (rp.hasState) {
+            const kPos = 1 - Math.exp(-16 * rawDt);
+            const kAng = 1 - Math.exp(-18 * rawDt);
+            rp.x += (rp.targetX - rp.x) * kPos;
+            rp.y += (rp.targetY - rp.y) * kPos;
+            rp.angle += (rp.targetAngle - rp.angle) * kAng;
+            rp.pullRatio += (rp.targetPullRatio - rp.pullRatio) * kAng;
+          }
           sim.netSyncTimer += rawDt;
-          if (sim.netSyncTimer >= 0.05) {
+          if (sim.netSyncTimer >= 0.065) {
             sim.netSyncTimer = 0;
             netRef.current?.send({
               type: 'state',
@@ -3091,7 +3120,7 @@ export default function StickmanArcherGame() {
           const pullAccel = e.kind === 'boss' ? 420 : 980;
           e.vx -= pullAccel * dt;
         } else if (th.targetKind === 'player' && !sim.playerFalling) {
-          sim.playerVx += 820 * dt;
+          sim.playerVx += 340 * dt;
         }
         if (th.life <= 0) sim.tethers.splice(i, 1);
       }
