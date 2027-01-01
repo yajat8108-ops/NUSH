@@ -49,7 +49,11 @@ export function handleDuelPacket(deps: HandleDuelPacketDeps): void {
         if (pkt.type === 'state') {
           // In Co-op both players stand together on the center tower ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â NEVER mirror!
           const shouldMirror = !sim.isCoop && pkt.side !== 'coop' && (pkt.side === 'left' || pkt.x < CONFIG.worldW / 2);
-          const nextX = shouldMirror ? CONFIG.worldW - pkt.x : pkt.x;
+          // In Co-op, ignore stale non-coop left-tower coordinates so partner never floats off the center tower
+          const rawX = sim.isCoop && pkt.side !== 'coop'
+            ? CONFIG.worldW / 2 + (role === 'host' ? 42 : -42)
+            : pkt.x;
+          const nextX = shouldMirror ? CONFIG.worldW - rawX : rawX;
           const nextY = pkt.y;
           const nextAngle = shouldMirror ? Math.PI - pkt.angle : pkt.angle;
           const wasFirst = !sim.remotePlayer.hasState;
@@ -227,10 +231,39 @@ export function handleDuelPacket(deps: HandleDuelPacketDeps): void {
           sim.screen = 'home';
           setScreen('home');
         } else if (pkt.type === 'coopSync' && role === 'guest') {
+          const wasCoop = sim.isCoop;
           sim.isCoop = true;
           sim.wave = pkt.wave;
           setPvpStyle('coop');
           sim.platforms = [{ x: CONFIG.worldW / 2 - 125, y: CONFIG.playerPlatY, w: 250, isPlayerTower: true }];
+          // If Guest wasn't on the center tower yet (e.g. joined before /mode synced), place them on center tower!
+          if (!wasCoop || Math.abs(sim.playerX - CONFIG.worldW / 2) > 135) {
+            sim.playerX = CONFIG.worldW / 2 + 42;
+            sim.playerY = CONFIG.playerPlatY;
+            sim.playerVx = 0;
+            sim.playerVy = 0;
+            sim.playerFalling = false;
+            sim.playerGrounded = true;
+            netRef.current?.sendImmediateState({
+              type: 'state',
+              x: sim.playerX,
+              y: sim.playerY,
+              vx: 0,
+              angle: sim.playerAngle,
+              hp: sim.playerHp,
+              maxHp: sim.playerMaxHp,
+              stamina: sim.playerStamina,
+              maxStamina: sim.playerMaxStamina,
+              armorLv: equalStatsRef.current ? 0 : saveRef.current.levels.armor,
+              walkPhase: sim.walkPhase,
+              dragging: sim.dragging,
+              pullRatio: 0,
+              activeSpell: sim.activeSpell,
+              burning: sim.playerBurnTicks > 0,
+              slowed: sim.playerSlowTimer > 0,
+              side: 'coop',
+            });
+          }
           sim.enemies = pkt.enemies.map((sn) => {
             sim.platforms.push({ x: sn.platX, y: sn.y, w: sn.platW, ownerId: sn.id });
             return {

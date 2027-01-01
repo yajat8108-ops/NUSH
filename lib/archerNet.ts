@@ -359,8 +359,8 @@ export class ArcherNetSession {
           }
         }
       } else {
-        // Guest reads Host's authoritative room mode before connecting!
-        const mRes = await fetch(this.roomUrl('/mode')).catch(() => null);
+        // Guest reads Host's authoritative room mode before connecting (bypass HTTP cache)!
+        const mRes = await fetch(this.roomUrl('/mode'), { cache: 'no-store' }).catch(() => null);
         if (mRes && mRes.ok) {
           const remoteMode = (await mRes.json()) as NetMode | null;
           if (remoteMode === 'coop' || remoteMode === 'duel') {

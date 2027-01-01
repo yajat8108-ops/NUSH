@@ -81,24 +81,26 @@ export function StickmanTopHud(props: StickmanTopHudProps) {
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono font-bold">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="px-3 py-1 rounded-full bg-rose-600/90 text-white">
-              ÃƒÂ¢Ã‚ÂÃ‚Â¤ÃƒÂ¯Ã‚Â¸Ã‚Â {hud.hp}/{hud.maxHp}
+              ❤️ {hud.hp}/{hud.maxHp}
             </span>
             <span className="px-3 py-1 rounded-full bg-sky-600/90 text-white">
-              ÃƒÂ¢Ã…Â¡Ã‚Â¡ {hud.stamina}/{hud.maxStamina}
+              ⚡ {hud.stamina}/{hud.maxStamina}
             </span>
             <span className="px-2.5 py-1 rounded-full" style={{ background: 'var(--bg-main)', color: 'var(--text-main)' }}>
-              {simRef.current.isPvp
-                ? `ÃƒÂ¢Ã…Â¡Ã¢â‚¬ÂÃƒÂ¯Ã‚Â¸Ã‚Â DUEL ${pvpScore.me}-${pvpScore.peer}`
-                : hud.isPractice
-                  ? 'ÃƒÂ°Ã…Â¸Ã…Â½Ã‚Â¯ PRACTICE'
-                  : `W${hud.wave} Ãƒâ€šÃ‚Â· ${hud.enemiesLeft} left`}
+              {hud.isCoop
+                ? `🤝 CO-OP W${hud.wave} · ${hud.enemiesLeft} left`
+                : simRef.current.isPvp
+                  ? `⚔️ DUEL ${pvpScore.me}-${pvpScore.peer}`
+                  : hud.isPractice
+                    ? '🎯 PRACTICE'
+                    : `W${hud.wave} · ${hud.enemiesLeft} left`}
             </span>
             {hud.shieldReady && (
-              <span className="px-2 py-1 rounded-full bg-sky-500/25 border border-sky-400/60 text-sky-200">ÃƒÂ°Ã…Â¸Ã¢â‚¬ÂºÃ‚Â¡ÃƒÂ¯Ã‚Â¸Ã‚Â</span>
+              <span className="px-2 py-1 rounded-full bg-sky-500/25 border border-sky-400/60 text-sky-200">🛡️</span>
             )}
             {hud.berserkTimer > 0 && (
               <span className="px-2 py-1 rounded-full bg-amber-500/25 border border-amber-400/60 text-amber-200">
-                2ÃƒÆ’Ã¢â‚¬â€ {hud.berserkTimer.toFixed(0)}s
+                2× {hud.berserkTimer.toFixed(0)}s
               </span>
             )}
             {hud.tripleTimer > 0 && (
