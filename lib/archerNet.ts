@@ -6,7 +6,7 @@ export type NetStatus = 'idle' | 'creating' | 'waiting' | 'joining' | 'connected
 
 export interface CoopEnemySnapshot {
   id: number;
-  kind: 'archer' | 'shield' | 'bomber' | 'sniper' | 'healer' | 'bat' | 'boss';
+  kind: 'archer' | 'mage' | 'shield' | 'bomber' | 'sniper' | 'healer' | 'bat' | 'boss';
   x: number;
   y: number;
   platX: number;
@@ -75,7 +75,7 @@ export type DuelPacket =
   | {
       type: 'coopSpawn';
       id: number;
-      kind: 'archer' | 'shield' | 'bomber' | 'sniper' | 'healer' | 'bat' | 'boss';
+      kind: 'archer' | 'mage' | 'shield' | 'bomber' | 'sniper' | 'healer' | 'bat' | 'boss';
       x: number;
       y: number;
       platX: number;
@@ -90,6 +90,19 @@ export type DuelPacket =
   | { type: 'coopDmg'; enemyId: number; dmg: number; hp?: number; shieldHp?: number }
   | { type: 'coopKill'; enemyId: number }
   | { type: 'coopSync'; wave: number; enemies: CoopEnemySnapshot[] }
+  | { type: 'coopReady' }
+  | {
+      type: 'coopEnemyFire';
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+      spell: string;
+      dmg: number;
+      isBombArrow?: boolean;
+      isOrb?: boolean;
+      color?: string;
+    }
   | { type: 'coopOver'; wave: number; kills: number; reason: string };
 
 // Firebase Realtime Database REST + Server-Sent Events (SSE) streaming transport.
@@ -415,6 +428,11 @@ export class ArcherNetSession {
 
   join(roomCode: string, mode: NetMode = 'duel') {
     this.connect('guest', roomCode, mode);
+  }
+
+  clearEvents() {
+    if (this.closed || !this.connected) return;
+    fetch(this.roomUrl('/events'), { method: 'DELETE' }).catch(() => {});
   }
 
   close(clearNode = true) {

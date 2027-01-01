@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { formatNumber, getErrorMessage } from '../lib/calculator.ts';
 import { transposeNote, transposeChord } from '../features/instruments/chords.ts';
 import { checkStickmanHit, checkCircleHit, stepProjectile } from '../features/stickman/physics.ts';
+import { buildCoopWave, nearestCoopTargetX } from '../features/stickman/coop.ts';
 
 // ── Calculator Maths ─────────────────────────────────────────────────────────
 test('formatNumber formats integers, decimals, scientific notation, and errors', () => {
@@ -66,4 +67,28 @@ test('stepProjectile applies wind and gravity integration', () => {
   assert.equal(next.vy, -40);
   assert.equal(next.x, 50.5);
   assert.equal(next.y, 96);
+});
+
+// ── Stickman Archer Co-op Center Defense ────────────────────────────────────
+test('buildCoopWave spawns balanced pincer waves with unique IDs on both sides', () => {
+  let nextId = 1;
+  const w1 = buildCoopWave(1, 1180, 470, () => nextId++);
+  assert.ok(w1.length >= 2, 'wave 1 should have at least 2 enemies');
+  assert.ok(w1.some((e) => e.x < 590), 'left side must be populated');
+  assert.ok(w1.some((e) => e.x > 590), 'right side must be populated');
+  assert.equal(new Set(w1.map((e) => e.id)).size, w1.length, 'enemy IDs must be unique');
+
+  const w4 = buildCoopWave(4, 1180, 470, () => nextId++);
+  assert.ok(w4.length >= w1.length, 'higher waves should scale enemy count');
+  assert.ok(w4.every((e) => e.hp > 0 && e.maxHp === e.hp), 'all spawned enemies start at full HP');
+});
+
+test('nearestCoopTargetX picks closest living teammate and ignores dead/absent partner', () => {
+  // Enemy on left targets left player when both are alive
+  assert.equal(nearestCoopTargetX(150, 550, 630, true, 100), 550);
+  // Enemy on right targets right player when both are alive
+  assert.equal(nearestCoopTargetX(1000, 550, 630, true, 100), 630);
+  // Dead or disconnected partner is ignored
+  assert.equal(nearestCoopTargetX(1000, 550, 630, true, 0), 550);
+  assert.equal(nearestCoopTargetX(1000, 550, 630, false, 100), 550);
 });

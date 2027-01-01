@@ -1040,6 +1040,9 @@ export default function StickmanArcherGame() {
         });
       }
       netRef.current?.send({ type: 'coopSync', wave: 1, enemies: waveEnemies });
+    } else if (isCoop && role === 'guest') {
+      // Request an atomic snapshot in case the host sent Wave 1 before we finished mounting
+      netRef.current?.send({ type: 'coopReady' });
     }
     setLastDeathSummary(null);
     setScreen('playing');
@@ -1281,11 +1284,89 @@ export default function StickmanArcherGame() {
             if (typeof pkt.shieldHp === 'number') target.shieldHp = Math.max(0, pkt.shieldHp);
             target.hitFlash = 0.16;
           }
+        } else if (pkt.type === 'coopReady' && role === 'host') {
+          if (sim.isCoop && sim.enemies.length > 0) {
+            const snapshot = sim.enemies
+              .filter((e): e is Enemy & { kind: Exclude<Enemy['kind'], 'target'> } => e.kind !== 'target')
+              .map((e) => ({
+                id: e.id,
+                kind: e.kind,
+                x: e.x,
+                y: e.y,
+                platX: e.platX,
+                platW: e.platW,
+                hp: e.hp,
+                maxHp: e.maxHp,
+                shieldHp: e.shieldHp,
+                atkInterval: e.atkInterval,
+                hatColor: e.hatColor,
+                capeColor: e.capeColor,
+              }));
+            netRef.current?.send({ type: 'coopSync', wave: sim.wave, enemies: snapshot });
+          }
+        } else if (pkt.type === 'coopEnemyFire' && role === 'guest') {
+          if (sim.isCoop) {
+            if (pkt.isOrb) {
+              sim.orbs.push({
+                x: pkt.x,
+                y: pkt.y,
+                vx: pkt.vx,
+                vy: pkt.vy,
+                dmg: pkt.dmg,
+                life: 0,
+                color: pkt.color || '#38BDF8',
+              });
+            } else {
+              sim.arrows.push({
+                x: pkt.x,
+                y: pkt.y,
+                vx: pkt.vx,
+                vy: pkt.vy,
+                owner: 'enemy',
+                spell: (pkt.spell as ActiveSpellId) || 'none',
+                dmg: pkt.dmg,
+                life: 0,
+                trail: [],
+                isBombArrow: pkt.isBombArrow,
+              });
+            }
+          }
         } else if (pkt.type === 'coopKill') {
           const target = sim.enemies.find((en) => en.id === pkt.enemyId);
-          if (target) {
+          if (target && target.hp > 0) {
             target.hp = 0;
             sim.kills += 1;
+            const dir = target.x < CONFIG.worldW / 2 ? -1 : 1;
+            sim.ragdolls.push(
+              { x: target.x, y: target.y - 56, vx: dir * (70 + Math.random() * 80), vy: -195, angle: 0, va: 7 * dir, len: 10, color: target.hatColor, isHead: true },
+              { x: target.x, y: target.y - 36, vx: dir * (45 + Math.random() * 70), vy: -145, angle: 0.2, va: -6, len: 24, color: '#0b080d' },
+              { x: target.x - 6, y: target.y - 14, vx: -45 + Math.random() * 90, vy: -95, angle: -0.4, va: 8, len: 22, color: '#0b080d' },
+              { x: target.x + 6, y: target.y - 14, vx: 50 + Math.random() * 80, vy: -110, angle: 0.5, va: -9, len: 22, color: '#0b080d' }
+            );
+            for (let pi = 0; pi < 14; pi++) {
+              const pa = Math.random() * Math.PI * 2;
+              const psp = 60 + Math.random() * 170;
+              sim.particles.push({
+                x: target.x,
+                y: target.y - 36,
+                vx: Math.cos(pa) * psp,
+                vy: Math.sin(pa) * psp - 45,
+                color: target.hatColor,
+                life: 0.4 + Math.random() * 0.35,
+                maxLife: 0.75,
+                size: 2.5 + Math.random() * 3.2,
+                gravityScale: 0.9,
+              });
+            }
+            const shareReward = CONFIG.coinKillBase + sim.wave * CONFIG.coinKillPerWave;
+            sim.texts.push({ x: target.x, y: target.y - 98, text: `+${shareReward}🪙`, color: '#FACC15', life: 0, maxLife: 1.0, big: false });
+            updateSave((prev) => ({
+              ...prev,
+              coins: prev.coins + shareReward,
+              bestWave: Math.max(prev.bestWave, sim.wave),
+              bestKills: Math.max(prev.bestKills, sim.kills),
+            }));
+            ArcherAudio.upgrade();
           }
         } else if (pkt.type === 'coopOver') {
           ArcherAudio.defeat();
@@ -1931,6 +2012,23 @@ export default function StickmanArcherGame() {
       ArcherAudio.error();
       if (sim.isPvp) {
         if (sim.isCoop) {
+          // If partner is still alive, revive on the center tower instead of ending the run
+          if (sim.remotePlayer.hasState && sim.remotePlayer.hp > 0) {
+            sim.playerHp = Math.max(1, Math.round(sim.playerMaxHp * 0.4));
+            sim.playerStamina = sim.playerMaxStamina;
+            sim.playerX = CONFIG.worldW / 2 + (sim.netRole === 'host' ? -28 : 28);
+            sim.playerY = CONFIG.playerPlatY;
+            sim.playerVx = 0;
+            sim.playerVy = 0;
+            sim.playerFalling = false;
+            sim.playerBurnTicks = 0;
+            sim.playerSlowTimer = 0;
+            sim.waveBannerText = 'REVIVED BY PARTNER! (40% HP)';
+            sim.waveBannerTimer = 2.0;
+            spawnText(sim.playerX, sim.playerY - 98, 'REVIVED! +40% HP', '#4ADE80', true);
+            ArcherAudio.upgrade();
+            return;
+          }
           const msg = `Co-op ended on Wave ${sim.wave} (${sim.kills} kills) — ${reason}`;
           netRef.current?.send({ type: 'coopOver', wave: sim.wave, kills: sim.kills, reason: msg });
           setLastDeathSummary({
@@ -2619,14 +2717,28 @@ export default function StickmanArcherGame() {
               e.hp = Math.max(0, e.hp - CONFIG.spells.ember.burnDmg);
               e.hitFlash = 0.09;
               spawnText(e.x, e.y - 72, `-${CONFIG.spells.ember.burnDmg}🔥`, '#F97316');
-              if (e.hp <= 0) killEnemy(e, false);
+              if (sim.isCoop && sim.netRole === 'host') {
+                netRef.current?.send({
+                  type: 'coopDmg',
+                  enemyId: e.id,
+                  dmg: CONFIG.spells.ember.burnDmg,
+                  hp: e.hp,
+                  shieldHp: e.shieldHp,
+                });
+              }
+              if (e.hp <= 0) {
+                killEnemy(e, false);
+                if (sim.isCoop) netRef.current?.send({ type: 'coopKill', enemyId: e.id });
+              }
             }
           }
 
           // Enemy attacks (intentionally imperfect AI accuracy so they miss too!)
+          // In Co-op, ONLY the Host simulates enemy AI firing and broadcasts exact shots via coopEnemyFire.
           const speedScale = e.slowTimer > 0 ? CONFIG.spells.frost.slowFactor : 1;
           e.atkCooldown -= dt * speedScale;
-          if (e.atkCooldown <= 0 && e.hp > 0 && !sim.playerFalling) {
+          const canFireLocally = !sim.isCoop || sim.netRole === 'host';
+          if (canFireLocally && e.atkCooldown <= 0 && e.hp > 0 && !sim.playerFalling) {
             e.atkCooldown = e.atkInterval + Math.random() * 0.9;
             const targetX = sim.isCoop
               ? nearestCoopTargetX(e.x, sim.playerX, sim.remotePlayer.x, sim.remotePlayer.hasState, sim.remotePlayer.hp)
@@ -2642,44 +2754,66 @@ export default function StickmanArcherGame() {
             const vx = dx / flightT + (Math.random() - 0.5) * baseInaccuracy * spreadMult;
             const vy = (dy - 0.5 * CONFIG.gravity * flightT * flightT) / flightT + (Math.random() - 0.5) * baseInaccuracy * spreadMult;
             e.drawAngle = Math.atan2(vy, vx);
+            const sendCoopShot = (shot: { x: number; y: number; vx: number; vy: number; spell: string; dmg: number; isBombArrow?: boolean; isOrb?: boolean; color?: string }) => {
+              if (sim.isCoop && sim.netRole === 'host') {
+                netRef.current?.send({ type: 'coopEnemyFire', ...shot });
+              }
+            };
 
             if (e.kind === 'mage') {
-              sim.orbs.push({ x: e.x, y: e.y - 46, vx: -155, vy: -30, dmg: 10 + sim.wave * 1.6, life: 0, color: '#38BDF8' });
+              const orb = { x: e.x, y: e.y - 46, vx: e.x < CONFIG.worldW / 2 ? 155 : -155, vy: -30, dmg: 10 + sim.wave * 1.6, life: 0, color: '#38BDF8' };
+              sim.orbs.push(orb);
+              sendCoopShot({ x: orb.x, y: orb.y, vx: orb.vx, vy: orb.vy, spell: 'none', dmg: orb.dmg, isOrb: true, color: orb.color });
             } else if (e.kind === 'sniper') {
               const ang = Math.atan2(dy, dx);
               const spd = 820;
-              sim.arrows.push({ x: e.x, y: e.y - 46, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, owner: 'enemy', spell: 'rail', dmg: 14 + sim.wave * 2.0, life: 0, trail: [] });
+              const arr = { x: e.x, y: e.y - 46, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, owner: 'enemy' as const, spell: 'rail' as const, dmg: 14 + sim.wave * 2.0, life: 0, trail: [] };
+              sim.arrows.push(arr);
+              sendCoopShot({ x: arr.x, y: arr.y, vx: arr.vx, vy: arr.vy, spell: arr.spell, dmg: arr.dmg });
               e.laserTimer = 0;
             } else if (e.kind === 'bomber') {
-              sim.arrows.push({ x: e.x, y: e.y - 46, vx: vx * 0.94, vy: vy - 110, owner: 'enemy', spell: 'ember', dmg: 10 + sim.wave * 1.5, life: 0, trail: [], isBombArrow: true });
+              const arr = { x: e.x, y: e.y - 46, vx: vx * 0.94, vy: vy - 110, owner: 'enemy' as const, spell: 'ember' as const, dmg: 10 + sim.wave * 1.5, life: 0, trail: [], isBombArrow: true };
+              sim.arrows.push(arr);
+              sendCoopShot({ x: arr.x, y: arr.y, vx: arr.vx, vy: arr.vy, spell: arr.spell, dmg: arr.dmg, isBombArrow: true });
             } else if (e.kind === 'boss') {
               const enraged = e.hp < e.maxHp * 0.5;
               if (enraged) e.atkCooldown = Math.max(1.05, e.atkCooldown * 0.72);
               e.patternFlip = (e.patternFlip + 1) % 2;
               if (e.bossType === 'pyro' && e.patternFlip === 1) {
-                sim.arrows.push({ x: e.x, y: e.y - 54, vx: vx * 0.95, vy: vy - 95, owner: 'enemy', spell: 'ember', dmg: 14 + sim.wave * 1.8, life: 0, trail: [], isBombArrow: true });
-                sim.arrows.push({ x: e.x, y: e.y - 54, vx: vx * 1.06, vy: vy - 40, owner: 'enemy', spell: 'ember', dmg: 12 + sim.wave * 1.6, life: 0, trail: [] });
+                const a1 = { x: e.x, y: e.y - 54, vx: vx * 0.95, vy: vy - 95, owner: 'enemy' as const, spell: 'ember' as const, dmg: 14 + sim.wave * 1.8, life: 0, trail: [], isBombArrow: true };
+                const a2 = { x: e.x, y: e.y - 54, vx: vx * 1.06, vy: vy - 40, owner: 'enemy' as const, spell: 'ember' as const, dmg: 12 + sim.wave * 1.6, life: 0, trail: [] };
+                sim.arrows.push(a1, a2);
+                sendCoopShot({ x: a1.x, y: a1.y, vx: a1.vx, vy: a1.vy, spell: a1.spell, dmg: a1.dmg, isBombArrow: true });
+                sendCoopShot({ x: a2.x, y: a2.y, vx: a2.vx, vy: a2.vy, spell: a2.spell, dmg: a2.dmg });
               } else if (e.bossType === 'wizard' && e.patternFlip === 1) {
-                sim.orbs.push(
-                  { x: e.x, y: e.y - 72, vx: -155, vy: -90, dmg: 13 + sim.wave * 1.7, life: 0, color: '#38BDF8' },
-                  { x: e.x, y: e.y - 30, vx: -155, vy: 55, dmg: 13 + sim.wave * 1.7, life: 0, color: '#A78BFA' }
-                );
+                const dir = e.x < CONFIG.worldW / 2 ? 1 : -1;
+                const o1 = { x: e.x, y: e.y - 72, vx: 155 * dir, vy: -90, dmg: 13 + sim.wave * 1.7, life: 0, color: '#38BDF8' };
+                const o2 = { x: e.x, y: e.y - 30, vx: 155 * dir, vy: 55, dmg: 13 + sim.wave * 1.7, life: 0, color: '#A78BFA' };
+                sim.orbs.push(o1, o2);
+                sendCoopShot({ x: o1.x, y: o1.y, vx: o1.vx, vy: o1.vy, spell: 'none', dmg: o1.dmg, isOrb: true, color: o1.color });
+                sendCoopShot({ x: o2.x, y: o2.y, vx: o2.vx, vy: o2.vy, spell: 'none', dmg: o2.dmg, isOrb: true, color: o2.color });
               } else if (e.patternFlip === 0) {
                 const fan = enraged ? [-0.2, -0.1, 0, 0.1, 0.2] : [-0.12, 0, 0.12];
                 fan.forEach((offset) => {
                   const ang = Math.atan2(vy, vx) + offset;
                   const spd = Math.hypot(vx, vy) * (enraged ? 1.08 : 1);
-                  sim.arrows.push({ x: e.x, y: e.y - 54, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, owner: 'enemy', spell: e.bossType === 'wizard' ? 'storm' : 'ember', dmg: 12 + sim.wave * 1.6, life: 0, trail: [] });
+                  const arr = { x: e.x, y: e.y - 54, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, owner: 'enemy' as const, spell: (e.bossType === 'wizard' ? 'storm' : 'ember') as ActiveSpellId, dmg: 12 + sim.wave * 1.6, life: 0, trail: [] };
+                  sim.arrows.push(arr);
+                  sendCoopShot({ x: arr.x, y: arr.y, vx: arr.vx, vy: arr.vy, spell: arr.spell, dmg: arr.dmg });
                 });
                 if (enraged) spawnText(e.x, e.y - 120, 'ENRAGED!', '#FB7185', true);
               } else {
-                sim.orbs.push(
-                  { x: e.x, y: e.y - 68, vx: -145, vy: -85, dmg: 13 + sim.wave * 1.7, life: 0, color: '#F97316' },
-                  { x: e.x, y: e.y - 26, vx: -145, vy: 50, dmg: 13 + sim.wave * 1.7, life: 0, color: '#E11D48' }
-                );
+                const dir = e.x < CONFIG.worldW / 2 ? 1 : -1;
+                const o1 = { x: e.x, y: e.y - 68, vx: 145 * dir, vy: -85, dmg: 13 + sim.wave * 1.7, life: 0, color: '#F97316' };
+                const o2 = { x: e.x, y: e.y - 26, vx: 145 * dir, vy: 50, dmg: 13 + sim.wave * 1.7, life: 0, color: '#E11D48' };
+                sim.orbs.push(o1, o2);
+                sendCoopShot({ x: o1.x, y: o1.y, vx: o1.vx, vy: o1.vy, spell: 'none', dmg: o1.dmg, isOrb: true, color: o1.color });
+                sendCoopShot({ x: o2.x, y: o2.y, vx: o2.vx, vy: o2.vy, spell: 'none', dmg: o2.dmg, isOrb: true, color: o2.color });
               }
             } else {
-              sim.arrows.push({ x: e.x, y: e.y - 44, vx, vy, owner: 'enemy', spell: 'none', dmg: 6 + sim.wave * 1.6, life: 0, trail: [] });
+              const arr = { x: e.x, y: e.y - 44, vx, vy, owner: 'enemy' as const, spell: 'none' as const, dmg: 6 + sim.wave * 1.6, life: 0, trail: [] };
+              sim.arrows.push(arr);
+              sendCoopShot({ x: arr.x, y: arr.y, vx: arr.vx, vy: arr.vy, spell: arr.spell, dmg: arr.dmg });
             }
           }
         }
@@ -3021,7 +3155,16 @@ export default function StickmanArcherGame() {
                 if (e.kind === 'shield' && (e.shieldHp ?? 0) > 0 && inBody && shieldBlocks && a.spell !== 'rail') {
                   const shieldDmg = Math.round(a.dmg * (a.spell === 'chainsaw' ? 2.0 : 1.0));
                   e.shieldHp = Math.max(0, (e.shieldHp ?? 0) - shieldDmg);
-                  e.vx += 145; // Blocked arrows slide the shield bearer back!
+                  e.vx += e.x < CONFIG.worldW / 2 ? -145 : 145; // Blocked arrows slide the shield bearer away from center!
+                  if (sim.isCoop) {
+                    netRef.current?.send({
+                      type: 'coopDmg',
+                      enemyId: e.id,
+                      dmg: 0,
+                      hp: e.hp,
+                      shieldHp: e.shieldHp,
+                    });
+                  }
                   if (e.shieldHp === 0) {
                     spawnText(e.x, e.y - 108, 'SHIELD BROKEN! 💥', '#38BDF8', true);
                     spawnBurst(e.x - 14, e.y - 40, '#94A3B8', 22, 230, 0.45);
@@ -3158,6 +3301,8 @@ export default function StickmanArcherGame() {
             });
           }
           netRef.current?.send({ type: 'coopSync', wave: w, enemies: waveEnemies });
+          // Prune old RTDB /events entries so Firebase doesn't grow unbounded between waves
+          netRef.current?.clearEvents();
         }
         if (!sim.isPvp && sim.enemyQueue.length > 0 && !sim.playerFalling) {
           // Waves 1–2: strictly one-by-one. Wave 3+: next spawns when an enemy dies OR drops below HP threshold.
@@ -4540,7 +4685,7 @@ export default function StickmanArcherGame() {
           true,
           rp.vx,
           rp.armorLv,
-          -1,
+          sim.isCoop ? (Math.cos(rp.angle) >= 0 ? 1 : -1) : -1,
           0,
           0,
           rp.rig,
@@ -4548,6 +4693,26 @@ export default function StickmanArcherGame() {
           rp.pullRatio,
           rp.activeSpell
         );
+        // Clear floating partner label above teammate in Co-op Center Defense
+        if (sim.isCoop && rp.hasState) {
+          ctx.save();
+          const partnerLabel = sim.netRole === 'host' ? 'NUSH' : 'YAJAT';
+          ctx.font = 'bold 10px ui-sans-serif, system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          const tw = ctx.measureText(partnerLabel).width + 12;
+          const bx = rp.x - tw / 2;
+          const by = rp.y - 102;
+          ctx.fillStyle = 'rgba(136, 19, 55, 0.85)';
+          ctx.beginPath();
+          ctx.roundRect(bx, by, tw, 15, 7.5);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(251, 113, 133, 0.7)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+          ctx.fillStyle = '#FFE4E6';
+          ctx.fillText(partnerLabel, rp.x, by + 11);
+          ctx.restore();
+        }
       }
 
       // Player buff auras & floating PvP emotes (from features/stickman/render.ts)
