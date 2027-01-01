@@ -36,6 +36,9 @@ import { buildCoopWave, nearestCoopTargetX } from '@/features/stickman/coop';
 import { createRig, stepRig, impulseRig } from '@/features/stickman/physics';
 import { getBossMeta, getEnemyHpBase, getEnemyColors } from '@/features/stickman/enemies';
 import { drawBullseyeTarget, drawPlayerBuffAuras, drawEmoteBubbles } from '@/features/stickman/render';
+import { drawPickups, drawHookChain } from '@/features/stickman/renderWorld';
+import { drawMageFigure } from '@/features/stickman/renderFigure';
+import { StickmanPausedOverlay } from '@/components/arcade/stickman/StickmanPausedOverlay';
 import type {
   Platform,
   StuckArrow,
@@ -361,7 +364,7 @@ export default function StickmanArcherGame() {
 
   const spawnPickupInternal = useCallback((forcedKind?: PickupKind) => {
     const sim = simRef.current;
-    // Ensure apple & maggi each appear at least 2–3 times per wave, plus bombs in between
+    // Ensure apple & maggi each appear at least 2â€“3 times per wave, plus bombs in between
     let kind: PickupKind = forcedKind || 'apple';
     if (!forcedKind) {
       if (sim.waveAppleCount < 2) kind = 'apple';
@@ -383,12 +386,12 @@ export default function StickmanArcherGame() {
     else if (kind === 'maggi') sim.waveMaggiCount += 1;
     else sim.waveBombCount += 1;
 
-    // Spawn inside frame (rises up gently, hovers 3–4 seconds, then floats back up & out!)
+    // Spawn inside frame (rises up gently, hovers 3â€“4 seconds, then floats back up & out!)
     // In 2P Online, only Host spawns and broadcasts so both screens stay in sync.
     if (sim.isPvp && sim.netRole !== 'host') return;
     const x = 340 + Math.random() * 520;
     const targetY = kind === 'bomb' ? 245 + Math.random() * 145 : 145 + Math.random() * 140;
-    const holdDuration = 3.2 + Math.random() * 0.9; // 3.2s – 4.1s on screen
+    const holdDuration = 3.2 + Math.random() * 0.9; // 3.2s â€“ 4.1s on screen
     const vx = (Math.random() - 0.5) * 18;
     const id = sim.pickupId++;
 
@@ -530,7 +533,7 @@ export default function StickmanArcherGame() {
         });
       }
     } else {
-      // Staggered wave queue: waves 1–2 spawn strictly ONE BY ONE!
+      // Staggered wave queue: waves 1â€“2 spawn strictly ONE BY ONE!
       const count = Math.min(5, 2 + Math.floor(w / 2));
       const slots = [
         { x: 640, y: 430 },
@@ -665,9 +668,9 @@ export default function StickmanArcherGame() {
       }, 2800);
     }
 
-    const modLabel = sim.waveModifier !== 'none' ? ` · ${WAVE_MODIFIERS[sim.waveModifier].label}` : '';
+    const modLabel = sim.waveModifier !== 'none' ? ` Â· ${WAVE_MODIFIERS[sim.waveModifier].label}` : '';
     const bossTitle = isBoss ? sim.enemies[0]?.bossName || 'BOSS' : '';
-    sim.waveBannerText = isBoss ? `WAVE ${w} · ${bossTitle}!` : `WAVE ${w}${modLabel}`;
+    sim.waveBannerText = isBoss ? `WAVE ${w} Â· ${bossTitle}!` : `WAVE ${w}${modLabel}`;
     sim.waveBannerTimer = 2.4;
   }, [spawnPickupInternal]);
 
@@ -838,7 +841,7 @@ export default function StickmanArcherGame() {
     sim.cdVortex = 0; sim.cdRail = 0; sim.cdCluster = 0; sim.cdDash = 0; sim.cdRapid = 0;
     sim.playerShield = false; sim.berserkTimer = 0; sim.tripleTimer = 0;
     sim.runShots = 0; sim.runHits = 0; sim.runHeadshots = 0; sim.runDeflects = 0; sim.runBestCombo = 0; sim.runDamage = 0;
-    sim.waveBannerText = 'PRACTICE RANGE · HIT TARGETS!';
+    sim.waveBannerText = 'PRACTICE RANGE Â· HIT TARGETS!';
     sim.waveBannerTimer = 2.2;
     setLastDeathSummary(null);
     setScreen('playing');
@@ -994,7 +997,7 @@ export default function StickmanArcherGame() {
       rig: createRig(),
       stuckArrows: [],
     };
-    // Immediately push OUR real upgraded stats (in our local left-side frame — peer mirrors on receive!)
+    // Immediately push OUR real upgraded stats (in our local left-side frame â€” peer mirrors on receive!)
     netRef.current?.sendImmediateState({
       type: 'state',
       x: sim.playerX,
@@ -1018,10 +1021,10 @@ export default function StickmanArcherGame() {
           { x: CONFIG.worldW - CONFIG.playerX - CONFIG.playerPlatW / 2, y: CONFIG.playerPlatY, w: CONFIG.playerPlatW, isPlayerTower: true },
         ];
     sim.waveBannerText = isCoop
-      ? 'CO-OP CENTER · DEFEND BOTH SIDES!'
+      ? 'CO-OP CENTER Â· DEFEND BOTH SIDES!'
       : role === 'host'
-        ? 'ONLINE DUEL · YAJAT vs NUSH'
-        : 'ONLINE DUEL · NUSH vs YAJAT';
+        ? 'ONLINE DUEL Â· YAJAT vs NUSH'
+        : 'ONLINE DUEL Â· NUSH vs YAJAT';
     sim.waveBannerTimer = 2.6;
     if (isCoop && role === 'host') {
       // Host builds opening pincer wave and broadcasts ONE atomic coopSync snapshot!
@@ -1063,7 +1066,7 @@ export default function StickmanArcherGame() {
       (pkt: DuelPacket) => {
         const sim = simRef.current;
         if (pkt.type === 'state') {
-          // In Co-op both players stand together on the center tower — NEVER mirror!
+          // In Co-op both players stand together on the center tower â€” NEVER mirror!
           const shouldMirror = !sim.isCoop && pkt.side !== 'coop' && (pkt.side === 'left' || pkt.x < CONFIG.worldW / 2);
           const nextX = shouldMirror ? CONFIG.worldW - pkt.x : pkt.x;
           const nextY = pkt.y;
@@ -1108,7 +1111,7 @@ export default function StickmanArcherGame() {
           });
         } else if (pkt.type === 'hit') {
           if (sim.isCoop) return; // no friendly fire in Co-op Center Defense!
-          // Authoritative PvP hit received on defender — mirror knockback & apply armor reduction!
+          // Authoritative PvP hit received on defender â€” mirror knockback & apply armor reduction!
           const stNow = getStats(saveRef.current);
           const reduced = Math.max(4, Math.round(pkt.dmg - stNow.armor * 0.75));
           sim.playerHp = Math.max(0, sim.playerHp - reduced);
@@ -1125,19 +1128,19 @@ export default function StickmanArcherGame() {
           if (pkt.spell === 'ember') {
             sim.playerBurnTicks = CONFIG.spells.ember.burnTicks;
             sim.playerBurnTimer = CONFIG.spells.ember.burnInterval;
-            sim.texts.push({ x: sim.playerX, y: sim.playerY - 108, text: 'IGNITED! 🔥', color: '#F97316', life: 0, maxLife: 1.0 });
+            sim.texts.push({ x: sim.playerX, y: sim.playerY - 108, text: 'IGNITED! ðŸ”¥', color: '#F97316', life: 0, maxLife: 1.0 });
           } else if (pkt.spell === 'frost') {
             sim.playerSlowTimer = CONFIG.spells.frost.slowSec;
-            sim.texts.push({ x: sim.playerX, y: sim.playerY - 108, text: 'FROZEN! ❄️', color: '#38BDF8', life: 0, maxLife: 1.0 });
+            sim.texts.push({ x: sim.playerX, y: sim.playerY - 108, text: 'FROZEN! â„ï¸', color: '#38BDF8', life: 0, maxLife: 1.0 });
           } else if (pkt.spell === 'storm') {
             sim.playerStunTimer = 0.6;
             sim.dragging = false; // cancel active draw on shock!
             sim.bolts.push({ x1: sim.playerX - 22, y1: sim.playerY - 68, x2: sim.playerX + 22, y2: sim.playerY - 18, life: 0.3 });
-            sim.texts.push({ x: sim.playerX, y: sim.playerY - 108, text: 'SHOCKED! ⚡', color: '#FACC15', life: 0, maxLife: 1.0 });
+            sim.texts.push({ x: sim.playerX, y: sim.playerY - 108, text: 'SHOCKED! âš¡', color: '#FACC15', life: 0, maxLife: 1.0 });
           } else if (pkt.spell === 'chainsaw') {
             sim.playerBurnTicks = Math.max(sim.playerBurnTicks, 5);
             sim.playerBurnTimer = 0.5;
-            sim.texts.push({ x: sim.playerX, y: sim.playerY - 108, text: 'SHRED! 🪚', color: '#F43F5E', life: 0, maxLife: 1.0 });
+            sim.texts.push({ x: sim.playerX, y: sim.playerY - 108, text: 'SHRED! ðŸªš', color: '#F43F5E', life: 0, maxLife: 1.0 });
           } else if (pkt.spell === 'hook') {
             // Balanced PvP Hook: firm pull toward attacker without guaranteed instant ring-out!
             sim.playerVx = Math.max(sim.playerVx, 275);
@@ -1147,7 +1150,7 @@ export default function StickmanArcherGame() {
             }
             sim.tethers.push({ from: 'remote', targetKind: 'player', life: 0.36, maxLife: 0.36 });
             sim.waves.push({ x: sim.playerX, y: sim.playerY - 40, r: 10, maxR: 58, color: '#38BDF8', life: 0.32 });
-            sim.texts.push({ x: sim.playerX, y: sim.playerY - 108, text: 'HOOKED! 🪝', color: '#7DD3FC', life: 0, maxLife: 1.0 });
+            sim.texts.push({ x: sim.playerX, y: sim.playerY - 108, text: 'HOOKED! ðŸª', color: '#7DD3FC', life: 0, maxLife: 1.0 });
           }
           const spellCol =
             pkt.spell && pkt.spell !== 'none' && pkt.spell in CONFIG.spells
@@ -1194,7 +1197,7 @@ export default function StickmanArcherGame() {
             netRef.current?.send({ type: 'ko', winner, reason: 'Opponent defeated you!' });
             ArcherAudio.defeat();
             updateSave((prev) => ({ ...prev, pvpLosses: (prev.pvpLosses || 0) + 1 }));
-            setLastDeathSummary({ wave: 1, kills: 0, reason: 'DEFEAT · Knocked out in duel!', isPvp: true, won: false });
+            setLastDeathSummary({ wave: 1, kills: 0, reason: 'DEFEAT Â· Knocked out in duel!', isPvp: true, won: false });
             setRematchReady(true);
             sim.isPvp = false;
     sim.isCoop = false;
@@ -1233,7 +1236,7 @@ export default function StickmanArcherGame() {
           setLastDeathSummary({
             wave: 1,
             kills: iWon ? 1 : 0,
-            reason: iWon ? 'VICTORY! You won the duel! (+60🪙)' : pkt.reason,
+            reason: iWon ? 'VICTORY! You won the duel! (+60ðŸª™)' : pkt.reason,
             isPvp: true,
             won: iWon,
           });
@@ -1359,7 +1362,7 @@ export default function StickmanArcherGame() {
               });
             }
             const shareReward = CONFIG.coinKillBase + sim.wave * CONFIG.coinKillPerWave;
-            sim.texts.push({ x: target.x, y: target.y - 98, text: `+${shareReward}🪙`, color: '#FACC15', life: 0, maxLife: 1.0, big: false });
+            sim.texts.push({ x: target.x, y: target.y - 98, text: `+${shareReward}ðŸª™`, color: '#FACC15', life: 0, maxLife: 1.0, big: false });
             updateSave((prev) => ({
               ...prev,
               coins: prev.coins + shareReward,
@@ -1490,7 +1493,7 @@ export default function StickmanArcherGame() {
       ArcherAudio.bowRelease(0.8, 'cluster');
       burst(arrow.x, arrow.y, '#34D399', 16);
       sim.waves.push({ x: arrow.x, y: arrow.y, r: 8, maxR: 54, color: '#34D399', life: 0.3 });
-      sim.texts.push({ x: arrow.x, y: arrow.y - 24, text: 'SPLIT! ↗↘', color: '#34D399', life: 0, maxLife: 1.0, big: true });
+      sim.texts.push({ x: arrow.x, y: arrow.y - 24, text: 'SPLIT! â†—â†˜', color: '#34D399', life: 0, maxLife: 1.0, big: true });
       const spd = Math.hypot(arrow.vx, arrow.vy) * 1.05;
       const ang = Math.atan2(arrow.vy, arrow.vx);
       [-0.2, 0.2].forEach((off) => {
@@ -1512,7 +1515,7 @@ export default function StickmanArcherGame() {
       ArcherAudio.arrowHit(false, 'vortex');
       sim.waves.push({ x: arrow.x, y: arrow.y, r: 190, maxR: 12, color: '#818CF8', life: 0.45 });
       burst(arrow.x, arrow.y, '#818CF8', 22);
-      sim.texts.push({ x: arrow.x, y: arrow.y - 24, text: 'VORTEX PULSE! 🌀', color: '#818CF8', life: 0, maxLife: 1.0, big: true });
+      sim.texts.push({ x: arrow.x, y: arrow.y - 24, text: 'VORTEX PULSE! ðŸŒ€', color: '#818CF8', life: 0, maxLife: 1.0, big: true });
       sim.enemies.forEach((e) => {
         if (e.hp <= 0) return;
         const d = Math.hypot(e.x - arrow.x, e.y - 40 - arrow.y);
@@ -1531,12 +1534,12 @@ export default function StickmanArcherGame() {
       arrow.dmg *= 1.25;
       sim.waves.push({ x: arrow.x, y: arrow.y, r: 10, maxR: 64, color: '#22D3EE', life: 0.3 });
       burst(arrow.x, arrow.y, '#22D3EE', 18);
-      sim.texts.push({ x: arrow.x, y: arrow.y - 24, text: 'OVERCHARGE! ⚡', color: '#22D3EE', life: 0, maxLife: 1.0, big: true });
+      sim.texts.push({ x: arrow.x, y: arrow.y - 24, text: 'OVERCHARGE! âš¡', color: '#22D3EE', life: 0, maxLife: 1.0, big: true });
     } else if (sp === 'ember') {
       ArcherAudio.pickup('bomb');
       sim.waves.push({ x: arrow.x, y: arrow.y, r: 12, maxR: 135, color: '#F97316', life: 0.4 });
       burst(arrow.x, arrow.y, '#F97316', 24);
-      sim.texts.push({ x: arrow.x, y: arrow.y - 24, text: 'AIRBURST! 🔥', color: '#F97316', life: 0, maxLife: 1.0, big: true });
+      sim.texts.push({ x: arrow.x, y: arrow.y - 24, text: 'AIRBURST! ðŸ”¥', color: '#F97316', life: 0, maxLife: 1.0, big: true });
       sim.enemies.forEach((e) => {
         if (e.hp <= 0) return;
         if (Math.hypot(e.x - arrow.x, e.y - 40 - arrow.y) <= 145) {
@@ -1550,7 +1553,7 @@ export default function StickmanArcherGame() {
       ArcherAudio.arrowHit(false, 'frost');
       sim.waves.push({ x: arrow.x, y: arrow.y, r: 12, maxR: 145, color: '#38BDF8', life: 0.42 });
       burst(arrow.x, arrow.y, '#38BDF8', 22);
-      sim.texts.push({ x: arrow.x, y: arrow.y - 24, text: 'FROST NOVA! ❄️', color: '#38BDF8', life: 0, maxLife: 1.0, big: true });
+      sim.texts.push({ x: arrow.x, y: arrow.y - 24, text: 'FROST NOVA! â„ï¸', color: '#38BDF8', life: 0, maxLife: 1.0, big: true });
       sim.enemies.forEach((e) => {
         if (e.hp <= 0) return;
         if (Math.hypot(e.x - arrow.x, e.y - 40 - arrow.y) <= 155) {
@@ -1562,7 +1565,7 @@ export default function StickmanArcherGame() {
     } else if (sp === 'storm') {
       ArcherAudio.arrowHit(false, 'storm');
       burst(arrow.x, arrow.y, '#FACC15', 18);
-      sim.texts.push({ x: arrow.x, y: arrow.y - 24, text: 'THUNDER! ⚡', color: '#FACC15', life: 0, maxLife: 1.0, big: true });
+      sim.texts.push({ x: arrow.x, y: arrow.y - 24, text: 'THUNDER! âš¡', color: '#FACC15', life: 0, maxLife: 1.0, big: true });
       sim.enemies.forEach((e) => {
         if (e.hp <= 0) return;
         if (Math.hypot(e.x - arrow.x, e.y - 40 - arrow.y) <= 220) {
@@ -1575,11 +1578,11 @@ export default function StickmanArcherGame() {
       ArcherAudio.arrowHit(false, 'chainsaw');
       arrow.vx *= 1.25;
       burst(arrow.x, arrow.y, '#F43F5E', 20);
-      sim.texts.push({ x: arrow.x, y: arrow.y - 24, text: 'REV SURGE! 🪚', color: '#F43F5E', life: 0, maxLife: 1.0, big: true });
+      sim.texts.push({ x: arrow.x, y: arrow.y - 24, text: 'REV SURGE! ðŸªš', color: '#F43F5E', life: 0, maxLife: 1.0, big: true });
     } else if (sp === 'hook') {
       ArcherAudio.arrowHit(false, 'hook');
       sim.waves.push({ x: arrow.x, y: arrow.y, r: 12, maxR: 130, color: '#A78BFA', life: 0.38 });
-      sim.texts.push({ x: arrow.x, y: arrow.y - 24, text: 'SNATCH! 🪝', color: '#A78BFA', life: 0, maxLife: 1.0, big: true });
+      sim.texts.push({ x: arrow.x, y: arrow.y - 24, text: 'SNATCH! ðŸª', color: '#A78BFA', life: 0, maxLife: 1.0, big: true });
       const target = sim.enemies.find((e) => e.hp > 0 && Math.hypot(e.x - arrow.x, e.y - 40 - arrow.y) <= 170);
       if (target) {
         target.vx = Math.min(target.vx, -420);
@@ -1799,7 +1802,7 @@ export default function StickmanArcherGame() {
     };
   }, [triggerRapidFire, triggerArrowAbility, triggerDash, jumpPlayer, selectSpell, togglePause, toggleFullscreen]);
 
-  // ── Main 60 FPS Delta-Time Simulation & Render Loop ──────────────────────
+  // â”€â”€ Main 60 FPS Delta-Time Simulation & Render Loop â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -1994,9 +1997,9 @@ export default function StickmanArcherGame() {
       }
 
       if (wasFallKo) {
-        spawnText(e.x, Math.min(CONFIG.worldH - 40, e.y - 30), `RING OUT! +${reward}🪙`, '#FACC15', true);
+        spawnText(e.x, Math.min(CONFIG.worldH - 40, e.y - 30), `RING OUT! +${reward}ðŸª™`, '#FACC15', true);
       } else {
-        spawnText(e.x, e.y - 98, `+${reward}🪙`, '#FACC15');
+        spawnText(e.x, e.y - 98, `+${reward}ðŸª™`, '#FACC15');
       }
 
       updateSave((prev) => ({
@@ -2029,7 +2032,7 @@ export default function StickmanArcherGame() {
             ArcherAudio.upgrade();
             return;
           }
-          const msg = `Co-op ended on Wave ${sim.wave} (${sim.kills} kills) — ${reason}`;
+          const msg = `Co-op ended on Wave ${sim.wave} (${sim.kills} kills) â€” ${reason}`;
           netRef.current?.send({ type: 'coopOver', wave: sim.wave, kills: sim.kills, reason: msg });
           setLastDeathSummary({
             wave: sim.wave,
@@ -2050,7 +2053,7 @@ export default function StickmanArcherGame() {
         setLastDeathSummary({
           wave: 1,
           kills: 0,
-          reason: `DEFEAT · ${reason}`,
+          reason: `DEFEAT Â· ${reason}`,
         });
         sim.isPvp = false;
     sim.isCoop = false;
@@ -2161,10 +2164,10 @@ export default function StickmanArcherGame() {
         d = Math.max(0, rawD - absorbed);
         spawnBurst(e.x, e.y - 42, '#FACC15', 8);
         if (e.armorHp === 0) {
-          spawnText(e.x, e.y - 114, 'ARMOR BROKEN! 🛡️', '#FACC15', true);
+          spawnText(e.x, e.y - 114, 'ARMOR BROKEN! ðŸ›¡ï¸', '#FACC15', true);
           spawnBurst(e.x, e.y - 42, '#D6B98C', 18);
         } else if (d === 0) {
-          spawnText(e.x, e.y - 76, `🛡 -${absorbed}`, '#FDE68A');
+          spawnText(e.x, e.y - 76, `ðŸ›¡ -${absorbed}`, '#FDE68A');
         }
       }
       e.hp = Math.max(0, e.hp - d);
@@ -2204,9 +2207,9 @@ export default function StickmanArcherGame() {
       if (sim.combo > sim.runBestCombo) sim.runBestCombo = sim.combo;
       if (sim.combo >= 5) unlockAchievement('combo_5');
       if (sim.combo === 2) spawnText(e.x, e.y - 122, 'DOUBLE!', '#34D399', false);
-      else if (sim.combo === 3) spawnText(e.x, e.y - 122, 'TRIPLE! 3×', '#34D399', true);
-      else if (sim.combo === 4) spawnText(e.x, e.y - 122, 'SPREE! 4×', '#FACC15', true);
-      else if (sim.combo >= 5) spawnText(e.x, e.y - 126, `UNSTOPPABLE! ${sim.combo}×`, '#FB7185', true);
+      else if (sim.combo === 3) spawnText(e.x, e.y - 122, 'TRIPLE! 3Ã—', '#34D399', true);
+      else if (sim.combo === 4) spawnText(e.x, e.y - 122, 'SPREE! 4Ã—', '#FACC15', true);
+      else if (sim.combo >= 5) spawnText(e.x, e.y - 126, `UNSTOPPABLE! ${sim.combo}Ã—`, '#FB7185', true);
 
       // Spring-ragdoll impulse on enemy hit!
       if (!e.rig) e.rig = createRig();
@@ -2228,7 +2231,7 @@ export default function StickmanArcherGame() {
         e.burnTicks = eff.burnTicks;
         e.burnTimer = CONFIG.spells.ember.burnInterval;
         spawnBurst(e.x, e.y - 42, '#F97316', 18, 160, -0.35);
-        spawnText(e.x, e.y - 104, 'IGNITED! 🔥', '#F97316');
+        spawnText(e.x, e.y - 104, 'IGNITED! ðŸ”¥', '#F97316');
       } else if (spell === 'frost') {
         const eff = getSpellEffectiveStats('frost', getSpellLvl('frost'));
         e.slowTimer = eff.slowSec;
@@ -2242,7 +2245,7 @@ export default function StickmanArcherGame() {
             other.hitFlash = 0.16;
             other.vx += (other.x >= e.x ? 1 : -1) * 180;
             sim.bolts.push({ x1: e.x, y1: e.y - 40, x2: other.x, y2: other.y - 40, life: 0.28 });
-            spawnText(other.x, other.y - 76, `⚡ -${chainDmg}`, '#FACC15');
+            spawnText(other.x, other.y - 76, `âš¡ -${chainDmg}`, '#FACC15');
             if (other.hp <= 0) killEnemy(other, false);
           }
         });
@@ -2257,7 +2260,7 @@ export default function StickmanArcherGame() {
         }
         spawnBurst(e.x, e.y - 40, '#38BDF8', 22, 220, 0.15);
         sim.waves.push({ x: e.x, y: e.y - 40, r: 10, maxR: 72, color: '#38BDF8', life: 0.36 });
-        spawnText(e.x, e.y - 98, 'YANKED! 🪝', '#7DD3FC', true);
+        spawnText(e.x, e.y - 98, 'YANKED! ðŸª', '#7DD3FC', true);
         // Latch the exact same chain tether from our bow to the enemy and actively reel them in!
         sim.tethers.push({ from: 'player', targetKind: 'enemy', targetId: e.id, life: 0.65, maxLife: 0.65 });
       } else if (spell === 'chainsaw') {
@@ -2265,12 +2268,12 @@ export default function StickmanArcherGame() {
         e.burnTicks = Math.max(e.burnTicks, eff.bleedTicks);
         e.burnTimer = 0.5;
         spawnBurst(e.x, e.y - 40, '#F43F5E', 20);
-        spawnText(e.x, e.y - 96, 'SHRED! 🪚', '#F43F5E');
+        spawnText(e.x, e.y - 96, 'SHRED! ðŸªš', '#F43F5E');
       } else if (spell === 'vortex') {
         const eff = getSpellEffectiveStats('vortex', getSpellLvl('vortex'));
         sim.waves.push({ x: e.x, y: e.y - 40, r: eff.pullRadius, maxR: 12, color: '#818CF8', life: 0.45 });
         spawnBurst(e.x, e.y - 40, '#818CF8', 22, 190, 0);
-        spawnText(e.x, e.y - 98, 'VORTEX! 🌀', '#818CF8', true);
+        spawnText(e.x, e.y - 98, 'VORTEX! ðŸŒ€', '#818CF8', true);
         sim.enemies.forEach((other) => {
           if (other.id === e.id || other.hp <= 0) return;
           const dist = Math.hypot(other.x - e.x, other.y - e.y);
@@ -2282,7 +2285,7 @@ export default function StickmanArcherGame() {
         });
       } else if (spell === 'rail') {
         spawnBurst(e.x, e.y - 42, '#22D3EE', 22, 260, 0);
-        spawnText(e.x, e.y - 98, 'PIERCE! ⚡', '#22D3EE', true);
+        spawnText(e.x, e.y - 98, 'PIERCE! âš¡', '#22D3EE', true);
       }
 
       if (e.hp <= 0) {
@@ -2327,7 +2330,7 @@ export default function StickmanArcherGame() {
       sim.waves.push({ x: bx, y: by, r: 16, maxR: CONFIG.bombRadius, color: '#FB923C', life: 0.45 });
       spawnBurst(bx, by, '#F97316', 28, 320, 0.35);
       spawnBurst(bx, by, '#FACC15', 16, 260, -0.2);
-      spawnText(bx, by - 26, 'BOOM! 💥', '#FACC15', true);
+      spawnText(bx, by - 26, 'BOOM! ðŸ’¥', '#FACC15', true);
       ArcherAudio.upgrade();
 
       // Damage & blast enemies away (often off platforms!)
@@ -2500,7 +2503,7 @@ export default function StickmanArcherGame() {
           if (pPlat && (sim.playerX < pPlat.x - 14 || sim.playerX > pPlat.x + pPlat.w + 14) && sim.playerY >= pPlat.y - 4) {
             sim.playerFalling = true;
             sim.playerVy = Math.max(sim.playerVy, 40);
-            spawnText(sim.playerX, sim.playerY - 72, 'SLIPPED! 😱', '#F87171', true);
+            spawnText(sim.playerX, sim.playerY - 72, 'SLIPPED! ðŸ˜±', '#F87171', true);
           }
         } else {
           sim.playerVy += CONFIG.gravity * dt;
@@ -2525,7 +2528,7 @@ export default function StickmanArcherGame() {
           }
         }
 
-        // Periodic floating pickups (Apple, Maggi, Bomb) — guaranteed 2–3×+ per wave!
+        // Periodic floating pickups (Apple, Maggi, Bomb) â€” guaranteed 2â€“3Ã—+ per wave!
         if (sim.waveClearTimer <= 0) {
           sim.pickupTimer -= dt;
           if (sim.pickupTimer <= 0 && sim.pickups.length < 4) {
@@ -2534,7 +2537,7 @@ export default function StickmanArcherGame() {
           }
         }
 
-        // Update pickups: rise into frame → hover 3–4 sec → exit upward out of frame!
+        // Update pickups: rise into frame â†’ hover 3â€“4 sec â†’ exit upward out of frame!
         for (let i = sim.pickups.length - 1; i >= 0; i--) {
           const pk = sim.pickups[i];
           pk.life += dt;
@@ -2691,7 +2694,7 @@ export default function StickmanArcherGame() {
             if (e.x < e.platX - 10 || e.x > e.platX + e.platW + 10) {
               e.falling = true;
               e.vy = -40;
-              spawnText(e.x, e.y - 74, 'WHOA! 💫', '#FACC15');
+              spawnText(e.x, e.y - 74, 'WHOA! ðŸ’«', '#FACC15');
             }
           }
 
@@ -2716,7 +2719,7 @@ export default function StickmanArcherGame() {
               e.burnTimer = CONFIG.spells.ember.burnInterval;
               e.hp = Math.max(0, e.hp - CONFIG.spells.ember.burnDmg);
               e.hitFlash = 0.09;
-              spawnText(e.x, e.y - 72, `-${CONFIG.spells.ember.burnDmg}🔥`, '#F97316');
+              spawnText(e.x, e.y - 72, `-${CONFIG.spells.ember.burnDmg}ðŸ”¥`, '#F97316');
               if (sim.isCoop && sim.netRole === 'host') {
                 netRef.current?.send({
                   type: 'coopDmg',
@@ -2971,7 +2974,7 @@ export default function StickmanArcherGame() {
                   sim.playerHp = Math.min(sim.playerMaxHp, sim.playerHp + CONFIG.appleHeal);
                   a.carriedPickup = 'apple';
                   spawnBurst(pk.x, pk.y, '#EF4444', 16);
-                  spawnText(pk.x, pk.y - 20, `+${CONFIG.appleHeal} HP 🍎`, '#4ADE80', true);
+                  spawnText(pk.x, pk.y - 20, `+${CONFIG.appleHeal} HP ðŸŽ`, '#4ADE80', true);
                   ArcherAudio.deflect();
                 } else if (pk.kind === 'maggi') {
                   sim.playerHp = Math.min(sim.playerMaxHp, sim.playerHp + CONFIG.maggiHeal);
@@ -2980,22 +2983,22 @@ export default function StickmanArcherGame() {
                   sim.cdEmber = 0; sim.cdFrost = 0; sim.cdStorm = 0; sim.cdChainsaw = 0; sim.cdHook = 0;
                   sim.cdVortex = 0; sim.cdRail = 0; sim.cdCluster = 0;
                   spawnBurst(pk.x, pk.y, '#FACC15', 20);
-                  spawnText(pk.x, pk.y - 22, '2AM MAGGI! FULL STAMINA 🍜', '#FACC15', true);
+                  spawnText(pk.x, pk.y - 22, '2AM MAGGI! FULL STAMINA ðŸœ', '#FACC15', true);
                   ArcherAudio.upgrade();
                 } else if (pk.kind === 'shield') {
                   sim.playerShield = true;
                   spawnBurst(pk.x, pk.y, '#38BDF8', 18);
-                  spawnText(pk.x, pk.y - 22, 'SHIELD READY! 🛡️', '#38BDF8', true);
+                  spawnText(pk.x, pk.y - 22, 'SHIELD READY! ðŸ›¡ï¸', '#38BDF8', true);
                   ArcherAudio.pickup('shield');
                 } else if (pk.kind === 'berserk') {
                   sim.berserkTimer = CONFIG.berserkDuration;
                   spawnBurst(pk.x, pk.y, '#FACC15', 20);
-                  spawnText(pk.x, pk.y - 22, '2× DAMAGE! ⚡', '#FACC15', true);
+                  spawnText(pk.x, pk.y - 22, '2Ã— DAMAGE! âš¡', '#FACC15', true);
                   ArcherAudio.pickup('berserk');
                 } else if (pk.kind === 'triple') {
                   sim.tripleTimer = CONFIG.tripleDuration;
                   spawnBurst(pk.x, pk.y, '#34D399', 20);
-                  spawnText(pk.x, pk.y - 22, 'TRIPLE SHOT! 🏹', '#34D399', true);
+                  spawnText(pk.x, pk.y - 22, 'TRIPLE SHOT! ðŸ¹', '#34D399', true);
                   ArcherAudio.pickup('triple');
                 } else {
                   explodeBomb(pk.x, pk.y);
@@ -3075,24 +3078,24 @@ export default function StickmanArcherGame() {
                 if (a.spell === 'ember') {
                   spawnBurst(a.x, a.y, '#F97316', 20, 175, -0.4);
                   spawnBurst(a.x, a.y, '#FACC15', 12, 130, -0.5);
-                  spawnText(rp.x, rp.y - 102, 'IGNITED! 🔥', '#F97316');
+                  spawnText(rp.x, rp.y - 102, 'IGNITED! ðŸ”¥', '#F97316');
                 } else if (a.spell === 'frost') {
                   spawnBurst(a.x, a.y, '#38BDF8', 20, 160, 0.2);
                   spawnBurst(a.x, a.y, '#E0F2FE', 10, 110, -0.1);
-                  spawnText(rp.x, rp.y - 102, 'FROZEN! ❄️', '#38BDF8');
+                  spawnText(rp.x, rp.y - 102, 'FROZEN! â„ï¸', '#38BDF8');
                 } else if (a.spell === 'storm') {
                   spawnBurst(a.x, a.y, '#FACC15', 18, 220, 0);
                   sim.bolts.push({ x1: rp.x - 22, y1: rp.y - 68, x2: rp.x + 22, y2: rp.y - 18, life: 0.28 });
-                  spawnText(rp.x, rp.y - 102, 'SHOCKED! ⚡', '#FACC15');
+                  spawnText(rp.x, rp.y - 102, 'SHOCKED! âš¡', '#FACC15');
                 } else if (a.spell === 'chainsaw') {
                   spawnBurst(a.x, a.y, '#F43F5E', 22, 210, 0.5);
                   spawnBurst(a.x, a.y, '#FEF08A', 10, 240, 0.3);
-                  spawnText(rp.x, rp.y - 102, 'SHRED! 🪚', '#F43F5E');
+                  spawnText(rp.x, rp.y - 102, 'SHRED! ðŸªš', '#F43F5E');
                 } else if (a.spell === 'hook') {
                   sim.tethers.push({ from: 'player', targetKind: 'remote', life: 0.36, maxLife: 0.36 });
                   sim.waves.push({ x: rp.x, y: rp.y - 40, r: 10, maxR: 58, color: '#38BDF8', life: 0.32 });
                   spawnBurst(a.x, a.y, '#38BDF8', 16, 175, 0.1);
-                  spawnText(rp.x, rp.y - 102, 'HOOKED! 🪝', '#7DD3FC');
+                  spawnText(rp.x, rp.y - 102, 'HOOKED! ðŸª', '#7DD3FC');
                 } else {
                   spawnBurst(a.x, a.y, '#D6B98C', 11);
                 }
@@ -3166,7 +3169,7 @@ export default function StickmanArcherGame() {
                     });
                   }
                   if (e.shieldHp === 0) {
-                    spawnText(e.x, e.y - 108, 'SHIELD BROKEN! 💥', '#38BDF8', true);
+                    spawnText(e.x, e.y - 108, 'SHIELD BROKEN! ðŸ’¥', '#38BDF8', true);
                     spawnBurst(e.x - 14, e.y - 40, '#94A3B8', 22, 230, 0.45);
                     // Broken shield tumbles off and falls straight into the void!
                     sim.ragdolls.push({
@@ -3277,7 +3280,7 @@ export default function StickmanArcherGame() {
           sim.wave += 1;
           const w = sim.wave;
           const countPerSide = Math.min(2, 1 + Math.floor(w / 3));
-          sim.waveBannerText = `CO-OP WAVE ${w}! +40🪙`;
+          sim.waveBannerText = `CO-OP WAVE ${w}! +40ðŸª™`;
           sim.waveBannerTimer = 2.2;
           sim.playerHp = Math.min(sim.playerMaxHp, sim.playerHp + 30);
           sim.playerStamina = sim.playerMaxStamina;
@@ -3305,7 +3308,7 @@ export default function StickmanArcherGame() {
           netRef.current?.clearEvents();
         }
         if (!sim.isPvp && sim.enemyQueue.length > 0 && !sim.playerFalling) {
-          // Waves 1–2: strictly one-by-one. Wave 3+: next spawns when an enemy dies OR drops below HP threshold.
+          // Waves 1â€“2: strictly one-by-one. Wave 3+: next spawns when an enemy dies OR drops below HP threshold.
           const maxActive = sim.wave <= 2 ? 1 : sim.wave <= 4 ? 2 : 3;
           const hpTriggerRatio = sim.wave <= 2 ? 0 : Math.min(0.6, 0.3 + (sim.wave - 3) * 0.12);
           const anyLowHp =
@@ -3337,7 +3340,7 @@ export default function StickmanArcherGame() {
             sim.playerStamina = sim.playerMaxStamina;
             sim.playerX = CONFIG.playerX;
             sim.playerVx = 0;
-            spawnText(sim.playerX, sim.playerY - 102, '+35 HP · FULL STAMINA', '#4ADE80', true);
+            spawnText(sim.playerX, sim.playerY - 102, '+35 HP Â· FULL STAMINA', '#4ADE80', true);
           } else {
             sim.waveClearTimer -= rawDt;
             if (sim.waveClearTimer <= 0) {
@@ -3443,7 +3446,7 @@ export default function StickmanArcherGame() {
         if (th.life <= 0) sim.tethers.splice(i, 1);
       }
 
-      // ── Render Scene ──────────────────────────────────────────────────────
+      // â”€â”€ Render Scene â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
       ctx.save();
       if (sim.shake > 0.2) {
         ctx.translate((Math.random() - 0.5) * sim.shake, (Math.random() - 0.5) * sim.shake);
@@ -3781,7 +3784,7 @@ export default function StickmanArcherGame() {
       ctx.save();
       ctx.translate(-sim.camX, 0);
 
-      // Platforms — Detailed stone castle towers (torches, banners, arched windows) + 3-block enemy ledges!
+      // Platforms â€” Detailed stone castle towers (torches, banners, arched windows) + 3-block enemy ledges!
       sim.platforms.forEach((p) => {
         if (p.isPlayerTower) {
           const isRemoteTower = sim.isPvp && !sim.isCoop && p.x > CONFIG.worldW / 2;
@@ -3978,7 +3981,7 @@ export default function StickmanArcherGame() {
           // Small armor shield badge below bars
           ctx.fillStyle = '#F4ECE4';
           ctx.font = 'bold 11px monospace';
-          ctx.fillText(towerReady ? `🛡 ${towerArmor}` : '🛡 ...', barX + barW / 2, p.y + 76);
+          ctx.fillText(towerReady ? `ðŸ›¡ ${towerArmor}` : 'ðŸ›¡ ...', barX + barW / 2, p.y + 76);
         } else {
           // Segmented 3-block floating stone ledge (classic Ragdoll Archers style)
           const gap = 3;
@@ -3998,701 +4001,79 @@ export default function StickmanArcherGame() {
         }
       });
 
-      // Draw Pickups (Winged Apple, 2 AM Cheese Maggi, Bomb)
-      sim.pickups.forEach((pk) => {
-        ctx.save();
-        ctx.translate(pk.x, pk.y);
-        const wing = Math.sin(sim.time * 12 + pk.phase) * 7;
+      drawPickups(ctx, sim.pickups, sim.time);
 
-        // Soft glowing aura halo behind every pickup so it pops clearly!
-        const pkCol = pk.kind === 'apple' ? 'rgba(239,68,68,0.34)' : pk.kind === 'maggi' ? 'rgba(250,204,21,0.36)' : 'rgba(244,63,94,0.38)';
-        const pkHalo = ctx.createRadialGradient(0, 0, 4, 0, 0, 38);
-        pkHalo.addColorStop(0, pkCol);
-        pkHalo.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = pkHalo;
-        ctx.beginPath();
-        ctx.arc(0, 0, 38, 0, Math.PI * 2);
-        ctx.fill();
-
-        if (pk.kind === 'apple' || pk.kind === 'maggi') {
-          // Cute white wings
-          ctx.fillStyle = '#F8FAFC';
-          ctx.beginPath();
-          ctx.ellipse(-22, -4 + wing * 0.4, 12, 6, -0.35, 0, Math.PI * 2);
-          ctx.ellipse(22, -4 + wing * 0.4, 12, 6, 0.35, 0, Math.PI * 2);
-          ctx.fill();
-          // Halo
-          ctx.strokeStyle = '#FACC15';
-          ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          ctx.ellipse(0, -24, 11, 3.5, 0, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-
-        if (pk.kind === 'apple') {
-          ctx.fillStyle = '#EF4444';
-          ctx.beginPath();
-          ctx.arc(0, 0, 14, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#22C55E';
-          ctx.beginPath();
-          ctx.ellipse(4, -14, 6, 3, -0.5, 0, Math.PI * 2);
-          ctx.fill();
-        } else if (pk.kind === 'maggi') {
-          // Animated curling steam wisps rising from bowl
-          ctx.strokeStyle = 'rgba(255,255,255,0.55)';
-          ctx.lineWidth = 1.6;
-          for (let s = -1; s <= 1; s++) {
-            const sx = s * 7;
-            const sw = Math.sin(sim.time * 7 + s * 2) * 3;
-            ctx.beginPath();
-            ctx.moveTo(sx, -4);
-            ctx.quadraticCurveTo(sx + sw, -12, sx - sw * 0.6, -20);
-            ctx.stroke();
-          }
-          // Steaming golden bowl
-          ctx.fillStyle = '#FACC15';
-          ctx.beginPath();
-          ctx.arc(0, 2, 15, 0, Math.PI);
-          ctx.fill();
-          ctx.fillStyle = '#EA580C';
-          ctx.fillRect(-15, -2, 30, 5);
-          ctx.font = 'bold 12px monospace';
-          ctx.textAlign = 'center';
-          ctx.fillStyle = '#FFF';
-          ctx.fillText('2AM', 0, -9);
-        } else if (pk.kind === 'shield') {
-          ctx.fillStyle = 'rgba(56,189,248,0.22)';
-          ctx.beginPath();
-          ctx.arc(0, 0, 22, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = '#38BDF8';
-          ctx.lineWidth = 2.5;
-          ctx.stroke();
-          ctx.font = '18px sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText('🛡️', 0, 1);
-        } else if (pk.kind === 'berserk') {
-          ctx.fillStyle = 'rgba(250,204,21,0.22)';
-          ctx.beginPath();
-          ctx.arc(0, 0, 22, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = '#FACC15';
-          ctx.lineWidth = 2.5;
-          ctx.stroke();
-          ctx.font = '18px sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText('⚡', 0, 1);
-        } else if (pk.kind === 'triple') {
-          ctx.fillStyle = 'rgba(52,211,153,0.22)';
-          ctx.beginPath();
-          ctx.arc(0, 0, 22, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = '#34D399';
-          ctx.lineWidth = 2.5;
-          ctx.stroke();
-          ctx.font = '18px sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText('🏹', 0, 1);
-        } else {
-          // Pulsing warning ring around floating Bomb
-          const pulseR = 20 + Math.sin(sim.time * 10) * 4;
-          ctx.strokeStyle = 'rgba(244,63,94,0.45)';
-          ctx.lineWidth = 1.8;
-          ctx.beginPath();
-          ctx.arc(0, 2, pulseR, 0, Math.PI * 2);
-          ctx.stroke();
-          // Floating dark bomb with sparking fuse!
-          ctx.fillStyle = '#18181B';
-          ctx.beginPath();
-          ctx.arc(0, 2, 16, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = '#F43F5E';
-          ctx.lineWidth = 2.5;
-          ctx.stroke();
-          // Sparking fuse
-          ctx.strokeStyle = '#D6B98C';
-          ctx.beginPath();
-          ctx.moveTo(0, -14);
-          ctx.lineTo(8, -22);
-          ctx.stroke();
-          ctx.fillStyle = Math.sin(sim.time * 24) > 0 ? '#FACC15' : '#F97316';
-          ctx.beginPath();
-          ctx.arc(9, -23, 5.5, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.restore();
-      });
-
-      // Draw Character Helper
-      const drawMageFigure = (
-        x: number,
-        y: number,
-        angle: number,
-        hatColor: string,
-        capeColor: string,
-        hp: number,
-        maxHp: number,
-        scale: number,
-        flash: boolean,
-        isShield: boolean,
-        isBat: boolean,
-        burning: boolean,
-        slowed: boolean,
-        fallRot: number,
-        stuck: StuckArrow[],
-        isPlayer = false,
-        vxTilt = 0,
-        armorHp = 0,
-        maxArmorHp = 0,
-        shieldHp = 0,
-        maxShieldHp = 0,
-        rig?: RagdollRig,
-        isDrawing = false,
-        drawPullRatio = 0,
-        nockedSpell: SpellId = 'none'
-      ) => {
-          // Spring-based ragdoll body whip recoil on hit!
-          const hitRecoil = flash ? Math.sin(sim.time * 42) * 0.22 : 0;
-          const torsoSpring = rig ? rig.torsoA : Math.max(-0.34, Math.min(0.34, vxTilt * 0.0012));
-          const tiltAngle = fallRot !== 0 ? fallRot : torsoSpring + hitRecoil;
-
-          ctx.save();
-          ctx.translate(x, y);
-          if (tiltAngle !== 0) ctx.rotate(tiltAngle);
-          ctx.scale(scale, scale);
-
-        if (isBat) {
-          const wing = Math.sin(sim.time * 16) * 14;
-          // Soft shadow aura
-          ctx.fillStyle = slowed ? 'rgba(56,189,248,0.22)' : 'rgba(15,10,24,0.3)';
-          ctx.beginPath();
-          ctx.ellipse(0, -28, 22, 12, 0, 0, Math.PI * 2);
-          ctx.fill();
-          // Articulated flapping wings
-          ctx.fillStyle = slowed ? '#38BDF8' : '#181022';
-          ctx.strokeStyle = slowed ? '#E0F2FE' : '#4C1D95';
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.moveTo(-6, -28);
-          ctx.quadraticCurveTo(-26, -48 + wing, -38, -20 + wing);
-          ctx.quadraticCurveTo(-22, -22 + wing * 0.5, -8, -18);
-          ctx.closePath();
-          ctx.fill(); ctx.stroke();
-          ctx.beginPath();
-          ctx.moveTo(6, -28);
-          ctx.quadraticCurveTo(26, -48 + wing, 38, -20 + wing);
-          ctx.quadraticCurveTo(22, -22 + wing * 0.5, 8, -18);
-          ctx.closePath();
-          ctx.fill(); ctx.stroke();
-          // Bat body + ears
-          ctx.fillStyle = slowed ? '#0284C7' : '#09070B';
-          ctx.beginPath();
-          ctx.ellipse(0, -28, 12, 9.5, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.beginPath();
-          ctx.moveTo(-8, -35); ctx.lineTo(-4, -44); ctx.lineTo(-1, -35);
-          ctx.moveTo(1, -35); ctx.lineTo(4, -44); ctx.lineTo(8, -35);
-          ctx.fill();
-          // Glowing eyes
-          ctx.fillStyle = '#FB7185';
-          ctx.beginPath();
-          ctx.arc(-4.5, -30, 2, 0, Math.PI * 2);
-          ctx.arc(4.5, -30, 2, 0, Math.PI * 2);
-          ctx.fill();
-        } else {
-          // Ground contact shadow ellipse
-          if (fallRot === 0) {
-            ctx.fillStyle = 'rgba(0,0,0,0.34)';
-            ctx.beginPath();
-            ctx.ellipse(0, 1, 18, 4.5, 0, 0, Math.PI * 2);
-            ctx.fill();
-          }
-
-          // Flowing multi-point cape with wind wave
-          const wave1 = Math.sin(sim.time * 5.2 + x * 0.02) * 4;
-          const wave2 = Math.cos(sim.time * 4.4 + x * 0.03) * 5;
-          const capeDir = isPlayer ? -1 : 1;
-          ctx.fillStyle = capeColor;
-          ctx.beginPath();
-          ctx.moveTo(capeDir * 4, -50);
-          ctx.quadraticCurveTo(capeDir * 24, -30 + wave1, capeDir * 28, -5 + wave2);
-          ctx.lineTo(capeDir * 10, -10 + wave1 * 0.6);
-          ctx.lineTo(capeDir * 3, -24);
-          ctx.closePath();
-          ctx.fill();
-          ctx.strokeStyle = 'rgba(255,255,255,0.14)';
-          ctx.lineWidth = 1;
-          ctx.stroke();
-
-          // Layered burning flame aura + dancing flame tongues
-          if (burning) {
-            const fg = ctx.createRadialGradient(0, -34, 4, 0, -34, 44);
-            fg.addColorStop(0, 'rgba(254,240,138,0.68)');
-            fg.addColorStop(0.45, 'rgba(249,115,22,0.42)');
-            fg.addColorStop(1, 'transparent');
-            ctx.fillStyle = fg;
-            ctx.beginPath();
-            ctx.arc(0, -34, 44, 0, Math.PI * 2);
-            ctx.fill();
-            // Animated flickering flame tongues around body
-            for (let f = 0; f < 4; f++) {
-              const fx = -14 + f * 9.5 + Math.sin(sim.time * 18 + f * 2) * 3;
-              const fh = 18 + Math.cos(sim.time * 22 + f * 1.7) * 7;
-              ctx.fillStyle = f % 2 === 0 ? 'rgba(249,115,22,0.65)' : 'rgba(250,204,21,0.55)';
-              ctx.beginPath();
-              ctx.moveTo(fx - 5, -16);
-              ctx.quadraticCurveTo(fx, -16 - fh, fx + 5, -16);
-              ctx.closePath();
-              ctx.fill();
-            }
-          }
-
-          // Orbiting frost crystalline shimmer aura when chilled
-          if (slowed) {
-            const cg = ctx.createRadialGradient(0, -34, 6, 0, -34, 38);
-            cg.addColorStop(0, 'rgba(224,242,254,0.34)');
-            cg.addColorStop(0.6, 'rgba(56,189,248,0.20)');
-            cg.addColorStop(1, 'transparent');
-            ctx.fillStyle = cg;
-            ctx.beginPath();
-            ctx.arc(0, -34, 38, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#E0F2FE';
-            for (let ic = 0; ic < 3; ic++) {
-              const ia = sim.time * 2.4 + (ic * Math.PI * 2) / 3;
-              const ix = Math.cos(ia) * 24;
-              const iy = -34 + Math.sin(ia) * 14;
-              ctx.save();
-              ctx.translate(ix, iy);
-              ctx.rotate(Math.PI / 4);
-              ctx.fillRect(-3, -3, 6, 6);
-              ctx.restore();
-            }
-          }
-
-          // Articulated legs (thigh + knee + calf + boot stance with walk stride + ragdoll spring swing!)
-          const stride = isPlayer ? Math.sin(sim.walkPhase) * Math.min(1, Math.abs(vxTilt) / 140) * 7 : 0;
-          const fSwing = rig ? rig.frontLegA * 18 : 0;
-          const bSwing = rig ? rig.backLegA * 18 : 0;
-          const limbColor = flash ? '#FFFFFF' : slowed ? '#38BDF8' : isPlayer ? '#E4E4E7' : '#F4F4F5';
-          ctx.lineCap = 'round';
-          ctx.lineJoin = 'round';
-          ctx.strokeStyle = limbColor;
-          ctx.lineWidth = 6.2;
-          // Back leg
-          ctx.beginPath();
-          ctx.moveTo(-2, -25);
-          ctx.lineTo(-10 - stride * 0.5 + bSwing * 0.5, -13);
-          ctx.lineTo(-13 - stride + bSwing, -2);
-          ctx.stroke();
-          // Front leg
-          ctx.beginPath();
-          ctx.moveTo(2, -25);
-          ctx.lineTo(10 + stride * 0.5 + fSwing * 0.5, -12);
-          ctx.lineTo(13 + stride + fSwing, -2);
-          ctx.stroke();
-          // Boots
-          ctx.fillStyle = '#18181B';
-          ctx.beginPath();
-          ctx.roundRect(-17 - stride + bSwing, -4, 9, 5, 2);
-          ctx.roundRect(9 + stride + fSwing, -4, 9, 5, 2);
-          ctx.fill();
-
-          // Tapered shaded torso with subtle belt
-          const torsoGrad = ctx.createLinearGradient(-9, -50, 9, -24);
-          if (flash) {
-            torsoGrad.addColorStop(0, '#FFFFFF');
-            torsoGrad.addColorStop(1, '#FFFFFF');
-          } else if (isPlayer) {
-            torsoGrad.addColorStop(0, '#D4D4D8');
-            torsoGrad.addColorStop(1, '#71717A');
-          } else {
-            torsoGrad.addColorStop(0, '#FAFAFA');
-            torsoGrad.addColorStop(1, '#CBD5E1');
-          }
-          ctx.fillStyle = torsoGrad;
-          ctx.beginPath();
-          ctx.moveTo(-9, -50);
-          ctx.lineTo(9, -50);
-          ctx.lineTo(6.5, -24);
-          ctx.lineTo(-6.5, -24);
-          ctx.closePath();
-          ctx.fill();
-          ctx.strokeStyle = 'rgba(0,0,0,0.35)';
-          ctx.lineWidth = 1.4;
-          ctx.stroke();
-
-          // Leather belt & gold buckle
-          ctx.fillStyle = '#27272A';
-          ctx.fillRect(-7, -28, 14, 4);
-          ctx.fillStyle = '#D6B98C';
-          ctx.fillRect(-2.5, -28, 5, 4);
-
-          // Shaded Head / Armored Knight Helmet
-          const headGrad = ctx.createRadialGradient(-3, -65, 2, 0, -61, 12);
-          if (flash) {
-            headGrad.addColorStop(0, '#FFFFFF');
-            headGrad.addColorStop(1, '#FFFFFF');
-          } else if (isPlayer) {
-            headGrad.addColorStop(0, '#A1A1AA');
-            headGrad.addColorStop(1, '#3F3F46');
-          } else {
-            headGrad.addColorStop(0, '#FFFFFF');
-            headGrad.addColorStop(1, '#CBD5E1');
-          }
-          ctx.fillStyle = headGrad;
-          ctx.beginPath();
-          ctx.arc(0, -61, 11, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = 'rgba(0,0,0,0.3)';
-          ctx.lineWidth = 1.2;
-          ctx.stroke();
-
-          if (isPlayer) {
-            const isLocal = maxArmorHp !== -1;
-            const outfitCos = isLocal ? getCosmetic('outfit', saveRef.current.equipped?.outfit) : null;
-            const helmCos = isLocal ? getCosmetic('helmet', saveRef.current.equipped?.helmet) : null;
-            const outfitPrimary = outfitCos?.color || '#52525B';
-            const outfitSecondary = outfitCos?.secondary || '#71717A';
-            const outfitTrim = outfitCos?.trim || '#D6B98C';
-            const armorLv = Math.min(5, isLocal ? saveRef.current.levels.armor : armorHp);
-
-            // Always show equipped decorative outfit/clothes tint on the torso!
-            if (isLocal && outfitCos && outfitCos.id !== 'steel') {
-              ctx.fillStyle = outfitPrimary;
-              ctx.beginPath();
-              ctx.roundRect(-8.5, -50, 17, 23, 3.5);
-              ctx.fill();
-              ctx.strokeStyle = outfitTrim;
-              ctx.lineWidth = 1.2;
-              ctx.stroke();
-            }
-
-            // Always show equipped decorative helmet (Crown, Ronin Horns, Archmage Hat) or Classic Plume!
-            if (isLocal && helmCos?.id === 'crown') {
-              ctx.fillStyle = helmCos.color;
-              ctx.beginPath();
-              ctx.moveTo(-9, -66);
-              ctx.lineTo(-9, -76);
-              ctx.lineTo(-4, -71);
-              ctx.lineTo(0, -79);
-              ctx.lineTo(4, -71);
-              ctx.lineTo(9, -76);
-              ctx.lineTo(9, -66);
-              ctx.closePath();
-              ctx.fill();
-              ctx.fillStyle = helmCos.secondary;
-              ctx.beginPath();
-              ctx.arc(0, -70, 2, 0, Math.PI * 2);
-              ctx.fill();
-            } else if (isLocal && helmCos?.id === 'samurai') {
-              ctx.fillStyle = helmCos.color;
-              ctx.beginPath();
-              ctx.roundRect(-10, -71, 20, 9, 3);
-              ctx.fill();
-              ctx.strokeStyle = helmCos.secondary;
-              ctx.lineWidth = 2.4;
-              ctx.beginPath();
-              ctx.moveTo(0, -71); ctx.lineTo(-10, -83);
-              ctx.moveTo(0, -71); ctx.lineTo(10, -83);
-              ctx.stroke();
-            } else if (isLocal && helmCos?.id === 'wizard') {
-              ctx.fillStyle = helmCos.color;
-              ctx.beginPath();
-              ctx.moveTo(-15, -66);
-              ctx.lineTo(15, -66);
-              ctx.lineTo(2, -91);
-              ctx.closePath();
-              ctx.fill();
-              ctx.fillStyle = helmCos.secondary;
-              ctx.fillRect(-15, -68, 30, 3);
-            } else if (isLocal && helmCos?.id === 'heart_crown') {
-              ctx.fillStyle = helmCos.color;
-              ctx.beginPath();
-              ctx.moveTo(-10, -66);
-              ctx.lineTo(-9, -76);
-              ctx.lineTo(-4, -71);
-              ctx.lineTo(0, -79);
-              ctx.lineTo(4, -71);
-              ctx.lineTo(9, -76);
-              ctx.lineTo(10, -66);
-              ctx.closePath();
-              ctx.fill();
-              ctx.fillStyle = helmCos.secondary;
-              ctx.beginPath();
-              ctx.arc(-2.6, -71.5, 2.6, 0, Math.PI * 2);
-              ctx.arc(2.6, -71.5, 2.6, 0, Math.PI * 2);
-              ctx.moveTo(-5, -70.5);
-              ctx.lineTo(0, -66);
-              ctx.lineTo(5, -70.5);
-              ctx.fill();
-            } else if (isLocal && helmCos?.id === 'cupid_halo') {
-              ctx.strokeStyle = helmCos.color;
-              ctx.lineWidth = 3;
-              ctx.beginPath();
-              ctx.ellipse(0, -82, 13, 4.2, 0, 0, Math.PI * 2);
-              ctx.stroke();
-              ctx.fillStyle = helmCos.secondary;
-              ctx.beginPath();
-              ctx.arc(0, -82, 2.6, 0, Math.PI * 2);
-              ctx.fill();
-            } else if (isLocal && helmCos?.id === 'rose_beret') {
-              ctx.fillStyle = helmCos.color;
-              ctx.beginPath();
-              ctx.ellipse(-1, -70, 12.5, 5.8, -0.15, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.strokeStyle = helmCos.secondary;
-              ctx.lineWidth = 1.6;
-              ctx.stroke();
-              ctx.fillStyle = helmCos.secondary;
-              ctx.beginPath();
-              ctx.arc(8, -73, 3.6, 0, Math.PI * 2);
-              ctx.fill();
-            }
-
-            // Ragdoll Archers progressive piece-by-piece armor (exact wiki order!)
-            // Lv 0: Bare | Lv 1: Helmet | Lv 2: +Right Shoulder | Lv 3: +Left Shoulder | Lv 4: +Leggings | Lv 5: +Chestplate
-            if (armorLv >= 1) {
-              ctx.fillStyle = '#18181B';
-              ctx.beginPath();
-              ctx.roundRect(1, -64.5, 10, 5.5, 2);
-              ctx.fill();
-              ctx.fillStyle = helmCos?.secondary || '#EF4444';
-              ctx.fillRect(4.5, -62.8, 3.2, 2.2);
-              if (!isLocal || !helmCos || helmCos.id === 'plume') {
-                // Helmet plume crest
-                ctx.fillStyle = hatColor;
-                ctx.beginPath();
-                ctx.moveTo(-2, -72);
-                ctx.quadraticCurveTo(-8, -80, -14, -74);
-                ctx.quadraticCurveTo(-6, -72, 2, -72);
-                ctx.fill();
-              }
-            }
-            if (armorLv >= 2) {
-              ctx.fillStyle = outfitSecondary;
-              ctx.beginPath(); ctx.arc(8.5, -47, 5.8, 0, Math.PI * 2); ctx.fill();
-              ctx.strokeStyle = outfitTrim; ctx.lineWidth = 1; ctx.stroke();
-            }
-            if (armorLv >= 3) {
-              ctx.fillStyle = outfitSecondary;
-              ctx.beginPath(); ctx.arc(-8.5, -47, 5.8, 0, Math.PI * 2); ctx.fill();
-              ctx.strokeStyle = outfitTrim; ctx.lineWidth = 1; ctx.stroke();
-            }
-            if (armorLv >= 4) {
-              ctx.strokeStyle = outfitSecondary;
-              ctx.lineWidth = 8.2;
-              ctx.beginPath();
-              ctx.moveTo(-4, -14); ctx.lineTo(-12, -2);
-              ctx.moveTo(4, -14); ctx.lineTo(12, -2);
-              ctx.stroke();
-            }
-            if (armorLv >= 5) {
-              ctx.fillStyle = outfitPrimary;
-              ctx.beginPath(); ctx.roundRect(-9.5, -51, 19, 25, 4); ctx.fill();
-              ctx.strokeStyle = outfitTrim;
-              ctx.lineWidth = 1.6;
-              ctx.strokeRect(-7, -48, 14, 19);
-            }
-          } else {
-            // Enemy pointed hat + brim + glowing fierce eyes
-            ctx.fillStyle = hatColor;
-            ctx.beginPath();
-            ctx.moveTo(-16, -66);
-            ctx.lineTo(16, -66);
-            ctx.lineTo(0, -90);
-            ctx.closePath();
-            ctx.fill();
-            ctx.fillStyle = 'rgba(0,0,0,0.28)';
-            ctx.fillRect(-16, -67, 32, 3);
-            ctx.fillStyle = scale > 1.2 ? '#FACC15' : '#FB7185';
-            ctx.beginPath();
-            ctx.arc(-5, -61, 2, 0, Math.PI * 2);
-            ctx.fill();
-          }
-
-          // Shield Bearer front tower shield (only visible while shieldHp > 0!)
-          if (isShield && (maxShieldHp === 0 || shieldHp > 0)) {
-            ctx.fillStyle = '#475569';
-            ctx.beginPath();
-            ctx.roundRect(-22, -54, 10, 34, 3);
-            ctx.fill();
-            ctx.strokeStyle = shieldHp < maxShieldHp * 0.45 ? '#F87171' : '#E2E8F0';
-            ctx.lineWidth = 2;
-            ctx.stroke();
-            ctx.fillStyle = '#94A3B8';
-            ctx.fillRect(-18, -42, 3, 10);
-          }
-
-          // Articulated Bow + Draw Arms (live drawstring pullback!)
-          ctx.save();
-          ctx.translate(0, -46);
-          ctx.rotate(angle);
-          const pullBack = isDrawing ? Math.min(15, Math.max(0.15, drawPullRatio) * 15) : 2.5;
-
-          // Front holding arm
-          ctx.strokeStyle = limbColor;
-          ctx.lineWidth = 5;
-          ctx.beginPath();
-          ctx.moveTo(0, 0);
-          ctx.lineTo(24, 0);
-          ctx.stroke();
-
-          // Drawstring pulling arm
-          ctx.strokeStyle = limbColor;
-          ctx.lineWidth = 4.6;
-          ctx.beginPath();
-          ctx.moveTo(-2, 0);
-          ctx.lineTo(12 - pullBack, 2);
-          ctx.stroke();
-
-          // Ornate curved golden recurve bow
-          ctx.strokeStyle = '#D97706';
-          ctx.lineWidth = 4.2;
-          ctx.beginPath();
-          ctx.arc(14, 0, 18, -1.28, 1.28);
-          ctx.stroke();
-          ctx.strokeStyle = '#FDE68A';
-          ctx.lineWidth = 1.6;
-          ctx.beginPath();
-          ctx.arc(14, 0, 18, -1.15, 1.15);
-          ctx.stroke();
-
-          // Bowstring
-          ctx.strokeStyle = '#F4ECE4';
-          ctx.lineWidth = 1.4;
-          ctx.beginPath();
-          ctx.moveTo(19, -17);
-          ctx.lineTo(14 - pullBack, 0);
-          ctx.lineTo(19, 17);
-          ctx.stroke();
-
-          // Nocked arrow preview while dragging (works for BOTH local player AND remote opponent!)
-          if (isDrawing) {
-            const arrowCol = nockedSpell === 'none' ? '#F4ECE4' : CONFIG.spells[nockedSpell].color;
-            ctx.strokeStyle = arrowCol;
-            ctx.lineWidth = 2.6;
-            ctx.beginPath();
-            ctx.moveTo(14 - pullBack, 0);
-            ctx.lineTo(35 - pullBack, 0);
-            ctx.stroke();
-            ctx.fillStyle = arrowCol;
-            ctx.beginPath();
-            ctx.moveTo(40 - pullBack, 0);
-            ctx.lineTo(32 - pullBack, -4);
-            ctx.lineTo(32 - pullBack, 4);
-            ctx.closePath();
-            ctx.fill();
-          }
-          ctx.restore();
-        }
-
-        // Stuck arrows
-        stuck.forEach((sa) => {
-          ctx.save();
-          ctx.translate(sa.ox / scale, sa.oy / scale);
-          ctx.rotate(sa.angle);
-          ctx.strokeStyle = sa.color;
-          ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          ctx.moveTo(-16, 0);
-          ctx.lineTo(4, 0);
-          ctx.stroke();
-          ctx.restore();
-        });
-
-        // Overhead HP + Armor (gold) + Shield (cyan-blue) bars
-        const barTop = isBat ? -56 : -104;
-        const pct = Math.max(0, hp / Math.max(1, maxHp));
-        ctx.fillStyle = 'rgba(0,0,0,0.62)';
-        ctx.fillRect(-25, barTop, 50, 6);
-        ctx.fillStyle = pct > 0.5 ? '#22C55E' : pct > 0.25 ? '#F59E0B' : '#EF4444';
-        ctx.fillRect(-25, barTop, 50 * pct, 6);
-
-        let extraY = barTop - 6;
-        if (maxArmorHp > 0 && armorHp > 0) {
-          const apct = Math.max(0, armorHp / maxArmorHp);
-          ctx.fillStyle = 'rgba(0,0,0,0.62)';
-          ctx.fillRect(-25, extraY, 50, 4.5);
-          ctx.fillStyle = '#FACC15';
-          ctx.fillRect(-25, extraY, 50 * apct, 4.5);
-          extraY -= 6;
-        }
-        if (maxShieldHp > 0 && shieldHp > 0) {
-          const spct = Math.max(0, shieldHp / maxShieldHp);
-          ctx.fillStyle = 'rgba(0,0,0,0.62)';
-          ctx.fillRect(-25, extraY, 50, 4.5);
-          ctx.fillStyle = '#38BDF8';
-          ctx.fillRect(-25, extraY, 50 * spct, 4.5);
-        }
-        ctx.restore();
-      };
+      // drawMageFigure extracted to features/stickman/renderFigure.ts
 
       // Player (uses equipped decorative helmet & cape colors)
       const pHelmCos = getCosmetic('helmet', saveRef.current.equipped?.helmet);
       const pCapeCos = getCosmetic('cape', saveRef.current.equipped?.cape);
-      drawMageFigure(
-        sim.playerX,
-        sim.playerY,
-        sim.playerAngle,
-        pHelmCos.color,
-        pCapeCos.color,
-        sim.playerHp,
-        sim.playerMaxHp,
-        1,
-        sim.playerHitFlash > 0,
-        false,
-        false,
-        sim.playerBurnTicks > 0,
-        sim.playerSlowTimer > 0,
-        sim.playerFallRot,
-        sim.playerStuck,
-        true,
-        sim.playerVx,
-        0,
-        0,
-        0,
-        0,
-        sim.playerRig,
-        sim.dragging,
-        sim.dragging ? Math.min(1, Math.hypot(sim.dragVec.dx, sim.dragVec.dy) / CONFIG.maxPullPx) : 0,
-        sim.activeSpell
-      );
+      drawMageFigure({
+        ctx,
+        time: sim.time,
+        walkPhase: sim.walkPhase,
+        save: saveRef.current,
+        x: sim.playerX,
+        y: sim.playerY,
+        angle: sim.playerAngle,
+        hatColor: pHelmCos.color,
+        capeColor: pCapeCos.color,
+        hp: sim.playerHp,
+        maxHp: sim.playerMaxHp,
+        scale: 1,
+        flash: sim.playerHitFlash > 0,
+        isShield: false,
+        isBat: false,
+        burning: sim.playerBurnTicks > 0,
+        slowed: sim.playerSlowTimer > 0,
+        fallRot: sim.playerFallRot,
+        stuck: sim.playerStuck,
+        isPlayer: true,
+        vxTilt: sim.playerVx,
+        armorHp: 0,
+        maxArmorHp: 0,
+        shieldHp: 0,
+        maxShieldHp: 0,
+        rig: sim.playerRig,
+        isDrawing: sim.dragging,
+        drawPullRatio: sim.dragging ? Math.min(1, Math.hypot(sim.dragVec.dx, sim.dragVec.dy) / CONFIG.maxPullPx) : 0,
+        nockedSpell: sim.activeSpell,
+      });
 
       // Draw remote online opponent in 2P Online PvP mode!
       if (sim.isPvp) {
         const rp = sim.remotePlayer;
-        drawMageFigure(
-          rp.x,
-          rp.y,
-          rp.angle,
-          '#C77D91',
-          '#881337',
-          rp.hp,
-          rp.maxHp,
-          1,
-          rp.hitFlash > 0,
-          false,
-          false,
-          rp.burning,
-          rp.slowed,
-          0,
-          rp.stuckArrows,
-          true,
-          rp.vx,
-          rp.armorLv,
-          sim.isCoop ? (Math.cos(rp.angle) >= 0 ? 1 : -1) : -1,
-          0,
-          0,
-          rp.rig,
-          rp.dragging,
-          rp.pullRatio,
-          rp.activeSpell
-        );
+        drawMageFigure({
+          ctx,
+          time: sim.time,
+          walkPhase: sim.walkPhase,
+          save: saveRef.current,
+          x: rp.x,
+          y: rp.y,
+          angle: rp.angle,
+          hatColor: '#C77D91',
+          capeColor: '#881337',
+          hp: rp.hp,
+          maxHp: rp.maxHp,
+          scale: 1,
+          flash: rp.hitFlash > 0,
+          isShield: false,
+          isBat: false,
+          burning: rp.burning,
+          slowed: rp.slowed,
+          fallRot: 0,
+          stuck: rp.stuckArrows,
+          isPlayer: true,
+          vxTilt: rp.vx,
+          armorHp: rp.armorLv,
+          maxArmorHp: 0,
+          shieldHp: 0,
+          maxShieldHp: 0,
+          rig: rp.rig,
+          isDrawing: rp.dragging,
+          drawPullRatio: rp.pullRatio,
+          nockedSpell: rp.activeSpell,
+        });
         // Clear floating partner label above teammate in Co-op Center Defense
         if (sim.isCoop && rp.hasState) {
           ctx.save();
@@ -4737,30 +4118,34 @@ export default function StickmanArcherGame() {
           ctx.stroke();
           ctx.restore();
         }
-        drawMageFigure(
-          e.x,
-          e.y,
-          e.drawAngle,
-          e.hatColor,
-          e.capeColor,
-          e.hp,
-          e.maxHp,
-          e.kind === 'boss' ? 1.45 : 1,
-          e.hitFlash > 0,
-          e.kind === 'shield',
-          e.kind === 'bat',
-          e.burnTicks > 0,
-          e.slowTimer > 0,
-          e.fallRot,
-          e.stuckArrows,
-          false,
-          e.vx,
-          e.armorHp ?? 0,
-          e.maxArmorHp ?? 0,
-          e.shieldHp ?? 0,
-          e.maxShieldHp ?? 0,
-          e.rig
-        );
+        drawMageFigure({
+          ctx,
+          time: sim.time,
+          walkPhase: sim.walkPhase,
+          save: saveRef.current,
+          x: e.x,
+          y: e.y,
+          angle: e.drawAngle,
+          hatColor: e.hatColor,
+          capeColor: e.capeColor,
+          hp: e.hp,
+          maxHp: e.maxHp,
+          scale: e.kind === 'boss' ? 1.45 : 1,
+          flash: e.hitFlash > 0,
+          isShield: e.kind === 'shield',
+          isBat: e.kind === 'bat',
+          burning: e.burnTicks > 0,
+          slowed: e.slowTimer > 0,
+          fallRot: e.fallRot,
+          stuck: e.stuckArrows,
+          isPlayer: false,
+          vxTilt: e.vx,
+          armorHp: e.armorHp ?? 0,
+          maxArmorHp: e.maxArmorHp ?? 0,
+          shieldHp: e.shieldHp ?? 0,
+          maxShieldHp: e.maxShieldHp ?? 0,
+          rig: e.rig,
+        });
       });
 
       // Dotted slingshot preview
@@ -4819,42 +4204,7 @@ export default function StickmanArcherGame() {
         ctx.globalAlpha = 1;
       }
 
-      // Helper to render the electric blue chained tether line (slack in flight, taut while reeling!)
-      const drawHookChain = (x1: number, y1: number, x2: number, y2: number, taut: boolean, alpha = 1) => {
-        const dist = Math.hypot(x2 - x1, y2 - y1);
-        const links = Math.max(4, Math.min(24, Math.floor(dist / 22)));
-        const ang = Math.atan2(y2 - y1, x2 - x1);
-        ctx.save();
-        ctx.globalAlpha = alpha;
-        // Soft outer electric blue glow
-        ctx.strokeStyle = 'rgba(56,189,248,0.32)';
-        ctx.lineWidth = taut ? 8 : 6;
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        if (taut) {
-          ctx.lineTo(x2, y2);
-        } else {
-          ctx.quadraticCurveTo((x1 + x2) / 2, (y1 + y2) / 2 + 22, x2, y2);
-        }
-        ctx.stroke();
-        // Crisp inner cyan cable
-        ctx.strokeStyle = taut ? '#7DD3FC' : 'rgba(125,211,252,0.85)';
-        ctx.lineWidth = taut ? 2.8 : 2;
-        ctx.stroke();
-        // Metallic chain ring links along the tether
-        ctx.strokeStyle = '#E0F2FE';
-        ctx.lineWidth = 1.6;
-        for (let l = 1; l < links; l++) {
-          const t = l / links;
-          const sag = taut ? 0 : Math.sin(t * Math.PI) * 12;
-          const lx = x1 + (x2 - x1) * t;
-          const ly = y1 + (y2 - y1) * t + sag;
-          ctx.beginPath();
-          ctx.ellipse(lx, ly, 4.4, 2.5, ang, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-        ctx.restore();
-      };
+      // drawHookChain extracted to features/stickman/renderWorld.ts
 
       // Active latched hook tethers reeling targets in!
       sim.tethers.forEach((th) => {
@@ -4874,7 +4224,7 @@ export default function StickmanArcherGame() {
           x2 = sim.playerX;
           y2 = sim.playerY - 40;
         }
-        drawHookChain(x1, y1, x2, y2, true, Math.min(1, (th.life / th.maxLife) * 2.2));
+        drawHookChain(ctx, x1, y1, x2, y2, true, Math.min(1, (th.life / th.maxLife) * 2.2));
       });
 
       // Flying arrows & distinct per-arrow elemental/mechanical VFX
@@ -4884,7 +4234,7 @@ export default function StickmanArcherGame() {
           // Live chained tether stretching from shooter's bow to the flying harpoon!
           const anchorX = a.owner === 'player' ? sim.playerX : (sim.isPvp ? sim.remotePlayer.x : a.x + 120);
           const anchorY = a.owner === 'player' ? sim.playerY - 46 : (sim.isPvp ? sim.remotePlayer.y - 46 : a.y - 30);
-          drawHookChain(anchorX, anchorY, a.x, a.y, false, 1);
+          drawHookChain(ctx, anchorX, anchorY, a.x, a.y, false, 1);
         }
         if (a.trail.length > 1) {
           ctx.save();
@@ -5341,29 +4691,29 @@ export default function StickmanArcherGame() {
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono font-bold">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="px-3 py-1 rounded-full bg-rose-600/90 text-white">
-              ❤️ {hud.hp}/{hud.maxHp}
+              â¤ï¸ {hud.hp}/{hud.maxHp}
             </span>
             <span className="px-3 py-1 rounded-full bg-sky-600/90 text-white">
-              ⚡ {hud.stamina}/{hud.maxStamina}
+              âš¡ {hud.stamina}/{hud.maxStamina}
             </span>
             <span className="px-2.5 py-1 rounded-full" style={{ background: 'var(--bg-main)', color: 'var(--text-main)' }}>
               {simRef.current.isPvp
-                ? `⚔️ DUEL ${pvpScore.me}-${pvpScore.peer}`
+                ? `âš”ï¸ DUEL ${pvpScore.me}-${pvpScore.peer}`
                 : hud.isPractice
-                  ? '🎯 PRACTICE'
-                  : `W${hud.wave} · ${hud.enemiesLeft} left`}
+                  ? 'ðŸŽ¯ PRACTICE'
+                  : `W${hud.wave} Â· ${hud.enemiesLeft} left`}
             </span>
             {hud.shieldReady && (
-              <span className="px-2 py-1 rounded-full bg-sky-500/25 border border-sky-400/60 text-sky-200">🛡️</span>
+              <span className="px-2 py-1 rounded-full bg-sky-500/25 border border-sky-400/60 text-sky-200">ðŸ›¡ï¸</span>
             )}
             {hud.berserkTimer > 0 && (
               <span className="px-2 py-1 rounded-full bg-amber-500/25 border border-amber-400/60 text-amber-200">
-                2× {hud.berserkTimer.toFixed(0)}s
+                2Ã— {hud.berserkTimer.toFixed(0)}s
               </span>
             )}
             {hud.tripleTimer > 0 && (
               <span className="px-2 py-1 rounded-full bg-emerald-500/25 border border-emerald-400/60 text-emerald-200">
-                3× {hud.tripleTimer.toFixed(0)}s
+                3Ã— {hud.tripleTimer.toFixed(0)}s
               </span>
             )}
             {hud.waveModifier !== 'none' && !hud.isPractice && !simRef.current.isPvp && (
@@ -5375,7 +4725,7 @@ export default function StickmanArcherGame() {
               </span>
             )}
             <span className="px-2.5 py-1 rounded-full" style={{ background: 'var(--bg-main)', color: 'var(--accent-strong)' }}>
-              🪙 {save.coins}
+              ðŸª™ {save.coins}
             </span>
             {Math.abs(hud.wind) > 6 && (
               <span
@@ -5383,7 +4733,7 @@ export default function StickmanArcherGame() {
                 style={{ background: '#0C4A6E', color: '#E0F2FE' }}
               >
                 <Wind className="w-3 h-3" />
-                {hud.wind > 0 ? `→ ${hud.wind}` : `← ${Math.abs(hud.wind)}`}
+                {hud.wind > 0 ? `â†’ ${hud.wind}` : `â† ${Math.abs(hud.wind)}`}
               </span>
             )}
             {hud.combo >= 2 && (
@@ -5436,11 +4786,11 @@ export default function StickmanArcherGame() {
                   className="px-2.5 py-1.5 rounded-xl cursor-pointer bg-rose-600/80 text-white hover:bg-rose-500"
                   title="Send emote"
                 >
-                  😊
+                  ðŸ˜Š
                 </button>
                 {showEmotes && (
                   <div className="absolute right-0 top-9 z-40 flex items-center gap-1 p-1.5 rounded-xl bg-slate-900/95 border border-rose-400/50 shadow-xl">
-                    {['😂', '🔥', '❤️', 'Nice!', 'Oops!'].map((em) => (
+                    {['ðŸ˜‚', 'ðŸ”¥', 'â¤ï¸', 'Nice!', 'Oops!'].map((em) => (
                       <button
                         key={em}
                         onClick={() => sendPvpEmote(em)}
@@ -5511,7 +4861,7 @@ export default function StickmanArcherGame() {
       {hud.bossMaxHp > 0 && screen === 'playing' && (
         <div className="space-y-1">
           <div className="flex justify-between font-mono text-[10px] font-bold text-[#D6B98C]">
-            <span>👑 WAVE {hud.wave} · {hud.bossName || 'BOSS'}</span>
+            <span>ðŸ‘‘ WAVE {hud.wave} Â· {hud.bossName || 'BOSS'}</span>
             <span>{hud.bossHp} / {hud.bossMaxHp}</span>
           </div>
           <div className="h-2.5 rounded-full bg-black/40 overflow-hidden">
@@ -5551,7 +4901,7 @@ export default function StickmanArcherGame() {
               className="w-10 h-10 rounded-xl bg-black/55 border border-white/25 text-white font-mono text-sm font-black active:scale-95 active:bg-white/25 cursor-pointer"
               aria-label="Walk Left"
             >
-              ◀
+              â—€
             </button>
             <button
               onPointerDown={(e) => { e.stopPropagation(); simRef.current.moveRight = true; }}
@@ -5560,7 +4910,7 @@ export default function StickmanArcherGame() {
               className="w-10 h-10 rounded-xl bg-black/55 border border-white/25 text-white font-mono text-sm font-black active:scale-95 active:bg-white/25 cursor-pointer"
               aria-label="Walk Right"
             >
-              ▶
+              â–¶
             </button>
             <button
               onPointerDown={(e) => { e.stopPropagation(); jumpPlayer(); }}
@@ -5588,7 +4938,7 @@ export default function StickmanArcherGame() {
         </AnimatePresence>
 
         <AnimatePresence>
-          {/* ── Ragdoll-Archers-Style HOME & UPGRADE SCREEN (shown on Start & Death) ── */}
+          {/* â”€â”€ Ragdoll-Archers-Style HOME & UPGRADE SCREEN (shown on Start & Death) â”€â”€ */}
           {screen === 'home' && (
             <motion.div
               initial={{ opacity: 0 }}
@@ -5604,11 +4954,11 @@ export default function StickmanArcherGame() {
                     <Skull className="w-3.5 h-3.5" /> {save.coins}
                   </span>
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/40 border border-white/15 text-[10px] text-white/80">
-                    <Trophy className="w-3 h-3 text-[#FACC15]" /> W{save.bestWave} · {save.bestKills}K
+                    <Trophy className="w-3 h-3 text-[#FACC15]" /> W{save.bestWave} Â· {save.bestKills}K
                   </span>
                   {(save.pvpWins > 0 || save.pvpLosses > 0) && (
                     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-500/20 border border-rose-400/35 text-[10px] text-rose-200">
-                      2P {save.pvpWins}W–{save.pvpLosses}L
+                      2P {save.pvpWins}Wâ€“{save.pvpLosses}L
                     </span>
                   )}
                   <div className="inline-flex rounded-full bg-black/50 p-0.5 border border-white/15 text-[11px]">
@@ -5645,14 +4995,14 @@ export default function StickmanArcherGame() {
                         className="inline-flex items-center gap-2 px-6 py-2 rounded-full font-mono text-xs sm:text-sm font-black tracking-wider bg-[#D6B98C] text-[#211713] shadow-lg hover:brightness-110 active:scale-95 transition cursor-pointer"
                       >
                         <Play className="w-4 h-4 fill-current" />
-                        {lastDeathSummary ? 'PLAY AGAIN' : '1 PLAYER · PLAY'}
+                        {lastDeathSummary ? 'PLAY AGAIN' : '1 PLAYER Â· PLAY'}
                       </button>
                     </>
                   )}
                 </div>
               </div>
 
-              {/* Online 2-Player Room Panel (explicit inline colors — crisp in both Light & Dark themes!) */}
+              {/* Online 2-Player Room Panel (explicit inline colors â€” crisp in both Light & Dark themes!) */}
               {gameMode === 'pvp' && (
                 <div
                   className="rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3 font-mono text-xs border"
@@ -5741,14 +5091,14 @@ export default function StickmanArcherGame() {
                   }`}
                 >
                   <span>
-                    {lastDeathSummary.won ? '🏆' : '💀'} {lastDeathSummary.reason}
-                    {!lastDeathSummary.isPvp && ` — Wave ${lastDeathSummary.wave}, ${lastDeathSummary.kills} Kills`}
+                    {lastDeathSummary.won ? 'ðŸ†' : 'ðŸ’€'} {lastDeathSummary.reason}
+                    {!lastDeathSummary.isPvp && ` â€” Wave ${lastDeathSummary.wave}, ${lastDeathSummary.kills} Kills`}
                     {!lastDeathSummary.isPvp && (lastDeathSummary.shots ?? 0) > 0 && (
                       <span className="ml-2 text-white/75">
-                        · {Math.round(((lastDeathSummary.hits ?? 0) / Math.max(1, lastDeathSummary.shots ?? 1)) * 100)}% ACC
-                        · {lastDeathSummary.headshots ?? 0} HS
-                        · {lastDeathSummary.deflects ?? 0} PARRY
-                        · MAX {lastDeathSummary.bestCombo ?? 0}×
+                        Â· {Math.round(((lastDeathSummary.hits ?? 0) / Math.max(1, lastDeathSummary.shots ?? 1)) * 100)}% ACC
+                        Â· {lastDeathSummary.headshots ?? 0} HS
+                        Â· {lastDeathSummary.deflects ?? 0} PARRY
+                        Â· MAX {lastDeathSummary.bestCombo ?? 0}Ã—
                       </span>
                     )}
                   </span>
@@ -5782,10 +5132,10 @@ export default function StickmanArcherGame() {
 
                   {/* Stylized mini tower preview */}
                   <div className="my-2 flex flex-col items-center">
-                    <div className="text-3xl leading-none mb-1">🧙‍♂️🏹</div>
+                    <div className="text-3xl leading-none mb-1">ðŸ§™â€â™‚ï¸ðŸ¹</div>
                     <p className="font-mono text-[10px] text-[#D6B98C]">HOLD &amp; RELEASE TO AIM</p>
-                    <p className="font-mono text-[9px] text-white/55">A/D walk · Shift dash · S / 2×tap arrow skill!</p>
-                    <p className="font-mono text-[9px] text-white/55">Pickups: 🍎 🍜 💣 🛡️ ⚡ 🏹</p>
+                    <p className="font-mono text-[9px] text-white/55">A/D walk Â· Shift dash Â· S / 2Ã—tap arrow skill!</p>
+                    <p className="font-mono text-[9px] text-white/55">Pickups: ðŸŽ ðŸœ ðŸ’£ ðŸ›¡ï¸ âš¡ ðŸ¹</p>
                   </div>
 
                   <div className="w-full max-w-[190px] space-y-1.5 font-mono text-[10px] font-bold">
@@ -5796,7 +5146,7 @@ export default function StickmanArcherGame() {
                       STAMINA {stats.maxStamina}
                     </div>
                     <div className="flex items-center justify-center gap-2 text-white/80 pt-0.5">
-                      <Shield className="w-3.5 h-3.5 text-[#D6B98C]" /> ARMOR {stats.armor} · DMG {stats.dmg}
+                      <Shield className="w-3.5 h-3.5 text-[#D6B98C]" /> ARMOR {stats.armor} Â· DMG {stats.dmg}
                     </div>
                   </div>
                 </div>
@@ -5858,9 +5208,9 @@ export default function StickmanArcherGame() {
                                 : 'bg-black/35 border-white/15 text-white/85'
                             }`}
                           >
-                            <span>{ch.claimed ? '✅' : '🎯'} {ch.label}</span>
+                            <span>{ch.claimed ? 'âœ…' : 'ðŸŽ¯'} {ch.label}</span>
                             <span className="font-black text-[#FACC15]">
-                              {ch.claimed ? 'DONE' : `${ch.progress}/${ch.target} · +${ch.reward}g`}
+                              {ch.claimed ? 'DONE' : `${ch.progress}/${ch.target} Â· +${ch.reward}g`}
                             </span>
                           </div>
                         ))}
@@ -5881,7 +5231,7 @@ export default function StickmanArcherGame() {
                               }`}
                             >
                               <div className="font-black flex items-center gap-1">
-                                <span>{unlocked ? a.emoji : '🔒'}</span>
+                                <span>{unlocked ? a.emoji : 'ðŸ”’'}</span>
                                 <span className="truncate">{a.title}</span>
                               </div>
                               <div className="text-[8.5px] opacity-80 leading-tight mt-0.5">{a.desc}</div>
@@ -5953,7 +5303,7 @@ export default function StickmanArcherGame() {
                                   </span>
                                 </div>
                                 <p className="font-mono text-[9px] text-pink-200/90 mb-1.5">
-                                  ✨ Includes: {pack.sceneLabel}
+                                  âœ¨ Includes: {pack.sceneLabel}
                                 </p>
                                 <div className="flex items-center justify-between gap-2">
                                   <div className="flex items-center gap-1">
@@ -6027,7 +5377,7 @@ export default function StickmanArcherGame() {
                                   {tr.name}
                                 </span>
                                 <span className="font-mono text-[9px] font-black text-[#FACC15]">
-                                  {equipped ? 'EQUIPPED' : owned ? 'EQUIP' : `🪙 ${tr.cost}`}
+                                  {equipped ? 'EQUIPPED' : owned ? 'EQUIP' : `ðŸª™ ${tr.cost}`}
                                 </span>
                               </button>
                             );
@@ -6065,7 +5415,7 @@ export default function StickmanArcherGame() {
                                   {bw.name}
                                 </span>
                                 <span className="font-mono text-[9px] font-black text-[#FACC15]">
-                                  {equipped ? 'EQUIPPED' : owned ? 'EQUIP' : `🪙 ${bw.cost}`}
+                                  {equipped ? 'EQUIPPED' : owned ? 'EQUIP' : `ðŸª™ ${bw.cost}`}
                                 </span>
                               </button>
                             );
@@ -6184,7 +5534,7 @@ export default function StickmanArcherGame() {
                               : 'bg-black/35 text-white/45 border-white/10'
                           }`}
                         >
-                          {maxed ? 'MAX' : `▲${cost}`}
+                          {maxed ? 'MAX' : `â–²${cost}`}
                         </button>
                       </div>
                     );
@@ -6195,34 +5545,11 @@ export default function StickmanArcherGame() {
           )}
 
           {screen === 'paused' && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/75 text-[#F4ECE4]"
-            >
-              <h3 className="font-caveat text-5xl font-bold">Paused</h3>
-              <div className="flex items-center gap-3">
-                <button
-                  onClick={togglePause}
-                  className="px-6 py-2.5 rounded-full font-mono text-xs font-bold cursor-pointer bg-[#D6B98C] text-[#211713]"
-                >
-                  Resume
-                </button>
-                <button
-                  onClick={returnHome}
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full font-mono text-xs font-bold cursor-pointer bg-white/10 border border-white/20 text-white"
-                >
-                  <Home className="w-3.5 h-3.5" /> Home &amp; Upgrades
-                </button>
-                <button
-                  onClick={startNewGame}
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full font-mono text-xs font-bold cursor-pointer bg-rose-600/80 text-white"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" /> Restart
-                </button>
-              </div>
-            </motion.div>
+            <StickmanPausedOverlay
+              onResume={togglePause}
+              onHome={returnHome}
+              onRestart={startNewGame}
+            />
           )}
         </AnimatePresence>
       </div>
