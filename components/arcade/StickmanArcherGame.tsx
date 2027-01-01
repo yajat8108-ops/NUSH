@@ -765,6 +765,7 @@ export default function StickmanArcherGame() {
     const st = getStats(saveRef.current);
     const sim = simRef.current;
     sim.isPvp = false;
+    sim.isCoop = false;
     sim.isPractice = true;
     sim.screen = 'playing';
     sim.wave = 1;
@@ -848,6 +849,7 @@ export default function StickmanArcherGame() {
     const st = getStats(saveRef.current);
     const sim = simRef.current;
     sim.isPvp = false;
+    sim.isCoop = false;
     sim.isPractice = false;
     sim.screen = 'playing';
     sim.wave = 1;
@@ -1064,9 +1066,8 @@ export default function StickmanArcherGame() {
       (pkt: DuelPacket) => {
         const sim = simRef.current;
         if (pkt.type === 'state') {
-          // Mirror opponent's local left-side frame so they always stand on our RIGHT tower!
-          // Backward-compatible guard: if an older cached client already sent raw right-side x > worldW/2 without `side: 'left'`, keep it as-is.
-          const shouldMirror = pkt.side !== 'coop' && (pkt.side === 'left' || pkt.x < CONFIG.worldW / 2);
+          // In Co-op both players stand together on the center tower — NEVER mirror!
+          const shouldMirror = !sim.isCoop && pkt.side !== 'coop' && (pkt.side === 'left' || pkt.x < CONFIG.worldW / 2);
           const nextX = shouldMirror ? CONFIG.worldW - pkt.x : pkt.x;
           const nextY = pkt.y;
           const nextAngle = shouldMirror ? Math.PI - pkt.angle : pkt.angle;
@@ -1095,7 +1096,7 @@ export default function StickmanArcherGame() {
           sim.remotePlayer.burning = Boolean(pkt.burning);
           sim.remotePlayer.slowed = Boolean(pkt.slowed);
         } else if (pkt.type === 'fire') {
-          const isCoopShot = pkt.side === 'coop';
+          const isCoopShot = sim.isCoop || pkt.side === 'coop';
           const shouldMirror = !isCoopShot && (pkt.side === 'left' || pkt.x < CONFIG.worldW / 2);
           sim.arrows.push({
             x: shouldMirror ? CONFIG.worldW - pkt.x : pkt.x,
@@ -1199,6 +1200,7 @@ export default function StickmanArcherGame() {
             setLastDeathSummary({ wave: 1, kills: 0, reason: 'DEFEAT · Knocked out in duel!', isPvp: true, won: false });
             setRematchReady(true);
             sim.isPvp = false;
+    sim.isCoop = false;
             sim.screen = 'home';
             setScreen('home');
           }
@@ -1239,6 +1241,7 @@ export default function StickmanArcherGame() {
           });
           setRematchReady(true);
           sim.isPvp = false;
+    sim.isCoop = false;
           sim.screen = 'home';
           setScreen('home');
         } else if (pkt.type === 'coopSpawn' && role === 'guest') {
@@ -1304,6 +1307,7 @@ export default function StickmanArcherGame() {
       netRef.current?.send({ type: 'ko', winner, reason: 'Opponent left the match' });
       netRef.current?.close();
       sim.isPvp = false;
+    sim.isCoop = false;
     }
     sim.screen = 'home';
     setScreen('home');
@@ -1896,6 +1900,7 @@ export default function StickmanArcherGame() {
           reason: `DEFEAT · ${reason}`,
         });
         sim.isPvp = false;
+    sim.isCoop = false;
         sim.screen = 'home';
         setScreen('home');
         return;
@@ -2922,7 +2927,7 @@ export default function StickmanArcherGame() {
             }
 
             // Enemy hitboxes
-            if (!remove && !sim.isPvp) {
+            if (!remove && (!sim.isPvp || sim.isCoop)) {
               for (const e of sim.enemies) {
                 if (e.hp <= 0 || e.falling) continue;
                 // Practice bullseye target!
@@ -2996,7 +3001,7 @@ export default function StickmanArcherGame() {
                 }
               }
             }
-          } else if (!sim.isPvp) {
+          } else if (!sim.isPvp || sim.isCoop) {
             // In 1P vs AI: enemy arrow hits player locally. (In 2P Online, attacker's `hit` packet is authoritative!)
             const headDist = Math.hypot(a.x - sim.playerX, a.y - (sim.playerY - 60));
             const bodyHit = Math.abs(a.x - sim.playerX) < 17 && a.y >= sim.playerY - 52 && a.y <= sim.playerY;
@@ -3578,7 +3583,7 @@ export default function StickmanArcherGame() {
       // Platforms — Detailed stone castle towers (torches, banners, arched windows) + 3-block enemy ledges!
       sim.platforms.forEach((p) => {
         if (p.isPlayerTower) {
-          const isRemoteTower = sim.isPvp && p.x > CONFIG.worldW / 2;
+          const isRemoteTower = sim.isPvp && !sim.isCoop && p.x > CONFIG.worldW / 2;
           const towerCos = isRemoteTower ? null : getCosmetic('tower', saveRef.current.equipped?.tower);
           const bannerColor = isRemoteTower ? '#9F1239' : towerCos?.secondary || '#3730A3';
           const bannerTrim = isRemoteTower ? '#FDA4AF' : towerCos?.trim || '#D6B98C';
