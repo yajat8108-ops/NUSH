@@ -84,7 +84,7 @@ export function handleDuelPacket(deps: HandleDuelPacketDeps): void {
             y: pkt.y,
             vx: shouldMirror ? -pkt.vx : pkt.vx,
             vy: pkt.vy,
-            owner: isCoopShot ? 'player' : 'enemy',
+            owner: isCoopShot ? 'partner' : 'enemy',
             spell: (pkt.spell || 'none') as SpellId,
             dmg: pkt.dmg,
             life: 0,
@@ -268,6 +268,24 @@ export function handleDuelPacket(deps: HandleDuelPacketDeps): void {
             target.hp = typeof pkt.hp === 'number' ? Math.max(0, Math.min(target.hp, pkt.hp)) : Math.max(0, target.hp - pkt.dmg);
             if (typeof pkt.shieldHp === 'number') target.shieldHp = Math.max(0, pkt.shieldHp);
             target.hitFlash = 0.16;
+            if (pkt.dmg > 0) {
+              sim.texts.push({ x: target.x, y: target.y - 76, text: `-${pkt.dmg}`, color: '#FCA5A5', life: 0, maxLife: 0.9, big: false });
+              for (let pi = 0; pi < 8; pi++) {
+                const pa = Math.random() * Math.PI * 2;
+                const psp = 45 + Math.random() * 110;
+                sim.particles.push({
+                  x: target.x,
+                  y: target.y - 42,
+                  vx: Math.cos(pa) * psp,
+                  vy: Math.sin(pa) * psp - 30,
+                  color: '#FCA5A5',
+                  life: 0.25 + Math.random() * 0.2,
+                  maxLife: 0.45,
+                  size: 2.2 + Math.random() * 2.2,
+                  gravityScale: 0.7,
+                });
+              }
+            }
             if (wasAlive && target.hp <= 0) {
               sim.kills += 1;
               const dir = target.x < CONFIG.worldW / 2 ? -1 : 1;

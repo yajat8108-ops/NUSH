@@ -96,7 +96,7 @@ export interface Arrow {
   y: number;
   vx: number;
   vy: number;
-  owner: 'player' | 'enemy';
+  owner: 'player' | 'partner' | 'enemy';
   spell: SpellId;
   dmg: number;
   life: number;

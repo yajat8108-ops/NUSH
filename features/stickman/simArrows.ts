@@ -49,98 +49,126 @@ export function stepArrows(deps: StepArrowsDeps): void {
             a.vx += sim.wind * dt;
           }
           a.vy += CONFIG.gravity * gravScale * arrowWeight * dt;
-          a.x += a.vx * dt;
-          a.y += a.vy * dt;
-          a.trail.push({ x: a.x, y: a.y });
-          if (a.trail.length > 18) a.trail.shift();
-
-          // Cluster arrow splits into 3 just past apex!
-          if (a.spell === 'cluster' && !a.didSplit && a.life > 0.22 && a.vy > 10) {
-            a.didSplit = true;
-            ArcherAudio.bowRelease(0.6, 'cluster');
-            spawnBurst(a.x, a.y, '#34D399', 12);
-            const spd = Math.hypot(a.vx, a.vy);
-            const ang = Math.atan2(a.vy, a.vx);
-            [-0.18, 0.18].forEach((off) => {
-              sim.arrows.push({
-                x: a.x,
-                y: a.y,
-                vx: Math.cos(ang + off) * spd,
-                vy: Math.sin(ang + off) * spd,
-                owner: a.owner,
-                spell: 'none',
-                dmg: a.dmg * 0.85,
-                life: a.life,
-                trail: [],
-                didSplit: true,
-              });
-            });
-          }
-
-          // Live mid-flight elemental particles per arrow type!
-          if (a.spell === 'ember' && Math.random() < 0.7) {
-            sim.particles.push({
-              x: a.x + (Math.random() - 0.5) * 6,
-              y: a.y + (Math.random() - 0.5) * 6,
-              vx: -a.vx * 0.08 + (Math.random() - 0.5) * 35,
-              vy: -35 - Math.random() * 45,
-              color: Math.random() < 0.45 ? '#FEF08A' : Math.random() < 0.78 ? '#F97316' : '#64748B',
-              life: 0.25 + Math.random() * 0.2,
-              maxLife: 0.45,
-              size: 2.2 + Math.random() * 3.0,
-              gravityScale: -0.35,
-            });
-          } else if (a.spell === 'frost' && Math.random() < 0.55) {
-            sim.particles.push({
-              x: a.x + (Math.random() - 0.5) * 8,
-              y: a.y + (Math.random() - 0.5) * 8,
-              vx: (Math.random() - 0.5) * 28,
-              vy: 15 + Math.random() * 28,
-              color: Math.random() < 0.5 ? '#E0F2FE' : '#38BDF8',
-              life: 0.28 + Math.random() * 0.18,
-              maxLife: 0.46,
-              size: 1.8 + Math.random() * 2.2,
-              gravityScale: 0.1,
-            });
-          } else if (a.spell === 'storm' && Math.random() < 0.55) {
-            sim.particles.push({
-              x: a.x + (Math.random() - 0.5) * 10,
-              y: a.y + (Math.random() - 0.5) * 10,
-              vx: (Math.random() - 0.5) * 90,
-              vy: (Math.random() - 0.5) * 90,
-              color: Math.random() < 0.5 ? '#FEF9C3' : '#FACC15',
-              life: 0.14 + Math.random() * 0.1,
-              maxLife: 0.24,
-              size: 1.6 + Math.random() * 1.8,
-              gravityScale: 0,
-            });
-          } else if (a.spell === 'chainsaw' && Math.random() < 0.65) {
-            sim.particles.push({
-              x: a.x,
-              y: a.y,
-              vx: -a.vx * 0.18 + (Math.random() - 0.5) * 70,
-              vy: -20 + (Math.random() - 0.5) * 90,
-              color: Math.random() < 0.5 ? '#FEF08A' : '#F43F5E',
-              life: 0.2 + Math.random() * 0.15,
-              maxLife: 0.35,
-              size: 1.8 + Math.random() * 2.1,
-              gravityScale: 0.6,
-            });
-          } else if (a.spell === 'hook' && Math.random() < 0.4) {
-            sim.particles.push({
-              x: a.x,
-              y: a.y,
-              vx: (Math.random() - 0.5) * 35,
-              vy: (Math.random() - 0.5) * 35,
-              color: '#C4B5FD',
-              life: 0.2 + Math.random() * 0.12,
-              maxLife: 0.32,
-              size: 1.8 + Math.random() * 1.6,
-              gravityScale: 0,
-            });
-          }
+          const stepDist = Math.hypot(a.vx * dt, a.vy * dt);
+          const subSteps = Math.max(1, Math.min(8, Math.ceil(stepDist / 10)));
+          const subDt = dt / subSteps;
 
           let remove = false;
+          for (let sub = 0; sub < subSteps && !remove; sub++) {
+            a.x += a.vx * subDt;
+            a.y += a.vy * subDt;
+            if (sub === subSteps - 1) {
+              a.trail.push({ x: a.x, y: a.y });
+              if (a.trail.length > 18) a.trail.shift();
+            }
+
+            // Partner arrows in Co-op are visual-only on peer (shooter reports authoritative coopDmg)
+            if (a.owner === 'partner') {
+              for (const e of sim.enemies) {
+                if (e.hp <= 0 || e.falling || e.kind === 'target') continue;
+                const scale = e.kind === 'boss' ? 1.45 : 1;
+                const hit =
+                  Math.hypot(a.x - e.x, a.y - (e.y - 60 * scale)) < 16 * scale ||
+                  (Math.abs(a.x - e.x) < 19 * scale && a.y >= e.y - 52 * scale && a.y <= e.y + 4);
+                if (hit) {
+                  const col = a.spell === 'none' ? '#F472B6' : CONFIG.spells[a.spell].color;
+                  spawnBurst(a.x, a.y, col, 10, 140, 0.4);
+                  e.stuckArrows.push({ ox: a.x - e.x, oy: a.y - e.y, angle: Math.atan2(a.vy, a.vx), color: col });
+                  if (e.stuckArrows.length > 6) e.stuckArrows.shift();
+                  remove = a.spell !== 'rail';
+                  break;
+                }
+              }
+              continue;
+            }
+
+            // Cluster arrow splits into 3 just past apex!
+            if (a.spell === 'cluster' && !a.didSplit && a.life > 0.22 && a.vy > 10) {
+              a.didSplit = true;
+              ArcherAudio.bowRelease(0.6, 'cluster');
+              spawnBurst(a.x, a.y, '#34D399', 12);
+              const spd = Math.hypot(a.vx, a.vy);
+              const ang = Math.atan2(a.vy, a.vx);
+              [-0.18, 0.18].forEach((off) => {
+                sim.arrows.push({
+                  x: a.x,
+                  y: a.y,
+                  vx: Math.cos(ang + off) * spd,
+                  vy: Math.sin(ang + off) * spd,
+                  owner: a.owner,
+                  spell: 'none',
+                  dmg: a.dmg * 0.85,
+                  life: a.life,
+                  trail: [],
+                  didSplit: true,
+                });
+              });
+            }
+
+            if (sub === 0) {
+              // Live mid-flight elemental particles per arrow type!
+              if (a.spell === 'ember' && Math.random() < 0.7) {
+                sim.particles.push({
+                  x: a.x + (Math.random() - 0.5) * 6,
+                  y: a.y + (Math.random() - 0.5) * 6,
+                  vx: -a.vx * 0.08 + (Math.random() - 0.5) * 35,
+                  vy: -35 - Math.random() * 45,
+                  color: Math.random() < 0.45 ? '#FEF08A' : Math.random() < 0.78 ? '#F97316' : '#64748B',
+                  life: 0.25 + Math.random() * 0.2,
+                  maxLife: 0.45,
+                  size: 2.2 + Math.random() * 3.0,
+                  gravityScale: -0.35,
+                });
+              } else if (a.spell === 'frost' && Math.random() < 0.55) {
+                sim.particles.push({
+                  x: a.x + (Math.random() - 0.5) * 8,
+                  y: a.y + (Math.random() - 0.5) * 8,
+                  vx: (Math.random() - 0.5) * 28,
+                  vy: 15 + Math.random() * 28,
+                  color: Math.random() < 0.5 ? '#E0F2FE' : '#38BDF8',
+                  life: 0.28 + Math.random() * 0.18,
+                  maxLife: 0.46,
+                  size: 1.8 + Math.random() * 2.2,
+                  gravityScale: 0.1,
+                });
+              } else if (a.spell === 'storm' && Math.random() < 0.55) {
+                sim.particles.push({
+                  x: a.x + (Math.random() - 0.5) * 10,
+                  y: a.y + (Math.random() - 0.5) * 10,
+                  vx: (Math.random() - 0.5) * 90,
+                  vy: (Math.random() - 0.5) * 90,
+                  color: Math.random() < 0.5 ? '#FEF9C3' : '#FACC15',
+                  life: 0.14 + Math.random() * 0.1,
+                  maxLife: 0.24,
+                  size: 1.6 + Math.random() * 1.8,
+                  gravityScale: 0,
+                });
+              } else if (a.spell === 'chainsaw' && Math.random() < 0.65) {
+                sim.particles.push({
+                  x: a.x,
+                  y: a.y,
+                  vx: -a.vx * 0.18 + (Math.random() - 0.5) * 70,
+                  vy: -20 + (Math.random() - 0.5) * 90,
+                  color: Math.random() < 0.5 ? '#FEF08A' : '#F43F5E',
+                  life: 0.2 + Math.random() * 0.15,
+                  maxLife: 0.35,
+                  size: 1.8 + Math.random() * 2.1,
+                  gravityScale: 0.6,
+                });
+              } else if (a.spell === 'hook' && Math.random() < 0.4) {
+                sim.particles.push({
+                  x: a.x,
+                  y: a.y,
+                  vx: (Math.random() - 0.5) * 35,
+                  vy: (Math.random() - 0.5) * 35,
+                  color: '#C4B5FD',
+                  life: 0.2 + Math.random() * 0.12,
+                  maxLife: 0.32,
+                  size: 1.8 + Math.random() * 1.6,
+                  gravityScale: 0,
+                });
+              }
+            }
 
           // Apples & Maggi skewer onto the arrow and pass through; Bombs explode & stop the arrow!
           if (a.owner === 'player') {
@@ -404,6 +432,7 @@ export function stepArrows(deps: StepArrowsDeps): void {
               remove = true;
             }
           }
+          } // end subSteps loop
 
           if (remove || a.x < -90 || a.x > CONFIG.worldW + 90 || a.y > CONFIG.worldH + 90 || a.life > 5.5) {
             sim.arrows.splice(i, 1);
