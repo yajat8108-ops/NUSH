@@ -396,24 +396,26 @@ export function stepSimulationFrame(deps: StepSimulationDeps): void {
               });
             }
             e.burnTimer -= dt;
-            if (e.burnTimer <= 0 && (!sim.isCoop || sim.netRole === 'host')) {
+            if (e.burnTimer <= 0) {
               e.burnTicks -= 1;
               e.burnTimer = CONFIG.spells.ember.burnInterval;
-              const burnDmgNow = getSpellEffectiveStats('ember', saveRef.current.spellLevels?.ember || 0).burnDmg;
-              e.hp = Math.max(0, e.hp - burnDmgNow);
-              e.hitFlash = 0.09;
-              spawnText(e.x, e.y - 72, `-${burnDmgNow}🔥`, '#F97316');
-              if (sim.isCoop && sim.netRole === 'host') {
-                netRef.current?.send({
-                  type: 'coopDmg',
-                  enemyId: e.id,
-                  dmg: burnDmgNow,
-                  hp: e.hp,
-                  shieldHp: e.shieldHp,
-                });
-              }
-              if (e.hp <= 0) {
-                killEnemy(e, false);
+              if (!sim.isCoop || sim.netRole === 'host') {
+                const burnDmgNow = getSpellEffectiveStats('ember', saveRef.current.spellLevels?.ember || 0).burnDmg;
+                e.hp = Math.max(0, e.hp - burnDmgNow);
+                e.hitFlash = 0.09;
+                spawnText(e.x, e.y - 72, `-${burnDmgNow}🔥`, '#F97316');
+                if (sim.isCoop && sim.netRole === 'host') {
+                  netRef.current?.send({
+                    type: 'coopDmg',
+                    enemyId: e.id,
+                    dmg: burnDmgNow,
+                    hp: e.hp,
+                    shieldHp: e.shieldHp,
+                  });
+                }
+                if (e.hp <= 0) {
+                  killEnemy(e, false);
+                }
               }
             }
           }

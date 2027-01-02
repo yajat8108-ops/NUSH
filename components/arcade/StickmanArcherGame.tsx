@@ -414,6 +414,21 @@ export default function StickmanArcherGame() {
         setNetDetail(detail || '');
         if (status === 'connected') {
           launchPvpMatch(role);
+        } else if (status === 'idle' && simRef.current.isPvp) {
+          const sim = simRef.current;
+          const wasCoop = sim.isCoop;
+          setLastDeathSummary({
+            wave: sim.wave,
+            kills: sim.kills,
+            reason: detail || 'Partner disconnected',
+            isPvp: true,
+            won: !wasCoop,
+          });
+          setRematchReady(false);
+          sim.isPvp = false;
+          sim.isCoop = false;
+          sim.screen = 'home';
+          setScreen('home');
         }
       },
       (pkt: DuelPacket) => {
@@ -763,8 +778,9 @@ export default function StickmanArcherGame() {
     const sim = simRef.current;
     if (!sim.dragging) return;
     sim.dragging = false;
-    // Prevent accidental tap-shot when double-tapping for a mid-air skill
-    if (!dragMetaRef.current.moved && performance.now() - dragMetaRef.current.startAt < 160) return;
+    // Only suppress quick tap-shots when a mid-air spell arrow is active (for double-tap skill)
+    const hasActiveArrow = sim.arrows.some((a) => a.owner === 'player' && a.spell !== 'none' && !a.abilityUsed);
+    if (hasActiveArrow && !dragMetaRef.current.moved && performance.now() - dragMetaRef.current.startAt < 160) return;
     const len = Math.min(Math.hypot(sim.dragVec.dx, sim.dragVec.dy), CONFIG.maxPullPx);
     const power = Math.max(0.22, len / CONFIG.maxPullPx);
     const ang = Math.atan2(-sim.dragVec.dy, -sim.dragVec.dx);
@@ -936,7 +952,19 @@ export default function StickmanArcherGame() {
               onResume={togglePause}
               onHome={returnHome}
               onRestart={() => {
-                if (simRef.current.isPvp) {
+                const sim = simRef.current;
+                if (sim.isPvp) {
+                  if (sim.isCoop) {
+                    netRef.current?.send({
+                      type: 'coopOver',
+                      wave: sim.wave,
+                      kills: sim.kills,
+                      reason: `Co-op ended on Wave ${sim.wave} (${sim.kills} kills) — Partner restarted`,
+                    });
+                  } else {
+                    const winner: NetRole = sim.netRole === 'host' ? 'guest' : 'host';
+                    netRef.current?.send({ type: 'ko', winner, reason: 'Opponent left the match' });
+                  }
                   netRef.current?.close();
                   setNetStatus('idle');
                   setNetDetail('');

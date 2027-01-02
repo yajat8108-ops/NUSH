@@ -91,7 +91,7 @@ export function triggerArrowAbilityForSim({ sim, save, netRef, equalStats, damag
     burst(arrow.x, arrow.y, '#818CF8', 22);
     sim.texts.push({ x: arrow.x, y: arrow.y - 24, text: 'VORTEX PULSE! 🌀', color: '#818CF8', life: 0, maxLife: 1.0, big: true });
     sim.enemies.forEach((e) => {
-      if (e.hp <= 0) return;
+      if (e.hp <= 0 || e.kind === 'target') return;
       const d = Math.hypot(e.x - arrow.x, e.y - 40 - arrow.y);
       if (d <= 240) {
         const pull = e.x > arrow.x ? -1 : 1;
@@ -114,7 +114,7 @@ export function triggerArrowAbilityForSim({ sim, save, netRef, equalStats, damag
     burst(arrow.x, arrow.y, '#F97316', 24);
     sim.texts.push({ x: arrow.x, y: arrow.y - 24, text: 'AIRBURST! 🔥', color: '#F97316', life: 0, maxLife: 1.0, big: true });
     sim.enemies.forEach((e) => {
-      if (e.hp <= 0) return;
+      if (e.hp <= 0 || e.kind === 'target') return;
       if (Math.hypot(e.x - arrow.x, e.y - 40 - arrow.y) <= 145) {
         e.burnTicks = Math.max(e.burnTicks, 6);
         e.burnTimer = 0.5;
@@ -127,7 +127,7 @@ export function triggerArrowAbilityForSim({ sim, save, netRef, equalStats, damag
     burst(arrow.x, arrow.y, '#38BDF8', 22);
     sim.texts.push({ x: arrow.x, y: arrow.y - 24, text: 'FROST NOVA! ❄️', color: '#38BDF8', life: 0, maxLife: 1.0, big: true });
     sim.enemies.forEach((e) => {
-      if (e.hp <= 0) return;
+      if (e.hp <= 0 || e.kind === 'target') return;
       if (Math.hypot(e.x - arrow.x, e.y - 40 - arrow.y) <= 155) {
         e.slowTimer = Math.max(e.slowTimer, 5.0);
         applyAbilityDmg(e, arrow.dmg * 0.45);
@@ -138,7 +138,7 @@ export function triggerArrowAbilityForSim({ sim, save, netRef, equalStats, damag
     burst(arrow.x, arrow.y, '#FACC15', 18);
     sim.texts.push({ x: arrow.x, y: arrow.y - 24, text: 'THUNDER! ⚡', color: '#FACC15', life: 0, maxLife: 1.0, big: true });
     sim.enemies.forEach((e) => {
-      if (e.hp <= 0) return;
+      if (e.hp <= 0 || e.kind === 'target') return;
       if (Math.hypot(e.x - arrow.x, e.y - 40 - arrow.y) <= 220) {
         sim.bolts.push({ x1: arrow.x, y1: arrow.y, x2: e.x, y2: e.y - 42, life: 0.3, color: '#FACC15' });
         applyAbilityDmg(e, arrow.dmg * 0.65);
@@ -153,7 +153,7 @@ export function triggerArrowAbilityForSim({ sim, save, netRef, equalStats, damag
     ArcherAudio.arrowHit(false, 'hook');
     sim.waves.push({ x: arrow.x, y: arrow.y, r: 12, maxR: 130, color: '#A78BFA', life: 0.38 });
     sim.texts.push({ x: arrow.x, y: arrow.y - 24, text: 'SNATCH! 🪝', color: '#A78BFA', life: 0, maxLife: 1.0, big: true });
-    const target = sim.enemies.find((e) => e.hp > 0 && Math.hypot(e.x - arrow.x, e.y - 40 - arrow.y) <= 170);
+    const target = sim.enemies.find((e) => e.hp > 0 && e.kind !== 'target' && Math.hypot(e.x - arrow.x, e.y - 40 - arrow.y) <= 170);
     if (target) {
       const pullSign = Math.sign(sim.playerX - target.x) || -1;
       target.vx = pullSign * Math.max(Math.abs(target.vx), 420);

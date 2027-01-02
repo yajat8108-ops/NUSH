@@ -87,6 +87,7 @@ export function handleDuelPacket(deps: HandleDuelPacketDeps): void {
           const isCoopShot = sim.isCoop || pkt.side === 'coop';
           const shouldMirror = !isCoopShot && (pkt.side === 'left' || pkt.x < CONFIG.worldW / 2);
           sim.arrows.push({
+            id: pkt.id,
             x: shouldMirror ? CONFIG.worldW - pkt.x : pkt.x,
             y: pkt.y,
             vx: shouldMirror ? -pkt.vx : pkt.vx,
@@ -99,6 +100,10 @@ export function handleDuelPacket(deps: HandleDuelPacketDeps): void {
           });
         } else if (pkt.type === 'hit') {
           if (sim.isCoop) return; // no friendly fire in Co-op Center Defense!
+          if (typeof pkt.arrowId === 'number' && !sim.arrows.some((ar) => ar.owner === 'enemy' && ar.id === pkt.arrowId)) {
+            // Arrow was already parried locally on defender's screen!
+            return;
+          }
           if (sim.dashTimer > 0) {
             sim.texts.push({ x: sim.playerX, y: sim.playerY - 92, text: 'DODGE!', color: '#E0F2FE', life: 0, maxLife: 0.9, big: false });
             return;
@@ -205,7 +210,11 @@ export function handleDuelPacket(deps: HandleDuelPacketDeps): void {
             setScreen('home');
           }
         } else if (pkt.type === 'parry') {
-          // Remove opponent's arrow when they parry it on their screen
+          // Remove opponent's arrow by exact ID (fallback to position if ID omitted)
+          if (typeof pkt.id === 'number') {
+            const idx = sim.arrows.findIndex((ar) => ar.owner === 'player' && ar.id === pkt.id);
+            if (idx >= 0) { sim.arrows.splice(idx, 1); return; }
+          }
           const mirroredX = sim.isCoop ? pkt.x : CONFIG.worldW - pkt.x;
           let bestIdx = -1;
           let bestD = 90;
@@ -535,7 +544,12 @@ export function handleDuelPacket(deps: HandleDuelPacketDeps): void {
           sim.screen = 'home';
           setScreen('home');
         } else if (pkt.type === 'rematch') {
-          if (typeof pkt.equalStats === 'boolean') setEqualStats(pkt.equalStats);
+          if (!sim.isPvp && sim.screen !== 'home') return;
+          if (typeof pkt.equalStats === 'boolean') {
+            if (netRef.current) netRef.current.equalStats = pkt.equalStats;
+            equalStatsRef.current = pkt.equalStats;
+            setEqualStats(pkt.equalStats);
+          }
           if (typeof pkt.coop === 'boolean') setPvpStyle(pkt.coop ? 'coop' : 'duel');
           setRematchReady(false);
           launchPvpMatch(role, pkt.coop);

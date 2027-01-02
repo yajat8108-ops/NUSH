@@ -44,6 +44,7 @@ export type DuelPacket =
     }
   | {
       type: 'fire';
+      id?: number;
       x: number;
       y: number;
       vx: number;
@@ -54,6 +55,7 @@ export type DuelPacket =
     }
   | {
       type: 'hit';
+      arrowId?: number;
       dmg: number;
       knockDir: number;
       knockForce: number;
@@ -93,7 +95,7 @@ export type DuelPacket =
   | { type: 'coopDmg'; enemyId: number; dmg: number; hp?: number; shieldHp?: number; burnTicks?: number; slowTimer?: number }
   | { type: 'coopKill'; enemyId: number }
   | { type: 'coopPickup'; id: number }
-  | { type: 'parry'; x: number; y: number }
+  | { type: 'parry'; id?: number; x: number; y: number }
   | { type: 'coopSync'; wave: number; enemies: CoopEnemySnapshot[] }
   | { type: 'coopReady' }
   | { type: 'coopRevive'; target: NetRole; tokens: number; bosses: number }
@@ -159,6 +161,8 @@ export class ArcherNetSession {
   private lastStateSentAt = 0;
   private stateInFlight = false;
   private startedAt = 0;
+  private otherLastSeenAt = 0;
+  private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
   private roomData: RtdbRoomSnapshot = {};
 
   constructor(
@@ -172,9 +176,20 @@ export class ArcherNetSession {
   }
 
   private markConnected() {
+    this.otherLastSeenAt = Date.now();
     if (this.connected || this.closed) return;
     this.connected = true;
     this.onStatus('connected', `Room ${this.room} LIVE!`);
+    if (!this.heartbeatTimer) {
+      this.heartbeatTimer = setInterval(() => {
+        if (this.closed || !this.connected) return;
+        if (Date.now() - this.otherLastSeenAt > 12_000) {
+          this.connected = false;
+          this.onStatus('idle', 'Partner disconnected');
+          this.close(false);
+        }
+      }, 3000);
+    }
   }
 
   private handleEvent(id: string, ev: RtdbEventPayload | null | undefined) {
@@ -246,6 +261,7 @@ export class ArcherNetSession {
           this.onPacket(next.state);
         }
       } else if (parts[1] === 'state') {
+        this.otherLastSeenAt = Date.now();
         if (parts.length === 2 && value && typeof value === 'object') {
           const st = value as Extract<DuelPacket, { type: 'state' }>;
           this.roomData[otherRole] = { ...prev, state: st, updatedAt: Date.now() };
@@ -477,6 +493,10 @@ export class ArcherNetSession {
     const clearUrl = this.roomUrl(`/${roleToClear}`);
     this.closed = true;
     this.connected = false;
+    if (this.heartbeatTimer) {
+      clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
+    }
     try { this.es?.close(); } catch {}
     this.es = null;
     if (clearNode && wasActive) {

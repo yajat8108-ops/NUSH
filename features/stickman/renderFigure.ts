@@ -468,8 +468,9 @@ export function drawMageFigure(p: MageFigureParams): void {
           ctx.lineTo(12 - pullBack, 2);
           ctx.stroke();
 
-          // Ornate curved recurve bow (uses equipped Bow Skin for player!)
-          const bowSkin = isPlayer ? BOW_SKINS.find((b) => b.id === save.selectedBow) : null;
+          // Ornate curved recurve bow (uses equipped Bow Skin ONLY for local player!)
+          const isLocalBow = isPlayer && !helmetId && !outfitId && maxArmorHp !== -1;
+          const bowSkin = isLocalBow ? BOW_SKINS.find((b) => b.id === save.selectedBow) : null;
           ctx.strokeStyle = bowSkin && bowSkin.id !== 'oak' ? bowSkin.color : '#D97706';
           ctx.lineWidth = 4.2;
           ctx.beginPath();

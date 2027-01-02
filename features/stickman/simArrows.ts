@@ -253,7 +253,7 @@ export function stepArrows(deps: StepArrowsDeps): void {
                   sim.arrows.splice(j, 1);
                   if (j < i) i -= 1;
                   if (sim.isPvp && !sim.isCoop) {
-                    netRef.current?.send({ type: 'parry', x: ea.x, y: ea.y });
+                    netRef.current?.send({ type: 'parry', id: ea.id, x: ea.x, y: ea.y });
                   }
                   remove = true;
                   break;
@@ -322,6 +322,7 @@ export function stepArrows(deps: StepArrowsDeps): void {
                 ArcherAudio.jump();
                 netRef.current?.send({
                   type: 'hit',
+                  arrowId: a.id,
                   dmg: d,
                   knockDir: Math.sign(a.vx) || 1,
                   knockForce: a.spell === 'hook' ? 115 : isHead ? 245 : 180,

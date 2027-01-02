@@ -291,7 +291,9 @@ export function createSimCombatHelpers(deps: SimCombatDeps) {
       for (const off of spreadAngles) {
         const a = angle + off;
         sim.runShots += 1;
+        const arrowId = sim.enemyId++;
         const arrowPkt = {
+          id: arrowId,
           x: sim.playerX,
           y: sim.playerY - 46,
           vx: Math.cos(a) * speed * railMult,
@@ -316,6 +318,7 @@ export function createSimCombatHelpers(deps: SimCombatDeps) {
         const vAng = angle + spread;
         sim.runShots += 1;
         const volleyPkt = {
+          id: sim.enemyId++,
           x: sim.playerX,
           y: sim.playerY - 48,
           vx: Math.cos(vAng) * speed * 0.96,
@@ -483,15 +486,17 @@ export function createSimCombatHelpers(deps: SimCombatDeps) {
         spawnText(e.x, e.y - 98, 'PIERCE! ⚡', '#22D3EE', true);
       }
 
-      if (sim.isCoop && (d > 0 || e.burnTicks > 0 || e.slowTimer > 0)) {
+      const applyBurn = spell === 'ember' || spell === 'chainsaw';
+      const applySlow = spell === 'frost';
+      if (sim.isCoop && (d > 0 || applyBurn || applySlow)) {
         netRef.current?.send({
           type: 'coopDmg',
           enemyId: e.id,
           dmg: d,
           hp: e.hp,
           shieldHp: e.shieldHp,
-          burnTicks: e.burnTicks > 0 ? e.burnTicks : undefined,
-          slowTimer: e.slowTimer > 0 ? e.slowTimer : undefined,
+          burnTicks: applyBurn && e.burnTicks > 0 ? e.burnTicks : undefined,
+          slowTimer: applySlow && e.slowTimer > 0 ? e.slowTimer : undefined,
         });
       }
 

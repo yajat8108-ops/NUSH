@@ -92,6 +92,7 @@ export interface Pickup {
 }
 
 export interface Arrow {
+  id?: number;
   x: number;
   y: number;
   vx: number;
