@@ -176,11 +176,12 @@ export function stepArrows(deps: StepArrowsDeps): void {
               const pk = sim.pickups[k];
               if (Math.hypot(a.x - pk.x, a.y - pk.y) < CONFIG.pickupBaseRadius + 10) {
                 sim.pickups.splice(k, 1);
+                if (sim.isCoop) netRef.current?.send({ type: 'coopPickup', id: pk.id });
                 if (pk.kind === 'apple') {
                   sim.playerHp = Math.min(sim.playerMaxHp, sim.playerHp + CONFIG.appleHeal);
                   a.carriedPickup = 'apple';
                   spawnBurst(pk.x, pk.y, '#EF4444', 16);
-                  spawnText(pk.x, pk.y - 20, `+${CONFIG.appleHeal} HP ÃƒÂ°Ã…Â¸Ã‚ÂÃ…Â½`, '#4ADE80', true);
+                  spawnText(pk.x, pk.y - 20, `+${CONFIG.appleHeal} HP Ãƒ°Ã…¸Ã‚Ã…½`, '#4ADE80', true);
                   ArcherAudio.deflect();
                 } else if (pk.kind === 'maggi') {
                   sim.playerHp = Math.min(sim.playerMaxHp, sim.playerHp + CONFIG.maggiHeal);
@@ -189,22 +190,22 @@ export function stepArrows(deps: StepArrowsDeps): void {
                   sim.cdEmber = 0; sim.cdFrost = 0; sim.cdStorm = 0; sim.cdChainsaw = 0; sim.cdHook = 0;
                   sim.cdVortex = 0; sim.cdRail = 0; sim.cdCluster = 0;
                   spawnBurst(pk.x, pk.y, '#FACC15', 20);
-                  spawnText(pk.x, pk.y - 22, '2AM MAGGI! FULL STAMINA ÃƒÂ°Ã…Â¸Ã‚ÂÃ…â€œ', '#FACC15', true);
+                  spawnText(pk.x, pk.y - 22, '2AM MAGGI! FULL STAMINA Ãƒ°Ã…¸Ã‚Ã…â€œ', '#FACC15', true);
                   ArcherAudio.upgrade();
                 } else if (pk.kind === 'shield') {
                   sim.playerShield = true;
                   spawnBurst(pk.x, pk.y, '#38BDF8', 18);
-                  spawnText(pk.x, pk.y - 22, 'SHIELD READY! ÃƒÂ°Ã…Â¸Ã¢â‚¬ÂºÃ‚Â¡ÃƒÂ¯Ã‚Â¸Ã‚Â', '#38BDF8', true);
+                  spawnText(pk.x, pk.y - 22, 'SHIELD READY! Ãƒ°Ã…¸ââ‚¬ºÃ‚¡Ãƒ¯Ã‚¸Ã‚', '#38BDF8', true);
                   ArcherAudio.pickup('shield');
                 } else if (pk.kind === 'berserk') {
                   sim.berserkTimer = CONFIG.berserkDuration;
                   spawnBurst(pk.x, pk.y, '#FACC15', 20);
-                  spawnText(pk.x, pk.y - 22, '2ÃƒÆ’Ã¢â‚¬â€ DAMAGE! ÃƒÂ¢Ã…Â¡Ã‚Â¡', '#FACC15', true);
+                  spawnText(pk.x, pk.y - 22, '2ÃƒÆ’ââ‚¬â€ DAMAGE! Ãƒ¢Ã…¡Ã‚¡', '#FACC15', true);
                   ArcherAudio.pickup('berserk');
                 } else if (pk.kind === 'triple') {
                   sim.tripleTimer = CONFIG.tripleDuration;
                   spawnBurst(pk.x, pk.y, '#34D399', 20);
-                  spawnText(pk.x, pk.y - 22, 'TRIPLE SHOT! ÃƒÂ°Ã…Â¸Ã‚ÂÃ‚Â¹', '#34D399', true);
+                  spawnText(pk.x, pk.y - 22, 'TRIPLE SHOT! Ãƒ°Ã…¸Ã‚Ã‚¹', '#34D399', true);
                   ArcherAudio.pickup('triple');
                 } else {
                   explodeBomb(pk.x, pk.y);
@@ -251,6 +252,9 @@ export function stepArrows(deps: StepArrowsDeps): void {
                   if ((saveRef.current.totalDeflects || 0) + 1 >= 5) unlockAchievement('deflect_5');
                   sim.arrows.splice(j, 1);
                   if (j < i) i -= 1;
+                  if (sim.isPvp && !sim.isCoop) {
+                    netRef.current?.send({ type: 'parry', x: ea.x, y: ea.y });
+                  }
                   remove = true;
                   break;
                 }
@@ -284,24 +288,24 @@ export function stepArrows(deps: StepArrowsDeps): void {
                 if (a.spell === 'ember') {
                   spawnBurst(a.x, a.y, '#F97316', 20, 175, -0.4);
                   spawnBurst(a.x, a.y, '#FACC15', 12, 130, -0.5);
-                  spawnText(rp.x, rp.y - 102, 'IGNITED! ÃƒÂ°Ã…Â¸Ã¢â‚¬ÂÃ‚Â¥', '#F97316');
+                  spawnText(rp.x, rp.y - 102, 'IGNITED! Ãƒ°Ã…¸ââ‚¬Ã‚¥', '#F97316');
                 } else if (a.spell === 'frost') {
                   spawnBurst(a.x, a.y, '#38BDF8', 20, 160, 0.2);
                   spawnBurst(a.x, a.y, '#E0F2FE', 10, 110, -0.1);
-                  spawnText(rp.x, rp.y - 102, 'FROZEN! ÃƒÂ¢Ã‚ÂÃ¢â‚¬Å¾ÃƒÂ¯Ã‚Â¸Ã‚Â', '#38BDF8');
+                  spawnText(rp.x, rp.y - 102, 'FROZEN! Ãƒ¢Ã‚ââ‚¬Å¾Ãƒ¯Ã‚¸Ã‚', '#38BDF8');
                 } else if (a.spell === 'storm') {
                   spawnBurst(a.x, a.y, '#FACC15', 18, 220, 0);
                   sim.bolts.push({ x1: rp.x - 22, y1: rp.y - 68, x2: rp.x + 22, y2: rp.y - 18, life: 0.28 });
-                  spawnText(rp.x, rp.y - 102, 'SHOCKED! ÃƒÂ¢Ã…Â¡Ã‚Â¡', '#FACC15');
+                  spawnText(rp.x, rp.y - 102, 'SHOCKED! Ãƒ¢Ã…¡Ã‚¡', '#FACC15');
                 } else if (a.spell === 'chainsaw') {
                   spawnBurst(a.x, a.y, '#F43F5E', 22, 210, 0.5);
                   spawnBurst(a.x, a.y, '#FEF08A', 10, 240, 0.3);
-                  spawnText(rp.x, rp.y - 102, 'SHRED! ÃƒÂ°Ã…Â¸Ã‚ÂªÃ…Â¡', '#F43F5E');
+                  spawnText(rp.x, rp.y - 102, 'SHRED! Ãƒ°Ã…¸Ã‚ªÃ…¡', '#F43F5E');
                 } else if (a.spell === 'hook') {
                   sim.tethers.push({ from: 'player', targetKind: 'remote', life: 0.36, maxLife: 0.36 });
                   sim.waves.push({ x: rp.x, y: rp.y - 40, r: 10, maxR: 58, color: '#38BDF8', life: 0.32 });
                   spawnBurst(a.x, a.y, '#38BDF8', 16, 175, 0.1);
-                  spawnText(rp.x, rp.y - 102, 'HOOKED! ÃƒÂ°Ã…Â¸Ã‚ÂªÃ‚Â', '#7DD3FC');
+                  spawnText(rp.x, rp.y - 102, 'HOOKED! Ãƒ°Ã…¸Ã‚ªÃ‚', '#7DD3FC');
                 } else {
                   spawnBurst(a.x, a.y, '#D6B98C', 11);
                 }
@@ -335,6 +339,7 @@ export function stepArrows(deps: StepArrowsDeps): void {
             if (!remove && (!sim.isPvp || sim.isCoop)) {
               for (const e of sim.enemies) {
                 if (e.hp <= 0 || e.falling) continue;
+                if (a.hitIds?.includes(e.id)) continue;
                 // Practice bullseye target!
                 if (e.kind === 'target') {
                   const td = Math.hypot(a.x - e.x, a.y - e.y);
@@ -375,7 +380,7 @@ export function stepArrows(deps: StepArrowsDeps): void {
                     });
                   }
                   if (e.shieldHp === 0) {
-                    spawnText(e.x, e.y - 108, 'SHIELD BROKEN! ÃƒÂ°Ã…Â¸Ã¢â‚¬â„¢Ã‚Â¥', '#38BDF8', true);
+                    spawnText(e.x, e.y - 108, 'SHIELD BROKEN! Ãƒ°Ã…¸ââ‚¬â„¢Ã‚¥', '#38BDF8', true);
                     spawnBurst(e.x - 14, e.y - 40, '#94A3B8', 22, 230, 0.45);
                     // Broken shield tumbles off and falls straight into the void!
                     sim.ragdolls.push({
@@ -402,14 +407,20 @@ export function stepArrows(deps: StepArrowsDeps): void {
                 const ang = Math.atan2(a.vy, a.vx);
                 const stHit = getStats(saveRef.current);
                 if (headDist < 15.5 * scale * headBonus) {
+                  (a.hitIds ??= []).push(e.id);
+                  if (!a.countedHit) { a.countedHit = true; sim.runHits += 1; }
                   damageEnemy(e, a.dmg * stHit.headMult, true, a.spell, a.x - e.x, a.y - e.y, ang, a.vx);
                   remove = a.spell !== 'rail';
                   if (remove) break;
                 } else if (inBody) {
+                  (a.hitIds ??= []).push(e.id);
+                  if (!a.countedHit) { a.countedHit = true; sim.runHits += 1; }
                   damageEnemy(e, a.dmg * CONFIG.bodyMult, false, a.spell, a.x - e.x, a.y - e.y, ang, a.vx);
                   remove = a.spell !== 'rail';
                   if (remove) break;
                 } else if (inLegs) {
+                  (a.hitIds ??= []).push(e.id);
+                  if (!a.countedHit) { a.countedHit = true; sim.runHits += 1; }
                   damageEnemy(e, a.dmg * CONFIG.limbMult, false, a.spell, a.x - e.x, a.y - e.y, ang, a.vx);
                   remove = a.spell !== 'rail';
                   if (remove) break;

@@ -82,8 +82,10 @@ export function nearestCoopTargetX(
   playerX: number,
   remoteX: number,
   remoteHasState: boolean,
-  remoteHp: number
+  remoteHp: number,
+  localHp = 1
 ): number {
+  if (localHp <= 0 && remoteHasState && remoteHp > 0) return remoteX;
   if (!remoteHasState || remoteHp <= 0) return playerX;
   return Math.abs(enemyX - remoteX) < Math.abs(enemyX - playerX) ? remoteX : playerX;
 }

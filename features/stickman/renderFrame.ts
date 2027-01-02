@@ -67,16 +67,18 @@ export function renderGameFrame({ ctx, bgCanvas, vigCanvas, stars, sim, save, ge
       // Draw remote online opponent in 2P Online PvP mode!
       if (sim.isPvp) {
         const rp = sim.remotePlayer;
+        const rpHelmCos = getCosmetic('helmet', rp.helmetId || 'plume');
+        const rpCapeCos = getCosmetic('cape', rp.capeId || 'slate');
         drawMageFigure({
           ctx,
           time: sim.time,
-          walkPhase: sim.walkPhase,
+          walkPhase: rp.walkPhase,
           save: saveRef.current,
           x: rp.x,
           y: rp.y,
           angle: rp.angle,
-          hatColor: '#C77D91',
-          capeColor: '#881337',
+          hatColor: rpHelmCos.color,
+          capeColor: rpCapeCos.color,
           hp: rp.hp,
           maxHp: rp.maxHp,
           scale: 1,
@@ -90,13 +92,15 @@ export function renderGameFrame({ ctx, bgCanvas, vigCanvas, stars, sim, save, ge
           isPlayer: true,
           vxTilt: rp.vx,
           armorHp: rp.armorLv,
-          maxArmorHp: 0,
+          maxArmorHp: -1,
           shieldHp: 0,
           maxShieldHp: 0,
           rig: rp.rig,
           isDrawing: rp.dragging,
           drawPullRatio: rp.pullRatio,
           nockedSpell: rp.activeSpell,
+          helmetId: rp.helmetId,
+          outfitId: rp.outfitId,
         });
         // Clear floating partner label above teammate in Co-op Center Defense
         if (sim.isCoop && rp.hasState) {
@@ -183,7 +187,8 @@ export function renderGameFrame({ ctx, bgCanvas, vigCanvas, stars, sim, save, ge
         const stamRatio = sim.playerStamina / Math.max(1, sim.playerMaxStamina);
         const fatigueT = Math.max(0, Math.min(1, stamRatio / 0.4));
         const speedFatigue = 0.48 + 0.52 * fatigueT;
-        const speed = (CONFIG.minSpeed + power * (CONFIG.maxSpeed - CONFIG.minSpeed)) * st.speedMult * speedFatigue;
+        const railPreviewMult = sim.activeSpell === 'rail' ? 1.55 : 1;
+        const speed = (CONFIG.minSpeed + power * (CONFIG.maxSpeed - CONFIG.minSpeed)) * st.speedMult * speedFatigue * railPreviewMult;
         const pvx = Math.cos(ang) * speed;
         const pvy = Math.sin(ang) * speed;
         // Electric BLUE pull glow (replaces golden glow when drawing/pulling!)
@@ -209,10 +214,12 @@ export function renderGameFrame({ ctx, bgCanvas, vigCanvas, stars, sim, save, ge
         ctx.restore();
 
         const spPreviewWeight = sim.activeSpell === 'none' ? 1.0 : CONFIG.spells[sim.activeSpell].weight;
+        const previewGravScale = sim.waveModifier === 'lowgrav' ? 0.58 : 1.0;
+        const previewWind = sim.activeSpell === 'rail' ? 0 : sim.wind;
         for (let i = 1; i <= CONFIG.previewDots; i++) {
           const t = i * CONFIG.previewStepSec;
-          const px = sim.playerX + pvx * t + 0.5 * sim.wind * t * t;
-          const py = sim.playerY - 46 + pvy * t + 0.5 * CONFIG.gravity * spPreviewWeight * t * t;
+          const px = sim.playerX + pvx * t + 0.5 * previewWind * t * t;
+          const py = sim.playerY - 46 + pvy * t + 0.5 * CONFIG.gravity * previewGravScale * spPreviewWeight * t * t;
           const dotR = Math.max(2, 4.8 - i * 0.26);
           const alpha = Math.max(0.18, 0.94 - i * 0.08);
           // Zero-cost layered halo instead of expensive shadowBlur!
@@ -253,7 +260,7 @@ export function renderGameFrame({ ctx, bgCanvas, vigCanvas, stars, sim, save, ge
         drawHookChain(ctx, x1, y1, x2, y2, true, Math.min(1, (th.life / th.maxLife) * 2.2));
       });
 
-      drawProjectilesAndVfx({ ctx, vigCanvas, state: sim });
+      drawProjectilesAndVfx({ ctx, vigCanvas, state: sim, save: saveRef.current });
 
       ctx.restore();
 }

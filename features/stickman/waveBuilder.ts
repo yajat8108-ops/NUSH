@@ -132,7 +132,7 @@ export function buildWaveForSim(w: number, deps: BuildWaveDeps): void {
         });
       }
     } else {
-      // Staggered wave queue: waves 1ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“2 spawn strictly ONE BY ONE!
+      // Staggered wave queue: waves 1Ãƒ¢ââ€š¬ââ‚¬Å“2 spawn strictly ONE BY ONE!
       const count = Math.min(5, 2 + Math.floor(w / 2));
       const slots = [
         { x: 640, y: 430 },
@@ -267,8 +267,8 @@ export function buildWaveForSim(w: number, deps: BuildWaveDeps): void {
       }, 2800);
     }
 
-    const modLabel = sim.waveModifier !== 'none' ? ` Ãƒâ€šÃ‚Â· ${WAVE_MODIFIERS[sim.waveModifier].label}` : '';
+    const modLabel = sim.waveModifier !== 'none' ? ` Ãƒâ€šÃ‚· ${WAVE_MODIFIERS[sim.waveModifier].label}` : '';
     const bossTitle = isBoss ? sim.enemies[0]?.bossName || 'BOSS' : '';
-    sim.waveBannerText = isBoss ? `WAVE ${w} Ãƒâ€šÃ‚Â· ${bossTitle}!` : `WAVE ${w}${modLabel}`;
+    sim.waveBannerText = isBoss ? `WAVE ${w} Ãƒâ€šÃ‚· ${bossTitle}!` : `WAVE ${w}${modLabel}`;
     sim.waveBannerTimer = 2.4;
 }

@@ -38,6 +38,9 @@ export type DuelPacket =
       burning?: boolean;
       slowed?: boolean;
       side?: 'left' | 'coop';
+      helmetId?: string;
+      capeId?: string;
+      outfitId?: string;
     }
   | {
       type: 'fire';
@@ -87,8 +90,10 @@ export type DuelPacket =
       atkInterval: number;
       wave: number;
     }
-  | { type: 'coopDmg'; enemyId: number; dmg: number; hp?: number; shieldHp?: number }
+  | { type: 'coopDmg'; enemyId: number; dmg: number; hp?: number; shieldHp?: number; burnTicks?: number; slowTimer?: number }
   | { type: 'coopKill'; enemyId: number }
+  | { type: 'coopPickup'; id: number }
+  | { type: 'parry'; x: number; y: number }
   | { type: 'coopSync'; wave: number; enemies: CoopEnemySnapshot[] }
   | { type: 'coopReady' }
   | { type: 'coopRevive'; target: NetRole; tokens: number; bosses: number }
@@ -145,6 +150,7 @@ export class ArcherNetSession {
   role: NetRole = 'host';
   room = 'NUSH';
   roomMode: NetMode = 'duel';
+  equalStats = false;
   private es: EventSource | null = null;
   private closed = false;
   private connected = false;
@@ -173,7 +179,7 @@ export class ArcherNetSession {
 
   private handleEvent(id: string, ev: RtdbEventPayload | null | undefined) {
     if (!ev || !ev.pkt || ev.from === this.role) return;
-    if (ev.ts && ev.ts < this.startedAt - 2000) return; // ignore old events from previous match
+    if (ev.ts && ev.ts < this.startedAt - 60_000) return; // tolerate clock skew up to 60s while ignoring stale match events
     if (this.seenEvents.has(id)) return;
     this.seenEvents.add(id);
     if (this.seenEvents.size > 240) {
@@ -226,6 +232,10 @@ export class ArcherNetSession {
         const next = (value as RtdbPlayerNode) || null;
         if (!next) {
           delete this.roomData[otherRole];
+          if (this.connected && !this.closed) {
+            this.connected = false;
+            this.onStatus('idle', 'Partner disconnected');
+          }
           return;
         }
         this.roomData[otherRole] = next;
@@ -315,12 +325,13 @@ export class ArcherNetSession {
     }).catch(() => {});
   }
 
-  private async connect(role: NetRole, roomCode: string, mode: NetMode = 'duel') {
+  private async connect(role: NetRole, roomCode: string, mode: NetMode = 'duel', equalStats = false) {
     this.close();
     this.closed = false;
     this.connected = false;
     this.role = role;
     this.roomMode = mode;
+    this.equalStats = equalStats;
     this.room = roomCode.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'NUSH';
     this.sid = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     this.startedAt = Date.now();
@@ -344,11 +355,16 @@ export class ArcherNetSession {
           this.onStatus('error', 'Firebase RTDB rules denied — publish archerRooms read/write rules!');
           return;
         }
-        // Write authoritative room mode so Guest always joins the exact same mode!
+        // Write authoritative room mode & equalStats so Guest always joins with the exact same settings!
         await fetch(this.roomUrl('/mode'), {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(mode),
+        }).catch(() => {});
+        await fetch(this.roomUrl('/equalStats'), {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(equalStats),
         }).catch(() => {});
         // Clear any stale previous guest if older than 30s
         const gRes = await fetch(this.roomUrl('/guest'));
@@ -359,12 +375,21 @@ export class ArcherNetSession {
           }
         }
       } else {
-        // Guest reads Host's authoritative room mode before connecting (bypass HTTP cache)!
-        const mRes = await fetch(this.roomUrl('/mode'), { cache: 'no-store' }).catch(() => null);
+        // Guest reads Host's authoritative room mode & equalStats before connecting (bypass HTTP cache)!
+        const [mRes, eqRes] = await Promise.all([
+          fetch(this.roomUrl('/mode'), { cache: 'no-store' }).catch(() => null),
+          fetch(this.roomUrl('/equalStats'), { cache: 'no-store' }).catch(() => null),
+        ]);
         if (mRes && mRes.ok) {
           const remoteMode = (await mRes.json()) as NetMode | null;
           if (remoteMode === 'coop' || remoteMode === 'duel') {
             this.roomMode = remoteMode;
+          }
+        }
+        if (eqRes && eqRes.ok) {
+          const remoteEq = await eqRes.json();
+          if (typeof remoteEq === 'boolean') {
+            this.equalStats = remoteEq;
           }
         }
       }
@@ -431,12 +456,12 @@ export class ArcherNetSession {
     }
   }
 
-  host(roomCode: string, mode: NetMode = 'duel') {
-    this.connect('host', roomCode, mode);
+  host(roomCode: string, mode: NetMode = 'duel', equalStats = false) {
+    this.connect('host', roomCode, mode, equalStats);
   }
 
-  join(roomCode: string, mode: NetMode = 'duel') {
-    this.connect('guest', roomCode, mode);
+  join(roomCode: string, mode: NetMode = 'duel', equalStats = false) {
+    this.connect('guest', roomCode, mode, equalStats);
   }
 
   clearEvents(): Promise<void> {

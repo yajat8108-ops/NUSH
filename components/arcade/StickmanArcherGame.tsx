@@ -110,6 +110,8 @@ export default function StickmanArcherGame() {
   const [netRole, setNetRole] = useState<NetRole>('host');
   const netRef = useRef<ArcherNetSession | null>(null);
   const firePlayerArrowRef = useRef<((angle: number, power: number, spellOverride?: SpellId, freeStamina?: boolean) => void) | null>(null);
+  const damageEnemyRef = useRef<((e: Enemy, rawDmg: number, isHead: boolean, spell: SpellId, ox: number, oy: number, angle: number, arrowVx?: number) => void) | null>(null);
+  const dragMetaRef = useRef({ moved: false, startAt: 0 });
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [lastDeathSummary, setLastDeathSummary] = useState<{
     wave: number;
@@ -243,7 +245,7 @@ export default function StickmanArcherGame() {
 
   const spawnPickupInternal = useCallback((forcedKind?: PickupKind) => {
     const sim = simRef.current;
-    // Ensure apple & maggi each appear at least 2ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“3 times per wave, plus bombs in between
+    // Ensure apple & maggi each appear at least 2Ãƒ¢ââ€š¬ââ‚¬Å“3 times per wave, plus bombs in between
     let kind: PickupKind = forcedKind || 'apple';
     if (!forcedKind) {
       if (sim.waveAppleCount < 2) kind = 'apple';
@@ -265,12 +267,12 @@ export default function StickmanArcherGame() {
     else if (kind === 'maggi') sim.waveMaggiCount += 1;
     else sim.waveBombCount += 1;
 
-    // Spawn inside frame (rises up gently, hovers 3ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“4 seconds, then floats back up & out!)
+    // Spawn inside frame (rises up gently, hovers 3Ãƒ¢ââ€š¬ââ‚¬Å“4 seconds, then floats back up & out!)
     // In 2P Online, only Host spawns and broadcasts so both screens stay in sync.
     if (sim.isPvp && sim.netRole !== 'host') return;
     const x = 340 + Math.random() * 520;
     const targetY = kind === 'bomb' ? 245 + Math.random() * 145 : 145 + Math.random() * 140;
-    const holdDuration = 3.2 + Math.random() * 0.9; // 3.2s ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“ 4.1s on screen
+    const holdDuration = 3.2 + Math.random() * 0.9; // 3.2s Ãƒ¢ââ€š¬ââ‚¬Å“ 4.1s on screen
     const vx = (Math.random() - 0.5) * 18;
     const id = sim.pickupId++;
 
@@ -314,7 +316,7 @@ export default function StickmanArcherGame() {
         y: 120,
         text: `${def.emoji} ${def.title} (+${def.reward})`,
         color: '#FDE047',
-        life: 2.2,
+        life: 0,
         maxLife: 2.2,
         big: true,
       });
@@ -342,7 +344,7 @@ export default function StickmanArcherGame() {
             y: 155,
             text: `CHALLENGE DONE! +${bonus}g`,
             color: '#34D399',
-            life: 2.0,
+            life: 0,
             maxLife: 2.0,
             big: true,
           });
@@ -355,7 +357,7 @@ export default function StickmanArcherGame() {
 
   const triggerDash = useCallback((dir: number) => {
     const sim = simRef.current;
-    if (sim.screen !== 'playing' || sim.playerFalling || sim.cdDash > 0 || sim.playerStunTimer > 0) return;
+    if (sim.screen !== 'playing' || sim.playerFalling || sim.cdDash > 0 || sim.playerStunTimer > 0 || sim.coopDowned) return;
     sim.dashDir = dir >= 0 ? 1 : -1;
     sim.dashTimer = CONFIG.dashDuration;
     sim.cdDash = CONFIG.dashCooldown;
@@ -398,6 +400,8 @@ export default function StickmanArcherGame() {
     setScreen,
     setGameMode,
     setPvpStyle,
+    setEqualStats,
+    equalStatsRef,
     enterFullscreen,
   });
 
@@ -434,8 +438,8 @@ export default function StickmanArcherGame() {
     );
     netRef.current = session;
     setRematchReady(false);
-    if (role === 'host') session.host(roomCode, pvpStyleRef.current);
-    else session.join(roomCode, pvpStyleRef.current);
+    if (role === 'host') session.host(roomCode, pvpStyleRef.current, equalStatsRef.current);
+    else session.join(roomCode, pvpStyleRef.current, equalStatsRef.current);
   }, [roomCode, launchPvpMatch, updateSave]);
 
   const requestRematch = useCallback(() => {
@@ -464,11 +468,18 @@ export default function StickmanArcherGame() {
   const returnHome = useCallback(() => {
     const sim = simRef.current;
     if (sim.isPvp) {
-      const winner: NetRole = sim.netRole === 'host' ? 'guest' : 'host';
-      netRef.current?.send({ type: 'ko', winner, reason: 'Opponent left the match' });
+      if (sim.isCoop) {
+        const msg = `Co-op ended on Wave ${sim.wave} (${sim.kills} kills) — Partner left the match`;
+        netRef.current?.send({ type: 'coopOver', wave: sim.wave, kills: sim.kills, reason: msg });
+      } else {
+        const winner: NetRole = sim.netRole === 'host' ? 'guest' : 'host';
+        netRef.current?.send({ type: 'ko', winner, reason: 'Opponent left the match' });
+      }
       netRef.current?.close();
+      setNetStatus('idle');
+      setNetDetail('');
       sim.isPvp = false;
-    sim.isCoop = false;
+      sim.isCoop = false;
     }
     sim.screen = 'home';
     setScreen('home');
@@ -487,7 +498,7 @@ export default function StickmanArcherGame() {
 
   const jumpPlayer = useCallback(() => {
     const sim = simRef.current;
-    if (sim.screen !== 'playing' || !sim.playerGrounded || sim.playerFalling) return;
+    if (sim.screen !== 'playing' || !sim.playerGrounded || sim.playerFalling || sim.coopDowned || sim.playerStunTimer > 0) return;
     if (sim.playerStamina < CONFIG.playerJumpStaminaCost) {
       ArcherAudio.error();
       return;
@@ -501,12 +512,18 @@ export default function StickmanArcherGame() {
   }, []);
 
   const triggerArrowAbility = useCallback(() => {
-    triggerArrowAbilityForSim({ sim: simRef.current, save: saveRef.current, netRef, equalStats: equalStatsRef.current });
+    triggerArrowAbilityForSim({
+      sim: simRef.current,
+      save: saveRef.current,
+      netRef,
+      equalStats: equalStatsRef.current,
+      damageEnemy: damageEnemyRef.current ?? undefined,
+    });
   }, []);
 
   const triggerRapidFire = useCallback(() => {
     const sim = simRef.current;
-    if (sim.screen !== 'playing' || sim.cdRapid > 0) return;
+    if (sim.screen !== 'playing' || sim.cdRapid > 0 || sim.coopDowned || sim.playerStunTimer > 0) return;
     ArcherAudio.upgrade();
     const st = getStats(saveRef.current);
     sim.rapidTimer = CONFIG.rapidFireDuration;
@@ -535,7 +552,13 @@ export default function StickmanArcherGame() {
 
   const { buyUpgrade, buyOrEquipCosmetic, buyOrEquipPack, getSpellLvl, buySpellUpgrade } = createShopHelpers({ saveRef, simRef, equalStatsRef, updateSave });
   useEffect(() => {
+    const isTypingTarget = (target: EventTarget | null) => {
+      if (!(target instanceof HTMLElement)) return false;
+      const tag = target.tagName;
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+    };
     const onKeyDown = (e: KeyboardEvent) => {
+      if (isTypingTarget(e.target) || simRef.current.screen === 'home') return;
       const k = e.key.toLowerCase();
       if (k === 'a' || k === 'arrowleft') {
         e.preventDefault();
@@ -600,7 +623,7 @@ export default function StickmanArcherGame() {
     };
   }, [triggerRapidFire, triggerArrowAbility, triggerDash, jumpPlayer, selectSpell, togglePause, toggleFullscreen]);
 
-  // ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ Main 60 FPS Delta-Time Simulation & Render Loop ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬
+  // Ãƒ¢ââ‚¬ââ€š¬Ãƒ¢ââ‚¬ââ€š¬ Main 60 FPS Delta-Time Simulation & Render Loop Ãƒ¢ââ‚¬ââ€š¬Ãƒ¢ââ‚¬ââ€š¬Ãƒ¢ââ‚¬ââ€š¬Ãƒ¢ââ‚¬ââ€š¬Ãƒ¢ââ‚¬ââ€š¬Ãƒ¢ââ‚¬ââ€š¬Ãƒ¢ââ‚¬ââ€š¬Ãƒ¢ââ‚¬ââ€š¬Ãƒ¢ââ‚¬ââ€š¬Ãƒ¢ââ‚¬ââ€š¬Ãƒ¢ââ‚¬ââ€š¬Ãƒ¢ââ‚¬ââ€š¬Ãƒ¢ââ‚¬ââ€š¬Ãƒ¢ââ‚¬ââ€š¬Ãƒ¢ââ‚¬ââ€š¬Ãƒ¢ââ‚¬ââ€š¬Ãƒ¢ââ‚¬ââ€š¬Ãƒ¢ââ‚¬ââ€š¬Ãƒ¢ââ‚¬ââ€š¬Ãƒ¢ââ‚¬ââ€š¬Ãƒ¢ââ‚¬ââ€š¬Ãƒ¢ââ‚¬ââ€š¬
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -632,11 +655,13 @@ export default function StickmanArcherGame() {
       advanceChallenge,
       setLastDeathSummary,
       setRematchReady,
+      setPvpScore,
       setScreen,
       getStats,
       getSpellLvl,
     });
     firePlayerArrowRef.current = firePlayerArrow;
+    damageEnemyRef.current = damageEnemy;
     const loop = (now: number) => {
       rafId = requestAnimationFrame(loop);
       const rawDt = Math.min((now - last) / 1000, 0.033);
@@ -655,7 +680,7 @@ export default function StickmanArcherGame() {
       if (sim.slowMoTimer > 0) sim.slowMoTimer = Math.max(0, sim.slowMoTimer - rawDt);
       sim.time += dt;
 
-      if (sim.screen === 'playing') {
+      if (sim.screen === 'playing' || (sim.isPvp && sim.screen === 'paused')) {
         stepSimulationFrame({
           sim,
           dt,
@@ -702,17 +727,19 @@ export default function StickmanArcherGame() {
 
   const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const sim = simRef.current;
-    if (sim.screen !== 'playing' || sim.coopDowned) return;
+    if (sim.screen !== 'playing' || sim.coopDowned || sim.playerStunTimer > 0) return;
     // Double-tap on phone / touch triggers mid-air arrow ability!
     const now = performance.now();
     const hasActiveArrow = sim.arrows.some((a) => a.owner === 'player' && a.spell !== 'none' && !a.abilityUsed);
     if (hasActiveArrow && now - sim.lastCanvasTapTime < 340) {
       triggerArrowAbility();
       sim.lastCanvasTapTime = 0;
+      sim.dragging = false;
       return;
     }
     sim.lastCanvasTapTime = now;
     e.currentTarget.setPointerCapture(e.pointerId);
+    dragMetaRef.current = { moved: false, startAt: now };
     sim.dragging = true;
     sim.dragStart = toWorldPoint(e);
     sim.dragVec = { dx: -95, dy: 48 };
@@ -725,7 +752,8 @@ export default function StickmanArcherGame() {
     const dx = p.x - sim.dragStart.x;
     const dy = p.y - sim.dragStart.y;
     const len = Math.hypot(dx, dy);
-    if (len < 10) return;
+    if (len < 12) return;
+    dragMetaRef.current.moved = true;
     const cl = Math.min(len, CONFIG.maxPullPx);
     sim.dragVec = { dx: (dx / len) * cl, dy: (dy / len) * cl };
     sim.targetAngle = Math.atan2(-sim.dragVec.dy, -sim.dragVec.dx);
@@ -735,10 +763,16 @@ export default function StickmanArcherGame() {
     const sim = simRef.current;
     if (!sim.dragging) return;
     sim.dragging = false;
+    // Prevent accidental tap-shot when double-tapping for a mid-air skill
+    if (!dragMetaRef.current.moved && performance.now() - dragMetaRef.current.startAt < 160) return;
     const len = Math.min(Math.hypot(sim.dragVec.dx, sim.dragVec.dy), CONFIG.maxPullPx);
     const power = Math.max(0.22, len / CONFIG.maxPullPx);
     const ang = Math.atan2(-sim.dragVec.dy, -sim.dragVec.dx);
     firePlayerArrowRef.current?.(ang, power);
+  };
+
+  const onPointerCancel = () => {
+    simRef.current.dragging = false;
   };
 
   const stats = getStats(save);
@@ -805,6 +839,7 @@ export default function StickmanArcherGame() {
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
+          onPointerCancel={onPointerCancel}
           className={
             isFullscreen
               ? 'max-w-full max-h-full w-auto h-auto aspect-[1120/600] block cursor-crosshair touch-none'
@@ -822,7 +857,7 @@ export default function StickmanArcherGame() {
               className="w-10 h-10 rounded-xl bg-black/55 border border-white/25 text-white font-mono text-sm font-black active:scale-95 active:bg-white/25 cursor-pointer"
               aria-label="Walk Left"
             >
-              ÃƒÂ¢Ã¢â‚¬â€Ã¢â€šÂ¬
+              Ãƒ¢ââ‚¬â€ââ€š¬
             </button>
             <button
               onPointerDown={(e) => { e.stopPropagation(); simRef.current.moveRight = true; }}
@@ -831,7 +866,7 @@ export default function StickmanArcherGame() {
               className="w-10 h-10 rounded-xl bg-black/55 border border-white/25 text-white font-mono text-sm font-black active:scale-95 active:bg-white/25 cursor-pointer"
               aria-label="Walk Right"
             >
-              ÃƒÂ¢Ã¢â‚¬â€œÃ‚Â¶
+              Ãƒ¢ââ‚¬â€œÃ‚¶
             </button>
             <button
               onPointerDown={(e) => { e.stopPropagation(); jumpPlayer(); }}
@@ -859,7 +894,7 @@ export default function StickmanArcherGame() {
         </AnimatePresence>
 
         <AnimatePresence>
-          {/* ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ Ragdoll-Archers-Style HOME & UPGRADE SCREEN (shown on Start & Death) ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ */}
+          {/* Ãƒ¢ââ‚¬ââ€š¬Ãƒ¢ââ‚¬ââ€š¬ Ragdoll-Archers-Style HOME & UPGRADE SCREEN (shown on Start & Death) Ãƒ¢ââ‚¬ââ€š¬Ãƒ¢ââ‚¬ââ€š¬ */}
           {screen === 'home' && (
             <StickmanHomeScreen
               save={save}
@@ -900,7 +935,14 @@ export default function StickmanArcherGame() {
             <StickmanPausedOverlay
               onResume={togglePause}
               onHome={returnHome}
-              onRestart={startNewGame}
+              onRestart={() => {
+                if (simRef.current.isPvp) {
+                  netRef.current?.close();
+                  setNetStatus('idle');
+                  setNetDetail('');
+                }
+                startNewGame();
+              }}
             />
           )}
         </AnimatePresence>

@@ -1,5 +1,5 @@
 import type { RagdollRig, StuckArrow } from './types';
-import { CONFIG, getCosmetic, type SaveData, type SpellId } from '@/lib/archerConfig';
+import { BOW_SKINS, CONFIG, getCosmetic, type SaveData, type SpellId } from '@/lib/archerConfig';
 
 export interface MageFigureParams {
   ctx: CanvasRenderingContext2D;
@@ -31,6 +31,8 @@ export interface MageFigureParams {
   isDrawing?: boolean;
   drawPullRatio?: number;
   nockedSpell?: SpellId;
+  helmetId?: string;
+  outfitId?: string;
 }
 
 /**
@@ -68,6 +70,8 @@ export function drawMageFigure(p: MageFigureParams): void {
     isDrawing = false,
     drawPullRatio = 0,
     nockedSpell = 'none',
+    helmetId,
+    outfitId,
   } = p;
           // Spring-based ragdoll body whip recoil on hit!
           const hitRecoil = flash ? Math.sin(time * 42) * 0.22 : 0;
@@ -267,16 +271,16 @@ export function drawMageFigure(p: MageFigureParams): void {
           ctx.stroke();
 
           if (isPlayer) {
-            const isLocal = maxArmorHp !== -1;
-            const outfitCos = isLocal ? getCosmetic('outfit', save.equipped?.outfit) : null;
-            const helmCos = isLocal ? getCosmetic('helmet', save.equipped?.helmet) : null;
+            const isLocal = maxArmorHp !== -1 && !helmetId && !outfitId;
+            const outfitCos = getCosmetic('outfit', outfitId || (isLocal ? save.equipped?.outfit : 'steel'));
+            const helmCos = getCosmetic('helmet', helmetId || (isLocal ? save.equipped?.helmet : 'plume'));
             const outfitPrimary = outfitCos?.color || '#52525B';
             const outfitSecondary = outfitCos?.secondary || '#71717A';
             const outfitTrim = outfitCos?.trim || '#D6B98C';
             const armorLv = Math.min(5, isLocal ? save.levels.armor : armorHp);
 
             // Always show equipped decorative outfit/clothes tint on the torso!
-            if (isLocal && outfitCos && outfitCos.id !== 'steel') {
+            if (outfitCos && outfitCos.id !== 'steel') {
               ctx.fillStyle = outfitPrimary;
               ctx.beginPath();
               ctx.roundRect(-8.5, -50, 17, 23, 3.5);
@@ -287,7 +291,7 @@ export function drawMageFigure(p: MageFigureParams): void {
             }
 
             // Always show equipped decorative helmet (Crown, Ronin Horns, Archmage Hat) or Classic Plume!
-            if (isLocal && helmCos?.id === 'crown') {
+            if (helmCos?.id === 'crown') {
               ctx.fillStyle = helmCos.color;
               ctx.beginPath();
               ctx.moveTo(-9, -66);
@@ -464,20 +468,21 @@ export function drawMageFigure(p: MageFigureParams): void {
           ctx.lineTo(12 - pullBack, 2);
           ctx.stroke();
 
-          // Ornate curved golden recurve bow
-          ctx.strokeStyle = '#D97706';
+          // Ornate curved recurve bow (uses equipped Bow Skin for player!)
+          const bowSkin = isPlayer ? BOW_SKINS.find((b) => b.id === save.selectedBow) : null;
+          ctx.strokeStyle = bowSkin && bowSkin.id !== 'oak' ? bowSkin.color : '#D97706';
           ctx.lineWidth = 4.2;
           ctx.beginPath();
           ctx.arc(14, 0, 18, -1.28, 1.28);
           ctx.stroke();
-          ctx.strokeStyle = '#FDE68A';
+          ctx.strokeStyle = bowSkin && bowSkin.id !== 'oak' ? bowSkin.accent : '#FDE68A';
           ctx.lineWidth = 1.6;
           ctx.beginPath();
           ctx.arc(14, 0, 18, -1.15, 1.15);
           ctx.stroke();
 
           // Bowstring
-          ctx.strokeStyle = '#F4ECE4';
+          ctx.strokeStyle = bowSkin && bowSkin.id !== 'oak' ? bowSkin.accent : '#F4ECE4';
           ctx.lineWidth = 1.4;
           ctx.beginPath();
           ctx.moveTo(19, -17);

@@ -192,11 +192,11 @@ export function StickmanTopHud(props: StickmanTopHudProps) {
                   className="px-2.5 py-1.5 rounded-xl cursor-pointer bg-rose-600/80 text-white hover:bg-rose-500"
                   title="Send emote"
                 >
-                  ÃƒÂ°Ã…Â¸Ã‹Å“Ã…Â 
+                  Ãƒ°Ã…¸Ã‹Å“Ã… 
                 </button>
                 {showEmotes && (
                   <div className="absolute right-0 top-9 z-40 flex items-center gap-1 p-1.5 rounded-xl bg-slate-900/95 border border-rose-400/50 shadow-xl">
-                    {['ÃƒÂ°Ã…Â¸Ã‹Å“Ã¢â‚¬Å¡', 'ÃƒÂ°Ã…Â¸Ã¢â‚¬ÂÃ‚Â¥', 'ÃƒÂ¢Ã‚ÂÃ‚Â¤ÃƒÂ¯Ã‚Â¸Ã‚Â', 'Nice!', 'Oops!'].map((em) => (
+                    {['Ãƒ°Ã…¸Ã‹Å“ââ‚¬Å¡', 'Ãƒ°Ã…¸ââ‚¬Ã‚¥', 'Ãƒ¢Ã‚Ã‚¤Ãƒ¯Ã‚¸Ã‚', 'Nice!', 'Oops!'].map((em) => (
                       <button
                         key={em}
                         onClick={() => sendPvpEmote(em)}
@@ -267,7 +267,7 @@ export function StickmanTopHud(props: StickmanTopHudProps) {
       {hud.bossMaxHp > 0 && screen === 'playing' && (
         <div className="space-y-1">
           <div className="flex justify-between font-mono text-[10px] font-bold text-[#D6B98C]">
-            <span>ÃƒÂ°Ã…Â¸Ã¢â‚¬ËœÃ¢â‚¬Ëœ WAVE {hud.wave} Ãƒâ€šÃ‚Â· {hud.bossName || 'BOSS'}</span>
+            <span>Ãƒ°Ã…¸ââ‚¬Ëœââ‚¬Ëœ WAVE {hud.wave} Ãƒâ€šÃ‚· {hud.bossName || 'BOSS'}</span>
             <span>{hud.bossHp} / {hud.bossMaxHp}</span>
           </div>
           <div className="h-2.5 rounded-full bg-black/40 overflow-hidden">

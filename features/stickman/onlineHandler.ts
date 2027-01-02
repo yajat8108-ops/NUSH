@@ -47,7 +47,7 @@ export function handleDuelPacket(deps: HandleDuelPacketDeps): void {
   const getStats = (s: SaveData) => computeStats(s, simRef.current.isPvp && equalStatsRef.current);
         const sim = simRef.current;
         if (pkt.type === 'state') {
-          // In Co-op both players stand together on the center tower ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â NEVER mirror!
+          // In Co-op both players stand together on the center tower Ãƒ¢ââ€š¬ââ‚¬ NEVER mirror!
           const shouldMirror = !sim.isCoop && pkt.side !== 'coop' && (pkt.side === 'left' || pkt.x < CONFIG.worldW / 2);
           // In Co-op, ignore stale non-coop left-tower coordinates so partner never floats off the center tower
           const rawX = sim.isCoop && pkt.side !== 'coop'
@@ -80,6 +80,9 @@ export function handleDuelPacket(deps: HandleDuelPacketDeps): void {
           sim.remotePlayer.activeSpell = (pkt.activeSpell || 'none') as SpellId;
           sim.remotePlayer.burning = Boolean(pkt.burning);
           sim.remotePlayer.slowed = Boolean(pkt.slowed);
+          if (pkt.helmetId) sim.remotePlayer.helmetId = pkt.helmetId;
+          if (pkt.capeId) sim.remotePlayer.capeId = pkt.capeId;
+          if (pkt.outfitId) sim.remotePlayer.outfitId = pkt.outfitId;
         } else if (pkt.type === 'fire') {
           const isCoopShot = sim.isCoop || pkt.side === 'coop';
           const shouldMirror = !isCoopShot && (pkt.side === 'left' || pkt.x < CONFIG.worldW / 2);
@@ -96,7 +99,18 @@ export function handleDuelPacket(deps: HandleDuelPacketDeps): void {
           });
         } else if (pkt.type === 'hit') {
           if (sim.isCoop) return; // no friendly fire in Co-op Center Defense!
-          // Authoritative PvP hit received on defender ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â mirror knockback & apply armor reduction!
+          if (sim.dashTimer > 0) {
+            sim.texts.push({ x: sim.playerX, y: sim.playerY - 92, text: 'DODGE!', color: '#E0F2FE', life: 0, maxLife: 0.9, big: false });
+            return;
+          }
+          if (sim.playerShield && pkt.dmg > 0) {
+            sim.playerShield = false;
+            ArcherAudio.shieldBreak();
+            sim.waves.push({ x: sim.playerX, y: sim.playerY - 40, r: 12, maxR: 72, color: '#38BDF8', life: 0.35 });
+            sim.texts.push({ x: sim.playerX, y: sim.playerY - 96, text: 'SHIELD BLOCKED!', color: '#38BDF8', life: 0, maxLife: 1.0, big: true });
+            return;
+          }
+          // Authoritative PvP hit received on defender Ãƒ¢ââ€š¬ââ‚¬ mirror knockback & apply armor reduction!
           const stNow = getStats(saveRef.current);
           const reduced = Math.max(4, Math.round(pkt.dmg - stNow.armor * 0.75));
           sim.playerHp = Math.max(0, sim.playerHp - reduced);
@@ -113,19 +127,19 @@ export function handleDuelPacket(deps: HandleDuelPacketDeps): void {
           if (pkt.spell === 'ember') {
             sim.playerBurnTicks = CONFIG.spells.ember.burnTicks;
             sim.playerBurnTimer = CONFIG.spells.ember.burnInterval;
-            sim.texts.push({ x: sim.playerX, y: sim.playerY - 108, text: 'IGNITED! ÃƒÂ°Ã…Â¸Ã¢â‚¬ÂÃ‚Â¥', color: '#F97316', life: 0, maxLife: 1.0 });
+            sim.texts.push({ x: sim.playerX, y: sim.playerY - 108, text: 'IGNITED! Ãƒ°Ã…¸ââ‚¬Ã‚¥', color: '#F97316', life: 0, maxLife: 1.0 });
           } else if (pkt.spell === 'frost') {
             sim.playerSlowTimer = CONFIG.spells.frost.slowSec;
-            sim.texts.push({ x: sim.playerX, y: sim.playerY - 108, text: 'FROZEN! ÃƒÂ¢Ã‚ÂÃ¢â‚¬Å¾ÃƒÂ¯Ã‚Â¸Ã‚Â', color: '#38BDF8', life: 0, maxLife: 1.0 });
+            sim.texts.push({ x: sim.playerX, y: sim.playerY - 108, text: 'FROZEN! Ãƒ¢Ã‚ââ‚¬Å¾Ãƒ¯Ã‚¸Ã‚', color: '#38BDF8', life: 0, maxLife: 1.0 });
           } else if (pkt.spell === 'storm') {
             sim.playerStunTimer = 0.6;
             sim.dragging = false; // cancel active draw on shock!
             sim.bolts.push({ x1: sim.playerX - 22, y1: sim.playerY - 68, x2: sim.playerX + 22, y2: sim.playerY - 18, life: 0.3 });
-            sim.texts.push({ x: sim.playerX, y: sim.playerY - 108, text: 'SHOCKED! ÃƒÂ¢Ã…Â¡Ã‚Â¡', color: '#FACC15', life: 0, maxLife: 1.0 });
+            sim.texts.push({ x: sim.playerX, y: sim.playerY - 108, text: 'SHOCKED! Ãƒ¢Ã…¡Ã‚¡', color: '#FACC15', life: 0, maxLife: 1.0 });
           } else if (pkt.spell === 'chainsaw') {
             sim.playerBurnTicks = Math.max(sim.playerBurnTicks, 5);
             sim.playerBurnTimer = 0.5;
-            sim.texts.push({ x: sim.playerX, y: sim.playerY - 108, text: 'SHRED! ÃƒÂ°Ã…Â¸Ã‚ÂªÃ…Â¡', color: '#F43F5E', life: 0, maxLife: 1.0 });
+            sim.texts.push({ x: sim.playerX, y: sim.playerY - 108, text: 'SHRED! Ãƒ°Ã…¸Ã‚ªÃ…¡', color: '#F43F5E', life: 0, maxLife: 1.0 });
           } else if (pkt.spell === 'hook') {
             // Balanced PvP Hook: firm pull toward attacker without guaranteed instant ring-out!
             sim.playerVx = Math.max(sim.playerVx, 275);
@@ -135,7 +149,7 @@ export function handleDuelPacket(deps: HandleDuelPacketDeps): void {
             }
             sim.tethers.push({ from: 'remote', targetKind: 'player', life: 0.36, maxLife: 0.36 });
             sim.waves.push({ x: sim.playerX, y: sim.playerY - 40, r: 10, maxR: 58, color: '#38BDF8', life: 0.32 });
-            sim.texts.push({ x: sim.playerX, y: sim.playerY - 108, text: 'HOOKED! ÃƒÂ°Ã…Â¸Ã‚ÂªÃ‚Â', color: '#7DD3FC', life: 0, maxLife: 1.0 });
+            sim.texts.push({ x: sim.playerX, y: sim.playerY - 108, text: 'HOOKED! Ãƒ°Ã…¸Ã‚ªÃ‚', color: '#7DD3FC', life: 0, maxLife: 1.0 });
           }
           const spellCol =
             pkt.spell && pkt.spell !== 'none' && pkt.spell in CONFIG.spells
@@ -182,13 +196,29 @@ export function handleDuelPacket(deps: HandleDuelPacketDeps): void {
             netRef.current?.send({ type: 'ko', winner, reason: 'Opponent defeated you!' });
             ArcherAudio.defeat();
             updateSave((prev) => ({ ...prev, pvpLosses: (prev.pvpLosses || 0) + 1 }));
-            setLastDeathSummary({ wave: 1, kills: 0, reason: 'DEFEAT Ãƒâ€šÃ‚Â· Knocked out in duel!', isPvp: true, won: false });
+            setPvpScore((s) => ({ ...s, peer: s.peer + 1 }));
+            setLastDeathSummary({ wave: 1, kills: 0, reason: 'DEFEAT · Knocked out in duel!', isPvp: true, won: false });
             setRematchReady(true);
             sim.isPvp = false;
-    sim.isCoop = false;
+            sim.isCoop = false;
             sim.screen = 'home';
             setScreen('home');
           }
+        } else if (pkt.type === 'parry') {
+          // Remove opponent's arrow when they parry it on their screen
+          const mirroredX = sim.isCoop ? pkt.x : CONFIG.worldW - pkt.x;
+          let bestIdx = -1;
+          let bestD = 90;
+          for (let i = 0; i < sim.arrows.length; i++) {
+            const ar = sim.arrows[i];
+            if (ar.owner !== 'player') continue;
+            const d = Math.hypot(ar.x - mirroredX, ar.y - pkt.y);
+            if (d < bestD) { bestD = d; bestIdx = i; }
+          }
+          if (bestIdx >= 0) sim.arrows.splice(bestIdx, 1);
+        } else if (pkt.type === 'coopPickup') {
+          const pIdx = sim.pickups.findIndex((pk) => pk.id === pkt.id);
+          if (pIdx >= 0) sim.pickups.splice(pIdx, 1);
         } else if (pkt.type === 'pickup' && role === 'guest') {
           // Only mirror pickups in 1v1 Duel; in Co-op both players share center world coords!
           const mirrorP = !sim.isCoop;
@@ -221,7 +251,7 @@ export function handleDuelPacket(deps: HandleDuelPacketDeps): void {
           setLastDeathSummary({
             wave: 1,
             kills: iWon ? 1 : 0,
-            reason: iWon ? 'VICTORY! You won the duel! (+60ÃƒÂ°Ã…Â¸Ã‚ÂªÃ¢â€žÂ¢)' : pkt.reason,
+            reason: iWon ? 'VICTORY! You won the duel! (+60Ãƒ°Ã…¸Ã‚ªââ€ž¢)' : pkt.reason,
             isPvp: true,
             won: iWon,
           });
@@ -269,14 +299,22 @@ export function handleDuelPacket(deps: HandleDuelPacketDeps): void {
             return {
               id: sn.id, kind: sn.kind, x: sn.x, y: sn.y, vx: 0, vy: 0, baseY: sn.y,
               platX: sn.platX, platW: sn.platW, falling: false, fallRot: 0,
-              hp: sn.hp, maxHp: sn.maxHp, shieldHp: sn.shieldHp,
+              hp: sn.hp, maxHp: sn.maxHp, shieldHp: sn.shieldHp, maxShieldHp: sn.shieldHp,
               atkCooldown: 2.0 + Math.random() * 0.6, atkInterval: sn.atkInterval,
               patternFlip: 0, drawAngle: sn.x < CONFIG.worldW / 2 ? -0.35 : Math.PI + 0.35,
               burnTicks: 0, burnTimer: 0, slowTimer: 0, hitFlash: 0, bobPhase: Math.random() * 6,
               hatColor: sn.hatColor, capeColor: sn.capeColor, stuckArrows: [],
             };
           });
-          sim.waveBannerText = `CO-OP WAVE ${pkt.wave}!`;
+          if (pkt.wave > 1) {
+            sim.playerHp = Math.min(sim.playerMaxHp, sim.playerHp + 30);
+            sim.playerStamina = sim.playerMaxStamina;
+            updateSave((prev) => ({ ...prev, coins: prev.coins + 40 }));
+            ArcherAudio.victory();
+            sim.waveBannerText = `CO-OP WAVE ${pkt.wave}! +40🪙`;
+          } else {
+            sim.waveBannerText = `CO-OP WAVE ${pkt.wave}!`;
+          }
           sim.waveBannerTimer = 2.0;
         } else if (pkt.type === 'coopSpawn' && role === 'guest') {
           if (!sim.enemies.some((en) => en.id === pkt.id)) {
@@ -288,6 +326,7 @@ export function handleDuelPacket(deps: HandleDuelPacketDeps): void {
               platX: pkt.platX, platW: pkt.platW, falling: false, fallRot: 0,
               hp: pkt.hp, maxHp: pkt.maxHp,
               shieldHp: pkt.kind === 'shield' ? 40 + pkt.wave * 10 : undefined,
+              maxShieldHp: pkt.kind === 'shield' ? 40 + pkt.wave * 10 : undefined,
               atkCooldown: 2.0, atkInterval: pkt.atkInterval,
               patternFlip: 0, drawAngle: pkt.x < CONFIG.worldW / 2 ? -0.35 : Math.PI + 0.35,
               burnTicks: 0, burnTimer: 0, slowTimer: 0, hitFlash: 0, bobPhase: 0,
@@ -300,6 +339,13 @@ export function handleDuelPacket(deps: HandleDuelPacketDeps): void {
             const wasAlive = target.hp > 0;
             target.hp = typeof pkt.hp === 'number' ? Math.max(0, Math.min(target.hp, pkt.hp)) : Math.max(0, target.hp - pkt.dmg);
             if (typeof pkt.shieldHp === 'number') target.shieldHp = Math.max(0, pkt.shieldHp);
+            if (typeof pkt.burnTicks === 'number') {
+              target.burnTicks = Math.max(target.burnTicks, pkt.burnTicks);
+              target.burnTimer = CONFIG.spells.ember.burnInterval;
+            }
+            if (typeof pkt.slowTimer === 'number') {
+              target.slowTimer = Math.max(target.slowTimer, pkt.slowTimer);
+            }
             target.hitFlash = 0.16;
             if (pkt.dmg > 0) {
               sim.texts.push({ x: target.x, y: target.y - 76, text: `-${pkt.dmg}`, color: '#FCA5A5', life: 0, maxLife: 0.9, big: false });
@@ -465,7 +511,7 @@ export function handleDuelPacket(deps: HandleDuelPacketDeps): void {
               });
             }
             const shareReward = CONFIG.coinKillBase + sim.wave * CONFIG.coinKillPerWave;
-            sim.texts.push({ x: target.x, y: target.y - 98, text: `+${shareReward}ÃƒÂ°Ã…Â¸Ã‚ÂªÃ¢â€žÂ¢`, color: '#FACC15', life: 0, maxLife: 1.0, big: false });
+            sim.texts.push({ x: target.x, y: target.y - 98, text: `+${shareReward}Ãƒ°Ã…¸Ã‚ªââ€ž¢`, color: '#FACC15', life: 0, maxLife: 1.0, big: false });
             updateSave((prev) => ({
               ...prev,
               coins: prev.coins + shareReward,

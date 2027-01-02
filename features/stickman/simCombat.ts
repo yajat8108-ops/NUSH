@@ -15,6 +15,7 @@ export interface SimCombatDeps {
   advanceChallenge: (id: string, delta: number) => void;
   setLastDeathSummary: React.Dispatch<React.SetStateAction<any>>;
   setRematchReady: React.Dispatch<React.SetStateAction<boolean>>;
+  setPvpScore: React.Dispatch<React.SetStateAction<{ me: number; peer: number }>>;
   setScreen: React.Dispatch<React.SetStateAction<any>>;
   getStats: (save: SaveData) => ReturnType<typeof computeStats>;
   getSpellLvl: (sp: ActiveSpellId) => number;
@@ -33,6 +34,7 @@ export function createSimCombatHelpers(deps: SimCombatDeps) {
     advanceChallenge,
     setLastDeathSummary,
     setRematchReady,
+    setPvpScore,
     setScreen,
     getStats,
     getSpellLvl,
@@ -200,13 +202,19 @@ export function createSimCombatHelpers(deps: SimCombatDeps) {
         }
         const winner: NetRole = sim.netRole === 'host' ? 'guest' : 'host';
         netRef.current?.send({ type: 'ko', winner, reason: 'Opponent knocked you out!' });
+        ArcherAudio.defeat();
+        updateSave((prev) => ({ ...prev, pvpLosses: (prev.pvpLosses || 0) + 1 }));
+        setPvpScore((s) => ({ ...s, peer: s.peer + 1 }));
         setLastDeathSummary({
           wave: 1,
           kills: 0,
-          reason: `DEFEAT Ãƒâ€šÃ‚Â· ${reason}`,
+          reason: `DEFEAT · ${reason}`,
+          isPvp: true,
+          won: false,
         });
+        setRematchReady(true);
         sim.isPvp = false;
-    sim.isCoop = false;
+        sim.isCoop = false;
         sim.screen = 'home';
         setScreen('home');
         return;
@@ -276,13 +284,13 @@ export function createSimCombatHelpers(deps: SimCombatDeps) {
         sim.playerVx -= Math.cos(angle) * (28 + power * 26) * st.recoilMult;
       }
 
-      sim.runShots += 1;
       const railMult = sp === 'rail' ? 1.55 : 1;
       const shotCount = sim.tripleTimer > 0 && sp !== 'rail' ? 3 : 1;
       const spreadAngles = shotCount === 3 ? [-0.09, 0, 0.09] : [0];
       ArcherAudio.bowRelease(power, sp);
       for (const off of spreadAngles) {
         const a = angle + off;
+        sim.runShots += 1;
         const arrowPkt = {
           x: sim.playerX,
           y: sim.playerY - 46,
@@ -303,9 +311,10 @@ export function createSimCombatHelpers(deps: SimCombatDeps) {
       }
 
       // Volley (Multi-Shot) perk: chance to loose a bonus twin arrow at a slight spread!
-      if (!freeStamina && st.volleyChance > 0 && Math.random() < st.volleyChance) {
+        if (!freeStamina && st.volleyChance > 0 && Math.random() < st.volleyChance) {
         const spread = (Math.random() < 0.5 ? -1 : 1) * 0.045;
         const vAng = angle + spread;
+        sim.runShots += 1;
         const volleyPkt = {
           x: sim.playerX,
           y: sim.playerY - 48,
@@ -349,17 +358,13 @@ export function createSimCombatHelpers(deps: SimCombatDeps) {
         d = Math.max(0, rawD - absorbed);
         spawnBurst(e.x, e.y - 42, '#FACC15', 8);
         if (e.armorHp === 0) {
-          spawnText(e.x, e.y - 114, 'ARMOR BROKEN! ÃƒÂ°Ã…Â¸Ã¢â‚¬ÂºÃ‚Â¡ÃƒÂ¯Ã‚Â¸Ã‚Â', '#FACC15', true);
+          spawnText(e.x, e.y - 114, 'ARMOR BROKEN! Ãƒ°Ã…¸ââ‚¬ºÃ‚¡Ãƒ¯Ã‚¸Ã‚', '#FACC15', true);
           spawnBurst(e.x, e.y - 42, '#D6B98C', 18);
         } else if (d === 0) {
-          spawnText(e.x, e.y - 76, `ÃƒÂ°Ã…Â¸Ã¢â‚¬ÂºÃ‚Â¡ -${absorbed}`, '#FDE68A');
+          spawnText(e.x, e.y - 76, `Ãƒ°Ã…¸ââ‚¬ºÃ‚¡ -${absorbed}`, '#FDE68A');
         }
       }
       e.hp = Math.max(0, e.hp - d);
-      if (sim.isCoop && d > 0) {
-        netRef.current?.send({ type: 'coopDmg', enemyId: e.id, dmg: d, hp: e.hp, shieldHp: e.shieldHp });
-      }
-      sim.runHits += 1;
       sim.runDamage += d;
       if (isHead) {
         sim.runHeadshots += 1;
@@ -392,9 +397,9 @@ export function createSimCombatHelpers(deps: SimCombatDeps) {
       if (sim.combo > sim.runBestCombo) sim.runBestCombo = sim.combo;
       if (sim.combo >= 5) unlockAchievement('combo_5');
       if (sim.combo === 2) spawnText(e.x, e.y - 122, 'DOUBLE!', '#34D399', false);
-      else if (sim.combo === 3) spawnText(e.x, e.y - 122, 'TRIPLE! 3ÃƒÆ’Ã¢â‚¬â€', '#34D399', true);
-      else if (sim.combo === 4) spawnText(e.x, e.y - 122, 'SPREE! 4ÃƒÆ’Ã¢â‚¬â€', '#FACC15', true);
-      else if (sim.combo >= 5) spawnText(e.x, e.y - 126, `UNSTOPPABLE! ${sim.combo}ÃƒÆ’Ã¢â‚¬â€`, '#FB7185', true);
+      else if (sim.combo === 3) spawnText(e.x, e.y - 122, 'TRIPLE! 3ÃƒÆ’ââ‚¬â€', '#34D399', true);
+      else if (sim.combo === 4) spawnText(e.x, e.y - 122, 'SPREE! 4ÃƒÆ’ââ‚¬â€', '#FACC15', true);
+      else if (sim.combo >= 5) spawnText(e.x, e.y - 126, `UNSTOPPABLE! ${sim.combo}ÃƒÆ’ââ‚¬â€`, '#FB7185', true);
 
       // Spring-ragdoll impulse on enemy hit!
       if (!e.rig) e.rig = createRig();
@@ -416,7 +421,7 @@ export function createSimCombatHelpers(deps: SimCombatDeps) {
         e.burnTicks = eff.burnTicks;
         e.burnTimer = CONFIG.spells.ember.burnInterval;
         spawnBurst(e.x, e.y - 42, '#F97316', 18, 160, -0.35);
-        spawnText(e.x, e.y - 104, 'IGNITED! ÃƒÂ°Ã…Â¸Ã¢â‚¬ÂÃ‚Â¥', '#F97316');
+        spawnText(e.x, e.y - 104, 'IGNITED! Ãƒ°Ã…¸ââ‚¬Ã‚¥', '#F97316');
       } else if (spell === 'frost') {
         const eff = getSpellEffectiveStats('frost', getSpellLvl('frost'));
         e.slowTimer = eff.slowSec;
@@ -444,8 +449,10 @@ export function createSimCombatHelpers(deps: SimCombatDeps) {
           const pullSign = Math.sign(sim.playerX - e.x) || -1;
           const pullMag = e.kind === 'boss' ? 240 : Math.abs(eff.pullVx);
           e.vx = pullSign * Math.max(Math.abs(e.vx), pullMag);
-          e.vy = -140;
-          e.y -= 6;
+          if (e.kind !== 'boss') {
+            e.vy = -140;
+            e.y -= 6;
+          }
         }
         spawnBurst(e.x, e.y - 40, '#38BDF8', 22, 220, 0.15);
         sim.waves.push({ x: e.x, y: e.y - 40, r: 10, maxR: 72, color: '#38BDF8', life: 0.36 });
@@ -456,12 +463,12 @@ export function createSimCombatHelpers(deps: SimCombatDeps) {
         e.burnTicks = Math.max(e.burnTicks, eff.bleedTicks);
         e.burnTimer = 0.5;
         spawnBurst(e.x, e.y - 40, '#F43F5E', 20);
-        spawnText(e.x, e.y - 96, 'SHRED! ÃƒÂ°Ã…Â¸Ã‚ÂªÃ…Â¡', '#F43F5E');
+        spawnText(e.x, e.y - 96, 'SHRED! Ãƒ°Ã…¸Ã‚ªÃ…¡', '#F43F5E');
       } else if (spell === 'vortex') {
         const eff = getSpellEffectiveStats('vortex', getSpellLvl('vortex'));
         sim.waves.push({ x: e.x, y: e.y - 40, r: eff.pullRadius, maxR: 12, color: '#818CF8', life: 0.45 });
         spawnBurst(e.x, e.y - 40, '#818CF8', 22, 190, 0);
-        spawnText(e.x, e.y - 98, 'VORTEX! ÃƒÂ°Ã…Â¸Ã…â€™Ã¢â€šÂ¬', '#818CF8', true);
+        spawnText(e.x, e.y - 98, 'VORTEX! Ãƒ°Ã…¸Ã…â€™ââ€š¬', '#818CF8', true);
         sim.enemies.forEach((other) => {
           if (other.id === e.id || other.hp <= 0) return;
           const dist = Math.hypot(other.x - e.x, other.y - e.y);
@@ -473,7 +480,19 @@ export function createSimCombatHelpers(deps: SimCombatDeps) {
         });
       } else if (spell === 'rail') {
         spawnBurst(e.x, e.y - 42, '#22D3EE', 22, 260, 0);
-        spawnText(e.x, e.y - 98, 'PIERCE! ÃƒÂ¢Ã…Â¡Ã‚Â¡', '#22D3EE', true);
+        spawnText(e.x, e.y - 98, 'PIERCE! ⚡', '#22D3EE', true);
+      }
+
+      if (sim.isCoop && (d > 0 || e.burnTicks > 0 || e.slowTimer > 0)) {
+        netRef.current?.send({
+          type: 'coopDmg',
+          enemyId: e.id,
+          dmg: d,
+          hp: e.hp,
+          shieldHp: e.shieldHp,
+          burnTicks: e.burnTicks > 0 ? e.burnTicks : undefined,
+          slowTimer: e.slowTimer > 0 ? e.slowTimer : undefined,
+        });
       }
 
       if (e.hp <= 0) {
@@ -518,7 +537,7 @@ export function createSimCombatHelpers(deps: SimCombatDeps) {
       sim.waves.push({ x: bx, y: by, r: 16, maxR: CONFIG.bombRadius, color: '#FB923C', life: 0.45 });
       spawnBurst(bx, by, '#F97316', 28, 320, 0.35);
       spawnBurst(bx, by, '#FACC15', 16, 260, -0.2);
-      spawnText(bx, by - 26, 'BOOM! ÃƒÂ°Ã…Â¸Ã¢â‚¬â„¢Ã‚Â¥', '#FACC15', true);
+      spawnText(bx, by - 26, 'BOOM! Ãƒ°Ã…¸ââ‚¬â„¢Ã‚¥', '#FACC15', true);
       ArcherAudio.upgrade();
 
       // Damage & blast enemies away (often off platforms!)
@@ -536,11 +555,12 @@ export function createSimCombatHelpers(deps: SimCombatDeps) {
         }
       }
 
-      // Check player blast radius too!
+      // Check player blast radius too (scales cleanly with wave instead of flat 32)!
       const pDist = Math.hypot(sim.playerX - bx, (sim.playerY - 36) - by);
       if (pDist <= CONFIG.bombRadius * 0.9) {
         const pushDir = sim.playerX >= bx ? 1 : -1;
-        damagePlayer(32, pushDir, 280);
+        const bombPlayerDmg = Math.round(18 + sim.wave * 2.5);
+        damagePlayer(bombPlayerDmg, pushDir, 280);
       }
     };
 

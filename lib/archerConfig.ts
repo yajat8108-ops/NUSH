@@ -292,7 +292,11 @@ export function getSpellEffectiveStats(spell: ActiveSpellId, lvl: number) {
   return {
     dmgMult: base.dmgMult * (1 + l * 0.15),
     cooldown: spell === 'hook' ? Math.max(3.2, base.cooldown - l * 0.35) : Math.max(2.8, base.cooldown - l * 0.2),
-    knockback: 'knockback' in base ? base.knockback + (spell === 'chainsaw' ? l * 42 : l * 18) : 0,
+    knockback: 'knockback' in base
+      ? base.knockback < 0
+        ? base.knockback - l * 22
+        : base.knockback + (spell === 'chainsaw' ? l * 42 : l * 18)
+      : 0,
     burnTicks: CONFIG.spells.ember.burnTicks + l * 2,
     burnDmg: CONFIG.spells.ember.burnDmg + l * 2,
     slowSec: CONFIG.spells.frost.slowSec + l * 0.85,
@@ -439,7 +443,8 @@ export function getPackIndividualCost(pack: CosmeticPack): number {
     getCosmetic('cape', pack.items.cape).cost +
     getCosmetic('helmet', pack.items.helmet).cost +
     getCosmetic('outfit', pack.items.outfit).cost +
-    getCosmetic('tower', pack.items.tower).cost
+    getCosmetic('tower', pack.items.tower).cost +
+    getCosmetic('background', pack.items.background).cost
   );
 }
 

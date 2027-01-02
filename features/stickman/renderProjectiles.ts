@@ -1,10 +1,11 @@
-import { CONFIG } from '@/lib/archerConfig';
+import { ARROW_TRAILS, CONFIG, type SaveData } from '@/lib/archerConfig';
 import { drawHookChain } from './renderWorld';
 import type { Arrow, ChainBolt, FloatingText, HomingOrb, Particle, RagdollPart, Shockwave } from './types';
 
 export interface DrawProjectilesParams {
   ctx: CanvasRenderingContext2D;
   vigCanvas: HTMLCanvasElement;
+  save?: SaveData;
   state: {
     arrows: Arrow[];
     orbs: HomingOrb[];
@@ -21,10 +22,13 @@ export interface DrawProjectilesParams {
   };
 }
 
-export function drawProjectilesAndVfx({ ctx, vigCanvas, state }: DrawProjectilesParams): void {
+export function drawProjectilesAndVfx({ ctx, vigCanvas, save, state }: DrawProjectilesParams): void {
+      const equippedTrail = save ? ARROW_TRAILS.find((t) => t.id === save.selectedTrail) : null;
       // Flying arrows & distinct per-arrow elemental/mechanical VFX
       state.arrows.forEach((a) => {
-        const col = a.spell === 'none' ? '#D6B98C' : CONFIG.spells[a.spell].color;
+        const col = a.spell === 'none'
+          ? (a.owner === 'player' && equippedTrail && equippedTrail.id !== 'classic' ? equippedTrail.color : '#D6B98C')
+          : CONFIG.spells[a.spell].color;
         if (a.spell === 'hook') {
           // Live chained tether stretching from shooter's bow to the flying harpoon!
           const anchorX = a.owner === 'player' ? state.playerX : (state.isPvp ? state.remotePlayer.x : a.x + 120);

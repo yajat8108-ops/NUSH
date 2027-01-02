@@ -56,16 +56,16 @@ export function createCanvasBackdropCache(): {
       bctx.fillStyle = '#25172B';
       bctx.beginPath();
       bctx.moveTo(0, CONFIG.worldH);
-      for (let x = 0; x <= CONFIG.worldW; x += 120) {
+      for (let x = 0; x <= CONFIG.worldW + 140; x += 120) {
         bctx.lineTo(x, 285 + Math.sin(x * 0.0075) * 58);
       }
-      bctx.lineTo(CONFIG.worldW, CONFIG.worldH);
+      bctx.lineTo(CONFIG.worldW + 140, CONFIG.worldH);
       bctx.closePath();
       bctx.fill();
       bctx.strokeStyle = 'rgba(255,243,214,0.14)';
       bctx.lineWidth = 2;
       bctx.beginPath();
-      for (let x = 0; x <= CONFIG.worldW; x += 120) {
+      for (let x = 0; x <= CONFIG.worldW + 140; x += 120) {
         const my = 285 + Math.sin(x * 0.0075) * 58;
         if (x === 0) bctx.moveTo(x, my);
         else bctx.lineTo(x, my);
@@ -83,16 +83,16 @@ export function createCanvasBackdropCache(): {
       bctx.fillStyle = '#19101E';
       bctx.beginPath();
       bctx.moveTo(0, CONFIG.worldH);
-      for (let x = 0; x <= CONFIG.worldW; x += 95) {
+      for (let x = 0; x <= CONFIG.worldW + 140; x += 95) {
         bctx.lineTo(x, 392 + Math.cos(x * 0.011) * 48);
       }
-      bctx.lineTo(CONFIG.worldW, CONFIG.worldH);
+      bctx.lineTo(CONFIG.worldW + 140, CONFIG.worldH);
       bctx.closePath();
       bctx.fill();
       bctx.strokeStyle = 'rgba(125,211,252,0.14)';
       bctx.lineWidth = 1.6;
       bctx.beginPath();
-      for (let x = 0; x <= CONFIG.worldW; x += 95) {
+      for (let x = 0; x <= CONFIG.worldW + 140; x += 95) {
         const my = 392 + Math.cos(x * 0.011) * 48;
         if (x === 0) bctx.moveTo(x, my);
         else bctx.lineTo(x, my);

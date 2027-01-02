@@ -1,6 +1,7 @@
 import { ArcherAudio } from '@/lib/archerAudio';
-import { CONFIG, type ActiveSpellId, type SaveData } from '@/lib/archerConfig';
+import { CONFIG, type ActiveSpellId, type SaveData, type SpellId } from '@/lib/archerConfig';
 import type { ArcherNetSession } from './network';
+import type { Enemy } from './types';
 import type { SimState } from './simState';
 
 export interface ArrowAbilityDeps {
@@ -8,12 +9,13 @@ export interface ArrowAbilityDeps {
   save: SaveData;
   netRef: React.MutableRefObject<ArcherNetSession | null>;
   equalStats: boolean;
+  damageEnemy?: (e: Enemy, rawDmg: number, isHead: boolean, spell: SpellId, ox: number, oy: number, angle: number, arrowVx?: number) => void;
 }
 
 /**
  * Triggers the active special arrow mid-flight ability (S key / double-tap on phone).
  */
-export function triggerArrowAbilityForSim({ sim, save, netRef, equalStats }: ArrowAbilityDeps): void {
+export function triggerArrowAbilityForSim({ sim, save, netRef, equalStats, damageEnemy }: ArrowAbilityDeps): void {
   void save;
   void equalStats;
   void CONFIG;
@@ -43,7 +45,11 @@ export function triggerArrowAbilityForSim({ sim, save, netRef, equalStats }: Arr
     }
   };
 
-  const applyAbilityDmg = (e: (typeof sim.enemies)[number], dmgRaw: number) => {
+  const applyAbilityDmg = (e: Enemy, dmgRaw: number, spellKind: SpellId = 'none') => {
+    if (damageEnemy) {
+      damageEnemy(e, dmgRaw, false, spellKind, 0, -35, 0, arrow.vx);
+      return;
+    }
     const dmg = Math.max(1, Math.round(dmgRaw));
     e.hp = Math.max(0, e.hp - dmg);
     e.hitFlash = 0.16;

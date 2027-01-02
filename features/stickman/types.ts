@@ -105,6 +105,8 @@ export interface Arrow {
   didSplit?: boolean;
   isBombArrow?: boolean;
   abilityUsed?: boolean;
+  hitIds?: number[];
+  countedHit?: boolean;
 }
 
 export interface HomingOrb {

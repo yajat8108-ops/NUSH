@@ -23,7 +23,7 @@ export function drawPlatforms({ ctx, save, state }: DrawPlatformsParams): void {
   const drawHeart = (hx: number, hy: number, sz: number, color: string, alpha = 1) =>
     drawHeartFn(ctx, hx, hy, sz, color, alpha);
   const getStats = (s: SaveData) => computeStats(s);
-      // Platforms Ã¢â‚¬â€ Detailed stone castle towers (torches, banners, arched windows) + 3-block enemy ledges!
+      // Platforms ââ‚¬â€ Detailed stone castle towers (torches, banners, arched windows) + 3-block enemy ledges!
       state.platforms.forEach((p) => {
         if (p.isPlayerTower) {
           const isRemoteTower = state.isPvp && !state.isCoop && p.x > CONFIG.worldW / 2;

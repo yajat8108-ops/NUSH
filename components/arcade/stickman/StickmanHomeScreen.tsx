@@ -126,11 +126,11 @@ export function StickmanHomeScreen(props: StickmanHomeScreenProps) {
                     <Skull className="w-3.5 h-3.5" /> {save.coins}
                   </span>
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/40 border border-white/15 text-[10px] text-white/80">
-                    <Trophy className="w-3 h-3 text-[#FACC15]" /> W{save.bestWave} Ãƒâ€šÃ‚Â· {save.bestKills}K
+                    <Trophy className="w-3 h-3 text-[#FACC15]" /> W{save.bestWave} Ãƒâ€šÃ‚· {save.bestKills}K
                   </span>
                   {(save.pvpWins > 0 || save.pvpLosses > 0) && (
                     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-500/20 border border-rose-400/35 text-[10px] text-rose-200">
-                      2P {save.pvpWins}WÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“{save.pvpLosses}L
+                      2P {save.pvpWins}WÃƒ¢ââ€š¬ââ‚¬Å“{save.pvpLosses}L
                     </span>
                   )}
                   <div className="inline-flex rounded-full bg-black/50 p-0.5 border border-white/15 text-[11px]">
@@ -167,14 +167,14 @@ export function StickmanHomeScreen(props: StickmanHomeScreenProps) {
                         className="inline-flex items-center gap-2 px-6 py-2 rounded-full font-mono text-xs sm:text-sm font-black tracking-wider bg-[#D6B98C] text-[#211713] shadow-lg hover:brightness-110 active:scale-95 transition cursor-pointer"
                       >
                         <Play className="w-4 h-4 fill-current" />
-                        {lastDeathSummary ? 'PLAY AGAIN' : '1 PLAYER Ãƒâ€šÃ‚Â· PLAY'}
+                        {lastDeathSummary ? 'PLAY AGAIN' : '1 PLAYER Ãƒâ€šÃ‚· PLAY'}
                       </button>
                     </>
                   )}
                 </div>
               </div>
 
-              {/* Online 2-Player Room Panel (explicit inline colors ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â crisp in both Light & Dark themes!) */}
+              {/* Online 2-Player Room Panel (explicit inline colors Ãƒ¢ââ€š¬ââ‚¬ crisp in both Light & Dark themes!) */}
               {gameMode === 'pvp' && (
                 <div
                   className="rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3 font-mono text-xs border"
@@ -263,14 +263,14 @@ export function StickmanHomeScreen(props: StickmanHomeScreenProps) {
                   }`}
                 >
                   <span>
-                    {lastDeathSummary.won ? 'ÃƒÂ°Ã…Â¸Ã‚ÂÃ¢â‚¬Â ' : 'ÃƒÂ°Ã…Â¸Ã¢â‚¬â„¢Ã¢â€šÂ¬'} {lastDeathSummary.reason}
-                    {!lastDeathSummary.isPvp && ` ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Wave ${lastDeathSummary.wave}, ${lastDeathSummary.kills} Kills`}
+                    {lastDeathSummary.won ? 'Ãƒ°Ã…¸Ã‚ââ‚¬ ' : 'Ãƒ°Ã…¸ââ‚¬â„¢ââ€š¬'} {lastDeathSummary.reason}
+                    {!lastDeathSummary.isPvp && ` Ãƒ¢ââ€š¬ââ‚¬ Wave ${lastDeathSummary.wave}, ${lastDeathSummary.kills} Kills`}
                     {!lastDeathSummary.isPvp && (lastDeathSummary.shots ?? 0) > 0 && (
                       <span className="ml-2 text-white/75">
-                        Ãƒâ€šÃ‚Â· {Math.round(((lastDeathSummary.hits ?? 0) / Math.max(1, lastDeathSummary.shots ?? 1)) * 100)}% ACC
-                        Ãƒâ€šÃ‚Â· {lastDeathSummary.headshots ?? 0} HS
-                        Ãƒâ€šÃ‚Â· {lastDeathSummary.deflects ?? 0} PARRY
-                        Ãƒâ€šÃ‚Â· MAX {lastDeathSummary.bestCombo ?? 0}ÃƒÆ’Ã¢â‚¬â€
+                        Ãƒâ€šÃ‚· {Math.round(((lastDeathSummary.hits ?? 0) / Math.max(1, lastDeathSummary.shots ?? 1)) * 100)}% ACC
+                        Ãƒâ€šÃ‚· {lastDeathSummary.headshots ?? 0} HS
+                        Ãƒâ€šÃ‚· {lastDeathSummary.deflects ?? 0} PARRY
+                        Ãƒâ€šÃ‚· MAX {lastDeathSummary.bestCombo ?? 0}ÃƒÆ’ââ‚¬â€
                       </span>
                     )}
                   </span>
@@ -304,10 +304,10 @@ export function StickmanHomeScreen(props: StickmanHomeScreenProps) {
 
                   {/* Stylized mini tower preview */}
                   <div className="my-2 flex flex-col items-center">
-                    <div className="text-3xl leading-none mb-1">ÃƒÂ°Ã…Â¸Ã‚Â§Ã¢â€žÂ¢ÃƒÂ¢Ã¢â€šÂ¬Ã‚ÂÃƒÂ¢Ã¢â€žÂ¢Ã¢â‚¬Å¡ÃƒÂ¯Ã‚Â¸Ã‚ÂÃƒÂ°Ã…Â¸Ã‚ÂÃ‚Â¹</div>
+                    <div className="text-3xl leading-none mb-1">Ãƒ°Ã…¸Ã‚§ââ€ž¢Ãƒ¢ââ€š¬Ã‚Ãƒ¢ââ€ž¢ââ‚¬Å¡Ãƒ¯Ã‚¸Ã‚Ãƒ°Ã…¸Ã‚Ã‚¹</div>
                     <p className="font-mono text-[10px] text-[#D6B98C]">HOLD &amp; RELEASE TO AIM</p>
-                    <p className="font-mono text-[9px] text-white/55">A/D walk Ãƒâ€šÃ‚Â· Shift dash Ãƒâ€šÃ‚Â· S / 2ÃƒÆ’Ã¢â‚¬â€tap arrow skill!</p>
-                    <p className="font-mono text-[9px] text-white/55">Pickups: ÃƒÂ°Ã…Â¸Ã‚ÂÃ…Â½ ÃƒÂ°Ã…Â¸Ã‚ÂÃ…â€œ ÃƒÂ°Ã…Â¸Ã¢â‚¬â„¢Ã‚Â£ ÃƒÂ°Ã…Â¸Ã¢â‚¬ÂºÃ‚Â¡ÃƒÂ¯Ã‚Â¸Ã‚Â ÃƒÂ¢Ã…Â¡Ã‚Â¡ ÃƒÂ°Ã…Â¸Ã‚ÂÃ‚Â¹</p>
+                    <p className="font-mono text-[9px] text-white/55">A/D walk Ãƒâ€šÃ‚· Shift dash Ãƒâ€šÃ‚· S / 2ÃƒÆ’ââ‚¬â€tap arrow skill!</p>
+                    <p className="font-mono text-[9px] text-white/55">Pickups: Ãƒ°Ã…¸Ã‚Ã…½ Ãƒ°Ã…¸Ã‚Ã…â€œ Ãƒ°Ã…¸ââ‚¬â„¢Ã‚£ Ãƒ°Ã…¸ââ‚¬ºÃ‚¡Ãƒ¯Ã‚¸Ã‚ Ãƒ¢Ã…¡Ã‚¡ Ãƒ°Ã…¸Ã‚Ã‚¹</p>
                   </div>
 
                   <div className="w-full max-w-[190px] space-y-1.5 font-mono text-[10px] font-bold">
@@ -318,7 +318,7 @@ export function StickmanHomeScreen(props: StickmanHomeScreenProps) {
                       STAMINA {stats.maxStamina}
                     </div>
                     <div className="flex items-center justify-center gap-2 text-white/80 pt-0.5">
-                      <Shield className="w-3.5 h-3.5 text-[#D6B98C]" /> ARMOR {stats.armor} Ãƒâ€šÃ‚Â· DMG {stats.dmg}
+                      <Shield className="w-3.5 h-3.5 text-[#D6B98C]" /> ARMOR {stats.armor} Ãƒâ€šÃ‚· DMG {stats.dmg}
                     </div>
                   </div>
                 </div>
@@ -380,9 +380,9 @@ export function StickmanHomeScreen(props: StickmanHomeScreenProps) {
                                 : 'bg-black/35 border-white/15 text-white/85'
                             }`}
                           >
-                            <span>{ch.claimed ? 'ÃƒÂ¢Ã…â€œÃ¢â‚¬Â¦' : 'ÃƒÂ°Ã…Â¸Ã…Â½Ã‚Â¯'} {ch.label}</span>
+                            <span>{ch.claimed ? 'Ãƒ¢Ã…â€œââ‚¬¦' : 'Ãƒ°Ã…¸Ã…½Ã‚¯'} {ch.label}</span>
                             <span className="font-black text-[#FACC15]">
-                              {ch.claimed ? 'DONE' : `${ch.progress}/${ch.target} Ãƒâ€šÃ‚Â· +${ch.reward}g`}
+                              {ch.claimed ? 'DONE' : `${ch.progress}/${ch.target} Ãƒâ€šÃ‚· +${ch.reward}g`}
                             </span>
                           </div>
                         ))}
@@ -403,7 +403,7 @@ export function StickmanHomeScreen(props: StickmanHomeScreenProps) {
                               }`}
                             >
                               <div className="font-black flex items-center gap-1">
-                                <span>{unlocked ? a.emoji : 'ÃƒÂ°Ã…Â¸Ã¢â‚¬ÂÃ¢â‚¬â„¢'}</span>
+                                <span>{unlocked ? a.emoji : 'Ãƒ°Ã…¸ââ‚¬ââ‚¬â„¢'}</span>
                                 <span className="truncate">{a.title}</span>
                               </div>
                               <div className="text-[8.5px] opacity-80 leading-tight mt-0.5">{a.desc}</div>
@@ -475,7 +475,7 @@ export function StickmanHomeScreen(props: StickmanHomeScreenProps) {
                                   </span>
                                 </div>
                                 <p className="font-mono text-[9px] text-pink-200/90 mb-1.5">
-                                  ÃƒÂ¢Ã…â€œÃ‚Â¨ Includes: {pack.sceneLabel}
+                                  Ãƒ¢Ã…â€œÃ‚¨ Includes: {pack.sceneLabel}
                                 </p>
                                 <div className="flex items-center justify-between gap-2">
                                   <div className="flex items-center gap-1">
@@ -489,7 +489,7 @@ export function StickmanHomeScreen(props: StickmanHomeScreenProps) {
                                         }}
                                       />
                                     ))}
-                                    <span className="font-mono text-[9px] text-white/75 ml-1">4 pcs</span>
+                                    <span className="font-mono text-[9px] text-white/75 ml-1">5 pcs</span>
                                   </div>
                                   <span
                                     className={`px-2 py-1 rounded font-mono text-[10px] font-black flex items-center gap-1 ${
@@ -549,7 +549,7 @@ export function StickmanHomeScreen(props: StickmanHomeScreenProps) {
                                   {tr.name}
                                 </span>
                                 <span className="font-mono text-[9px] font-black text-[#FACC15]">
-                                  {equipped ? 'EQUIPPED' : owned ? 'EQUIP' : `ÃƒÂ°Ã…Â¸Ã‚ÂªÃ¢â€žÂ¢ ${tr.cost}`}
+                                  {equipped ? 'EQUIPPED' : owned ? 'EQUIP' : `Ãƒ°Ã…¸Ã‚ªââ€ž¢ ${tr.cost}`}
                                 </span>
                               </button>
                             );
@@ -587,7 +587,7 @@ export function StickmanHomeScreen(props: StickmanHomeScreenProps) {
                                   {bw.name}
                                 </span>
                                 <span className="font-mono text-[9px] font-black text-[#FACC15]">
-                                  {equipped ? 'EQUIPPED' : owned ? 'EQUIP' : `ÃƒÂ°Ã…Â¸Ã‚ÂªÃ¢â€žÂ¢ ${bw.cost}`}
+                                  {equipped ? 'EQUIPPED' : owned ? 'EQUIP' : `Ãƒ°Ã…¸Ã‚ªââ€ž¢ ${bw.cost}`}
                                 </span>
                               </button>
                             );
@@ -706,7 +706,7 @@ export function StickmanHomeScreen(props: StickmanHomeScreenProps) {
                               : 'bg-black/35 text-white/45 border-white/10'
                           }`}
                         >
-                          {maxed ? 'MAX' : `ÃƒÂ¢Ã¢â‚¬â€œÃ‚Â²${cost}`}
+                          {maxed ? 'MAX' : `Ãƒ¢ââ‚¬â€œÃ‚²${cost}`}
                         </button>
                       </div>
                     );

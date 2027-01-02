@@ -1,5 +1,5 @@
 import { ArcherAudio } from '@/lib/archerAudio';
-import { CONFIG, WAVE_MODIFIERS, type ActiveSpellId, type SaveData, type SpellId, type WaveModifier } from '@/lib/archerConfig';
+import { CONFIG, WAVE_MODIFIERS, getSpellEffectiveStats, type ActiveSpellId, type SaveData, type SpellId, type WaveModifier } from '@/lib/archerConfig';
 import { buildCoopWave, nearestCoopTargetX } from './coop';
 import { createRig, stepRig } from './physics';
 import { stepArrows } from './simArrows';
@@ -123,8 +123,9 @@ export function stepSimulationFrame(deps: StepSimulationDeps): void {
         // Player always stands on the LEFT tower (both 1P AI & 2P Online!)
         const pPlat = sim.platforms[0];
         if (!sim.playerFalling) {
-          const moveInput = (sim.moveRight ? 1 : 0) - (sim.moveLeft ? 1 : 0);
-          const walkSpeed = 240;
+          const canControl = !sim.coopDowned && sim.playerStunTimer <= 0;
+          const moveInput = canControl ? (sim.moveRight ? 1 : 0) - (sim.moveLeft ? 1 : 0) : 0;
+          const walkSpeed = 240 * (sim.playerSlowTimer > 0 ? 0.55 : 1);
           if (moveInput !== 0) {
             const accel = sim.playerGrounded ? 1350 : 720;
             sim.playerVx += moveInput * accel * dt;
@@ -184,7 +185,7 @@ export function stepSimulationFrame(deps: StepSimulationDeps): void {
           if (pPlat && (sim.playerX < pPlat.x - 14 || sim.playerX > pPlat.x + pPlat.w + 14) && sim.playerY >= pPlat.y - 4) {
             sim.playerFalling = true;
             sim.playerVy = Math.max(sim.playerVy, 40);
-            spawnText(sim.playerX, sim.playerY - 72, 'SLIPPED! ÃƒÂ°Ã…Â¸Ã‹Å“Ã‚Â±', '#F87171', true);
+            spawnText(sim.playerX, sim.playerY - 72, 'SLIPPED! Ãƒ°Ã…¸Ã‹Å“Ã‚±', '#F87171', true);
           }
         } else {
           sim.playerVy += CONFIG.gravity * dt;
@@ -197,7 +198,7 @@ export function stepSimulationFrame(deps: StepSimulationDeps): void {
         }
 
         // Rapid-fire ability
-        if (sim.rapidTimer > 0) {
+        if (sim.rapidTimer > 0 && !sim.coopDowned && sim.playerStunTimer <= 0) {
           sim.rapidTimer = Math.max(0, sim.rapidTimer - dt);
           sim.rapidFireTick -= dt;
           if (sim.rapidFireTick <= 0) {
@@ -209,7 +210,7 @@ export function stepSimulationFrame(deps: StepSimulationDeps): void {
           }
         }
 
-        // Periodic floating pickups (Apple, Maggi, Bomb) ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â guaranteed 2ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“3ÃƒÆ’Ã¢â‚¬â€+ per wave!
+        // Periodic floating pickups (Apple, Maggi, Bomb) Ãƒ¢ââ€š¬ââ‚¬ guaranteed 2Ãƒ¢ââ€š¬ââ‚¬Å“3ÃƒÆ’ââ‚¬â€+ per wave!
         if (sim.waveClearTimer <= 0) {
           sim.pickupTimer -= dt;
           if (sim.pickupTimer <= 0 && sim.pickups.length < 4) {
@@ -218,7 +219,7 @@ export function stepSimulationFrame(deps: StepSimulationDeps): void {
           }
         }
 
-        // Update pickups: rise into frame ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ hover 3ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“4 sec ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ exit upward out of frame!
+        // Update pickups: rise into frame Ãƒ¢ââ‚¬ ââ‚¬â„¢ hover 3Ãƒ¢ââ€š¬ââ‚¬Å“4 sec Ãƒ¢ââ‚¬ ââ‚¬â„¢ exit upward out of frame!
         for (let i = sim.pickups.length - 1; i >= 0; i--) {
           const pk = sim.pickups[i];
           pk.life += dt;
@@ -375,7 +376,7 @@ export function stepSimulationFrame(deps: StepSimulationDeps): void {
             if (e.x < e.platX - 10 || e.x > e.platX + e.platW + 10) {
               e.falling = true;
               e.vy = -40;
-              spawnText(e.x, e.y - 74, 'WHOA! ÃƒÂ°Ã…Â¸Ã¢â‚¬â„¢Ã‚Â«', '#FACC15');
+              spawnText(e.x, e.y - 74, 'WHOA! Ãƒ°Ã…¸ââ‚¬â„¢Ã‚«', '#FACC15');
             }
           }
 
@@ -395,17 +396,18 @@ export function stepSimulationFrame(deps: StepSimulationDeps): void {
               });
             }
             e.burnTimer -= dt;
-            if (e.burnTimer <= 0) {
+            if (e.burnTimer <= 0 && (!sim.isCoop || sim.netRole === 'host')) {
               e.burnTicks -= 1;
               e.burnTimer = CONFIG.spells.ember.burnInterval;
-              e.hp = Math.max(0, e.hp - CONFIG.spells.ember.burnDmg);
+              const burnDmgNow = getSpellEffectiveStats('ember', saveRef.current.spellLevels?.ember || 0).burnDmg;
+              e.hp = Math.max(0, e.hp - burnDmgNow);
               e.hitFlash = 0.09;
-              spawnText(e.x, e.y - 72, `-${CONFIG.spells.ember.burnDmg}ÃƒÂ°Ã…Â¸Ã¢â‚¬ÂÃ‚Â¥`, '#F97316');
+              spawnText(e.x, e.y - 72, `-${burnDmgNow}🔥`, '#F97316');
               if (sim.isCoop && sim.netRole === 'host') {
                 netRef.current?.send({
                   type: 'coopDmg',
                   enemyId: e.id,
-                  dmg: CONFIG.spells.ember.burnDmg,
+                  dmg: burnDmgNow,
                   hp: e.hp,
                   shieldHp: e.shieldHp,
                 });
@@ -418,13 +420,14 @@ export function stepSimulationFrame(deps: StepSimulationDeps): void {
 
           // Enemy attacks (intentionally imperfect AI accuracy so they miss too!)
           // In Co-op, ONLY the Host simulates enemy AI firing and broadcasts exact shots via coopEnemyFire.
-          const speedScale = e.slowTimer > 0 ? CONFIG.spells.frost.slowFactor : 1;
+          const frostFactorNow = getSpellEffectiveStats('frost', saveRef.current.spellLevels?.frost || 0).slowFactor;
+          const speedScale = e.slowTimer > 0 ? frostFactorNow : 1;
           e.atkCooldown -= dt * speedScale;
           const canFireLocally = !sim.isCoop || sim.netRole === 'host';
           if (canFireLocally && e.atkCooldown <= 0 && e.hp > 0 && !sim.playerFalling) {
             e.atkCooldown = e.atkInterval + Math.random() * 0.9;
             const targetX = sim.isCoop
-              ? nearestCoopTargetX(e.x, sim.playerX, sim.remotePlayer.x, sim.remotePlayer.hasState, sim.remotePlayer.hp)
+              ? nearestCoopTargetX(e.x, sim.playerX, sim.remotePlayer.x, sim.remotePlayer.hasState, sim.remotePlayer.hp, sim.playerHp)
               : sim.playerX;
             const dx = targetX - e.x;
             const dy = (sim.playerY - 42) - (e.y - 42);
@@ -593,6 +596,9 @@ export function stepSimulationFrame(deps: StepSimulationDeps): void {
               burning: sim.playerBurnTicks > 0,
               slowed: sim.playerSlowTimer > 0,
               side: sim.isCoop ? 'coop' : 'left',
+              helmetId: saveRef.current.equipped?.helmet,
+              capeId: saveRef.current.equipped?.cape,
+              outfitId: saveRef.current.equipped?.outfit,
             });
           }
           sim.remotePlayer.hitFlash = Math.max(0, sim.remotePlayer.hitFlash - rawDt);
@@ -625,7 +631,7 @@ export function stepSimulationFrame(deps: StepSimulationDeps): void {
             sim.enemies.push({
               id: sn.id, kind: sn.kind, x: sn.x, y: sn.y, vx: 0, vy: 0, baseY: sn.y,
               platX: sn.platX, platW: sn.platW, falling: false, fallRot: 0,
-              hp: sn.hp, maxHp: sn.maxHp, shieldHp: sn.shieldHp,
+              hp: sn.hp, maxHp: sn.maxHp, shieldHp: sn.shieldHp, maxShieldHp: sn.shieldHp,
               atkCooldown: 1.7 + Math.random() * 0.8, atkInterval: sn.atkInterval,
               patternFlip: 0, drawAngle: sn.x < CONFIG.worldW / 2 ? -0.35 : Math.PI + 0.35,
               burnTicks: 0, burnTimer: 0, slowTimer: 0, hitFlash: 0, bobPhase: Math.random() * 6,
@@ -641,7 +647,7 @@ export function stepSimulationFrame(deps: StepSimulationDeps): void {
           }
         }
         if (!sim.isPvp && sim.enemyQueue.length > 0 && !sim.playerFalling) {
-          // Waves 1ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“2: strictly one-by-one. Wave 3+: next spawns when an enemy dies OR drops below HP threshold.
+          // Waves 1Ãƒ¢ââ€š¬ââ‚¬Å“2: strictly one-by-one. Wave 3+: next spawns when an enemy dies OR drops below HP threshold.
           const maxActive = sim.wave <= 2 ? 1 : sim.wave <= 4 ? 2 : 3;
           const hpTriggerRatio = sim.wave <= 2 ? 0 : Math.min(0.6, 0.3 + (sim.wave - 3) * 0.12);
           const anyLowHp =
@@ -673,7 +679,7 @@ export function stepSimulationFrame(deps: StepSimulationDeps): void {
             sim.playerStamina = sim.playerMaxStamina;
             sim.playerX = CONFIG.playerX;
             sim.playerVx = 0;
-            spawnText(sim.playerX, sim.playerY - 102, '+35 HP Ãƒâ€šÃ‚Â· FULL STAMINA', '#4ADE80', true);
+            spawnText(sim.playerX, sim.playerY - 102, '+35 HP Ãƒâ€šÃ‚· FULL STAMINA', '#4ADE80', true);
           } else {
             sim.waveClearTimer -= rawDt;
             if (sim.waveClearTimer <= 0) {
